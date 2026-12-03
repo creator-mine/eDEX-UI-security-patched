@@ -273,7 +273,31 @@ const gpuApi = {
 };
 
 const netApi = {
-    fetch: request => ipcRenderer.invoke("edex:net:fetch", request)
+    fetch: request => ipcRenderer.invoke("edex:net:fetch", request),
+    stream: (request, handlers) => {
+        const id = crypto.randomUUID();
+        const cleanup = () => {
+            ipcRenderer.removeAllListeners(`edex:net:stream-chunk-${id}`);
+            ipcRenderer.removeAllListeners(`edex:net:stream-end-${id}`);
+            ipcRenderer.removeAllListeners(`edex:net:stream-error-${id}`);
+        };
+
+        ipcRenderer.on(`edex:net:stream-chunk-${id}`, (event, chunk) => {
+            if (handlers && handlers.onChunk) handlers.onChunk(chunk);
+        });
+        ipcRenderer.on(`edex:net:stream-end-${id}`, () => {
+            cleanup();
+            if (handlers && handlers.onEnd) handlers.onEnd();
+        });
+        ipcRenderer.on(`edex:net:stream-error-${id}`, (event, message) => {
+            cleanup();
+            if (handlers && handlers.onError) handlers.onError(message);
+        });
+
+        ipcRenderer.send("edex:net:stream", id, request);
+        return id;
+    },
+    abort: id => ipcRenderer.send("edex:net:stream-abort", id)
 };
 
 const secretsApi = {

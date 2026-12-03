@@ -73,7 +73,9 @@ registerEdexPlugin(api => {
 - `api.fs.readFile/readdir/stat` (permission `fs:read`), `api.fs.writeFile` (permission `fs:write`)
 - `api.netstat.*` (permission `network`)
 - `api.net.fetch({ url, method, headers, body, timeout })` — HTTP proxy through the main process (permission `network`, `http://` and `https://` only). Resolves to `{ ok, status, headers, body }`.
+- `api.net.stream(request, { onChunk, onEnd, onError })` — streaming HTTP proxy (permission `network`). Returns a request id; `api.net.abort(id)` stops it.
 - `api.secrets.get/set/delete(key)` — encrypted per-plugin storage for API keys (permission `secrets`, backed by Electron `safeStorage`).
+- `api.terminal.write(text)` / `api.terminal.run(command)` (permission `terminal:write`).
 
 ## Example: AI assistant
 

@@ -24,6 +24,9 @@ Click **Open chat** in the widget, or run **Open AI assistant** from the command
 - **API key** is only needed for remote providers. It is stored with Electron `safeStorage` (DPAPI on Windows) and never written in plain text.
 - **System prompt** and **temperature** are saved per plugin.
 - Click **Save settings** after changing the configuration.
+- **Models** loads the provider's model list (when the provider is running) and fills the model datalist.
+- Responses stream token by token; **Stop** aborts the current request.
+- Shell commands in fenced code blocks get **Run** and **Copy** buttons. **Run** asks for confirmation and writes the command to the active terminal.
 
 ### Ollama
 
@@ -51,5 +54,6 @@ The plugin requests:
 - `network` — call the configured API.
 - `secrets` — store the API key encrypted.
 - `settings` — persist provider/model/system prompt/temperature.
+- `terminal:write` — write a command to the active terminal, only after the user confirms the **Run** button.
 
-It does not request terminal or filesystem access.
+It does not request filesystem access.

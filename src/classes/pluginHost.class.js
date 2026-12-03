@@ -113,7 +113,9 @@ class PluginHost {
             systeminfo: permissions.has("systeminfo") ? window.edex.si : undefined,
             netstat: permissions.has("network") ? window.edex.netstat : undefined,
             net: permissions.has("network") ? {
-                fetch: request => window.edex.net.fetch(request)
+                fetch: request => window.edex.net.fetch(request),
+                stream: (request, handlers) => window.edex.net.stream(request, handlers),
+                abort: id => window.edex.net.abort(id)
             } : undefined,
             secrets: permissions.has("secrets") ? {
                 get: key => window.edex.secrets.get(plugin.id, key),

@@ -16,6 +16,7 @@ registerEdexPlugin(api => {
 
     let messages = [];
     let currentModal = null;
+    let currentRequestId = null;
 
     async function loadSettings() {
         const stored = await api.getSettings();
@@ -30,73 +31,202 @@ registerEdexPlugin(api => {
         }
     }
 
+    function renderContent(content) {
+        const parts = [];
+        const regex = /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g;
+        let lastIndex = 0;
+        let match;
+
+        while ((match = regex.exec(content)) !== null) {
+            if (match.index > lastIndex) {
+                parts.push({ type: "text", text: content.slice(lastIndex, match.index) });
+            }
+            parts.push({ type: "code", lang: match[1] || "shell", code: match[2] });
+            lastIndex = regex.lastIndex;
+        }
+
+        if (lastIndex < content.length) {
+            parts.push({ type: "text", text: content.slice(lastIndex) });
+        }
+
+        return parts.map(part => {
+            if (part.type === "text") {
+                return `<div class="ai-text">${window._escapeHtml(part.text)}</div>`;
+            }
+
+            const encoded = encodeURIComponent(part.code);
+            return `<div class="ai-code">
+                <div class="ai-code-lang">${window._escapeHtml(part.lang)}</div>
+                <pre>${window._escapeHtml(part.code)}</pre>
+                <div class="ai-code-actions">
+                    ${api.terminal ? `<button type="button" data-run="${encoded}">Run</button>` : ""}
+                    <button type="button" data-copy="${encoded}">Copy</button>
+                </div>
+            </div>`;
+        }).join("");
+    }
+
     function renderMessages(log) {
-        log.innerHTML = messages.map(message => `<div class="ai-message ${message.role}">
-            <strong>${message.role === "user" ? "YOU" : "AI"}</strong>
-            <div>${window._escapeHtml(message.content)}</div>
-        </div>`).join("");
+        log.innerHTML = messages.map(message => {
+            const body = message.role === "assistant"
+                ? (message.content ? renderContent(message.content) : `<div class="ai-text ai-thinking">…</div>`)
+                : `<div class="ai-text">${window._escapeHtml(message.content)}</div>`;
+
+            return `<div class="ai-message ${message.role}">
+                <strong>${message.role === "user" ? "YOU" : "AI"}</strong>
+                ${body}
+            </div>`;
+        }).join("");
+
         log.scrollTop = log.scrollHeight;
     }
 
-    function readForm() {
-        return {
-            provider: document.getElementById("ai-provider").value,
-            baseUrl: document.getElementById("ai-base-url").value.trim(),
-            model: document.getElementById("ai-model").value.trim(),
-            systemPrompt: document.getElementById("ai-system-prompt").value,
-            temperature: Number(document.getElementById("ai-temperature").value) || 0.7
-        };
+    async function refreshModels(baseUrl, keyInput, model, datalist, status) {
+        const base = baseUrl.value.trim().replace(/\/+$/, "");
+        if (!base) return;
+
+        status.innerText = "Loading models…";
+        try {
+            const response = await api.net.fetch({
+                url: base + "/models",
+                headers: keyInput.value.trim() ? { Authorization: `Bearer ${keyInput.value.trim()}` } : {}
+            });
+
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const data = JSON.parse(response.body);
+            const ids = (data.data || []).map(item => item.id).filter(Boolean);
+            datalist.innerHTML = ids.map(id => `<option value="${window._escapeHtml(id)}"></option>`).join("");
+            if (!model.value && ids.length > 0) model.value = ids[0];
+            status.innerText = `Found ${ids.length} model(s).`;
+        } catch (error) {
+            status.innerText = "Models error: " + (error.message || error);
+        }
     }
 
-    async function send(settings, apiKey, input, log, status) {
+    async function send(settings, apiKey, input, log, status, controls) {
+        if (currentRequestId) return;
+
         const text = input.value.trim();
         if (!text) return;
 
         input.value = "";
         messages.push({ role: "user", content: text });
+
+        const assistant = { role: "assistant", content: "" };
+        messages.push(assistant);
         renderMessages(log);
-        status.innerText = "Thinking…";
 
-        try {
-            const payload = [];
-            if (settings.systemPrompt) payload.push({ role: "system", content: settings.systemPrompt });
-            payload.push(...messages);
+        const system = (settings.systemPrompt ? settings.systemPrompt + "\n\n" : "") +
+            "When you suggest a shell command, put it in a fenced code block tagged with the shell (```powershell, ```bash, ```sh or ```cmd).";
 
-            const response = await api.net.fetch({
-                url: settings.baseUrl.replace(/\/+$/, "") + "/chat/completions",
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
-                },
-                body: JSON.stringify({
-                    model: settings.model,
-                    messages: payload,
-                    temperature: settings.temperature
-                })
+        const payload = [
+            { role: "system", content: system },
+            ...messages.filter(message => message !== assistant)
+        ];
+
+        const request = {
+            url: settings.baseUrl.replace(/\/+$/, "") + "/chat/completions",
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+            },
+            body: JSON.stringify({
+                model: settings.model,
+                messages: payload,
+                temperature: settings.temperature,
+                stream: true
+            })
+        };
+
+        status.innerText = "Waiting for the provider…";
+        controls.setBusy(true);
+
+        let buffer = "";
+        let full = "";
+        let renderScheduled = false;
+
+        const scheduleRender = () => {
+            if (renderScheduled) return;
+            renderScheduled = true;
+            requestAnimationFrame(() => {
+                renderScheduled = false;
+                renderMessages(log);
             });
+        };
 
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.body.slice(0, 300)}`);
+        const handleChunk = chunk => {
+            buffer += chunk;
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue;
+
+                const data = trimmed.slice(5).trim();
+                if (!data || data === "[DONE]") continue;
+
+                try {
+                    const json = JSON.parse(data);
+                    const delta = json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content;
+                    if (delta) {
+                        full += delta;
+                        assistant.content = full;
+                        scheduleRender();
+                    }
+                } catch (error) {
+                    // partial SSE line, wait for the next chunk
+                }
+            }
+        };
+
+        const finish = errorMessage => {
+            currentRequestId = null;
+            controls.setBusy(false);
+
+            if (!full && !errorMessage) {
+                try {
+                    const json = JSON.parse(buffer);
+                    const content = json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
+                    if (content) {
+                        full = content;
+                        assistant.content = full;
+                    }
+                } catch (error) {
+                    // not a plain JSON response
+                }
             }
 
-            const data = JSON.parse(response.body);
-            const content = data.choices &&
-                data.choices[0] &&
-                data.choices[0].message &&
-                data.choices[0].message.content;
+            if (errorMessage === "Aborted") {
+                status.innerText = "Stopped.";
+            } else if (errorMessage) {
+                status.innerText = "Error: " + errorMessage;
+            } else {
+                status.innerText = "";
+            }
 
-            if (!content) throw new Error("Provider returned no message");
-
-            messages.push({ role: "assistant", content });
             renderMessages(log);
-            status.innerText = "";
-        } catch (error) {
-            const message = String(error && error.message ? error.message : error)
-                .replace(/^Error invoking remote method '[^']+':\s*/, "")
-                .replace(/^Error:\s*/, "");
-            const hint = /failed|ECONNREFUSED|aborted/i.test(message) ? " — is the provider running?" : "";
-            status.innerText = "Error: " + message + hint;
+        };
+
+        if (api.net && api.net.stream) {
+            currentRequestId = api.net.stream(request, {
+                onChunk: handleChunk,
+                onEnd: () => finish(null),
+                onError: message => finish(message)
+            });
+        } else {
+            try {
+                const response = await api.net.fetch(request);
+                if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.body.slice(0, 300)}`);
+                const data = JSON.parse(response.body);
+                const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+                assistant.content = content || "";
+                finish(null);
+            } catch (error) {
+                finish(String(error.message || error));
+            }
         }
     }
 
@@ -137,9 +267,10 @@ registerEdexPlugin(api => {
                             </select>
                         </label>
                         <label>Base URL <input type="text" id="ai-base-url" value="${window._escapeHtml(settings.baseUrl)}"></label>
-                        <label>Model <input type="text" id="ai-model" value="${window._escapeHtml(settings.model)}"></label>
+                        <label>Model <input type="text" id="ai-model" list="ai-models" value="${window._escapeHtml(settings.model)}"><datalist id="ai-models"></datalist></label>
                         <label>API key <input type="password" id="ai-api-key" value="${window._escapeHtml(apiKey)}" placeholder="stored encrypted"></label>
                         <label>Temperature <input type="number" id="ai-temperature" min="0" max="2" step="0.1" value="${settings.temperature}"></label>
+                        <button type="button" id="ai-models-btn">Models</button>
                     </div>
                     <label class="ai-system">System prompt
                         <input type="text" id="ai-system-prompt" value="${window._escapeHtml(settings.systemPrompt)}">
@@ -149,6 +280,7 @@ registerEdexPlugin(api => {
                         <textarea id="ai-input" rows="3" placeholder="Ask something… (Enter to send, Shift+Enter for a new line)"></textarea>
                         <div class="ai-actions">
                             <button type="button" id="ai-send">Send</button>
+                            <button type="button" id="ai-stop" disabled>Stop</button>
                             <button type="button" id="ai-clear">Clear</button>
                             <button type="button" id="ai-save">Save settings</button>
                         </div>
@@ -157,6 +289,8 @@ registerEdexPlugin(api => {
                 </div>`,
                 buttons: []
             }, () => {
+                if (currentRequestId && api.net) api.net.abort(currentRequestId);
+                currentRequestId = null;
                 currentModal = null;
                 if (window.keyboard && window.keyboard.attach) window.keyboard.attach();
                 if (window.term && window.term[window.currentTerm]) {
@@ -173,6 +307,9 @@ registerEdexPlugin(api => {
             const input = document.getElementById("ai-input");
             const log = document.getElementById("ai-log");
             const status = document.getElementById("ai-status");
+            const datalist = document.getElementById("ai-models");
+            const sendButton = document.getElementById("ai-send");
+            const stopButton = document.getElementById("ai-stop");
 
             const collect = () => ({
                 provider: provider.value,
@@ -182,9 +319,20 @@ registerEdexPlugin(api => {
                 temperature: Number(temperature.value) || 0.7
             });
 
+            const controls = {
+                setBusy: busy => {
+                    sendButton.disabled = busy;
+                    stopButton.disabled = !busy;
+                }
+            };
+
             document.getElementById("ai-save").addEventListener("click", async () => {
                 await saveSettings(collect(), keyInput.value.trim());
                 status.innerText = "Settings saved.";
+            });
+
+            document.getElementById("ai-models-btn").addEventListener("click", () => {
+                refreshModels(baseUrl, keyInput, model, datalist, status);
             });
 
             document.getElementById("ai-clear").addEventListener("click", () => {
@@ -193,14 +341,21 @@ registerEdexPlugin(api => {
                 status.innerText = "";
             });
 
-            document.getElementById("ai-send").addEventListener("click", () => {
-                send(collect(), keyInput.value.trim(), input, log, status);
+            sendButton.addEventListener("click", () => {
+                send(collect(), keyInput.value.trim(), input, log, status, controls);
+            });
+
+            stopButton.addEventListener("click", () => {
+                if (currentRequestId && api.net) {
+                    api.net.abort(currentRequestId);
+                    status.innerText = "Stopped.";
+                }
             });
 
             input.addEventListener("keydown", event => {
                 if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    document.getElementById("ai-send").click();
+                    sendButton.click();
                 }
             });
 
@@ -209,6 +364,22 @@ registerEdexPlugin(api => {
                 if (preset) {
                     baseUrl.value = preset.baseUrl;
                     model.value = preset.model;
+                }
+            });
+
+            log.addEventListener("click", event => {
+                const runButton = event.target.closest("[data-run]");
+                if (runButton && api.terminal) {
+                    const code = decodeURIComponent(runButton.dataset.run).trim();
+                    if (code && confirm(`Run this command in the active terminal?\n\n${code}`)) {
+                        api.terminal.run(code);
+                    }
+                    return;
+                }
+
+                const copyButton = event.target.closest("[data-copy]");
+                if (copyButton) {
+                    navigator.clipboard.writeText(decodeURIComponent(copyButton.dataset.copy)).catch(() => {});
                 }
             });
 

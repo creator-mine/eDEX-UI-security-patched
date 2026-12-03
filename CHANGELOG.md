@@ -17,6 +17,7 @@ All notable changes to this fork will be documented in this file.
 - Event bus for modules and plugins.
 - AI assistant example plugin (OpenAI-compatible, Ollama, LM Studio) with encrypted API key storage.
 - Plugin network proxy (`api.net.fetch`) and encrypted secrets API (`api.secrets`).
+- AI streaming responses, Stop button, model discovery and one-click terminal command execution with confirmation.
 
 ### Changed
 - Renderer migrated to `contextIsolation: true`, `nodeIntegration: false` and a `preload` bridge; `@electron/remote`, `nanoid` and `mime-types` removed.

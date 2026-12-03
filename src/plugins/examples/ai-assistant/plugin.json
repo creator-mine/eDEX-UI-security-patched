@@ -6,6 +6,6 @@
     "author": "eDEX-UI",
     "main": "main.js",
     "styles": ["style.css"],
-    "permissions": ["network", "secrets", "settings"],
+    "permissions": ["network", "secrets", "settings", "terminal:write"],
     "apiVersion": 1
 }
