@@ -21,6 +21,10 @@ This repository is a community fork of [eDEX-UI](https://github.com/GitSquared/e
 ![eDEX-UI](media/screenshot_fork.png)
 ![eDEX-UI Blade](media/screenshot_blade.png)
 
+## Download
+
+Pre-built Windows installer: [latest release](https://github.com/creator-mine/eDEX-UI-security-patched/releases/latest).
+
 ## Installation
 
 ### Windows (from source)

@@ -27,3 +27,9 @@ Download `eDEX-UI-Windows-x64.exe` and run it. The installer is unsigned; Window
 ## Credits
 
 Original eDEX-UI by Gabriel "Squared" Saillard. Security-patched fork by theelderemo. GPL-3.0.
+
+## SHA256
+
+```
+8D3DD1846480510542A82B1B85818F45FED4DA5E14ED74AF6E319CCFD225F7D9  eDEX-UI-Windows-x64.exe
+```
