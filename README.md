@@ -52,7 +52,7 @@ npm run install-linux   # or npm run install-darwin
 npm start
 ```
 
-Build installers with `npm run build-windows`, `npm run build-linux` or `npm run build-darwin`.
+Build installers with `npm run build-windows`, `npm run build-linux` or `npm run build-darwin`. See [docs/RELEASE.md](docs/RELEASE.md) for the packaging and release checklist.
 
 ## Keyboard shortcuts
 
