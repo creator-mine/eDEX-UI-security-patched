@@ -4,7 +4,7 @@ div.modal_popup {
     background: var(--color_light_black);
     border-color: rgb(var(--color_r), var(--color_g), var(--color_b));
     padding: 2vh;
-    padding-bottom: 0vh;
+    padding-bottom: 1vh;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -87,7 +87,7 @@ div.modal_popup > div:last-child {
     align-items: stretch;
     justify-content: flex-end;
     position: relative;
-    top: 0.2vh;
+    top: 0;
 }
 
 div.modal_popup button {
@@ -128,16 +128,59 @@ div.modal_popup table td {
     font-size: 1.7vh;
 }
 
-div.modal_popup table#settingsEditor tbody {
-	display: block;
-	position: relative;
-	max-height: 60vh;
-	overflow: auto;
+div.modal_popup div.settings-scroll {
+    width: min(80vw, 1500px);
+    max-height: 62vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin-bottom: 1vh;
+    padding-right: 0.4vh;
+    padding-bottom: 0.8vh;
+    scrollbar-gutter: stable;
 }
 
-div.modal_popup table#settingsEditor tbody tr:first-child {
-	position: sticky;
-	top: 0px;
+div.modal_popup table#settingsEditor {
+    width: 100%;
+    table-layout: fixed;
+}
+
+div.modal_popup table#settingsEditor th:nth-child(1),
+div.modal_popup table#settingsEditor td:nth-child(1) {
+    width: 24%;
+}
+
+div.modal_popup table#settingsEditor th:nth-child(2),
+div.modal_popup table#settingsEditor td:nth-child(2) {
+    width: 48%;
+}
+
+div.modal_popup table#settingsEditor th:nth-child(3),
+div.modal_popup table#settingsEditor td:nth-child(3) {
+    width: 28%;
+}
+
+div.modal_popup table#settingsEditor thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: rgb(var(--color_r), var(--color_g), var(--color_b));
+    color: var(--color_light_black);
+}
+
+div.modal_popup table#settingsEditor td {
+    overflow-wrap: anywhere;
+}
+
+/* Layout checkboxes must keep their native size; the generic td input rule
+   above stretches them to 100% and breaks the panel-layout rows. */
+div.modal_popup table#settingsEditor td input[type="checkbox"],
+div.modal_popup table#settingsEditor td input[type="radio"] {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: initial;
+    border: initial;
+    accent-color: rgb(var(--color_r), var(--color_g), var(--color_b));
 }
 
 div.modal_popup table:not(#settingsEditor) td:first-child {

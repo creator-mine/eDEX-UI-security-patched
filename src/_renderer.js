@@ -753,17 +753,23 @@ async function buildSettingsHTML() {
         <td>${buildSettingsField(field, context)}</td>
     </tr>`).join("");
 
-    return `<table id="settingsEditor">
-        <tr><th>${window.t("settings.key", "Key")}</th><th>${window.t("settings.description", "Description")}</th><th>${window.t("settings.value", "Value")}</th></tr>
-        ${rows}
-        <tr>
-            <td colspan="3">
-                <h4>${window.t("settings.layout", "Panel layout")}</h4>
-                <p>${window.t("settings.layoutHint", "Uncheck a module to hide it. Reload the UI to apply layout changes.")}</p>
-                ${buildLayoutHTML()}
-            </td>
-        </tr>
-    </table>`;
+    return `<div class="settings-scroll">
+        <table id="settingsEditor">
+            <thead>
+                <tr><th>${window.t("settings.key", "Key")}</th><th>${window.t("settings.description", "Description")}</th><th>${window.t("settings.value", "Value")}</th></tr>
+            </thead>
+            <tbody>
+                ${rows}
+                <tr>
+                    <td colspan="3">
+                        <h4>${window.t("settings.layout", "Panel layout")}</h4>
+                        <p>${window.t("settings.layoutHint", "Uncheck a module to hide it. Reload the UI to apply layout changes.")}</p>
+                        ${buildLayoutHTML()}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>`;
 }
 
 window.openSettings = async () => {

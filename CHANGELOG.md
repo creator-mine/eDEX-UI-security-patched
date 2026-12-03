@@ -2,6 +2,13 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.5] - 2026-12-03
+
+### Fixed
+- **Settings window bottom no longer looks cut off.** The settings table used `tbody { display: block }` with an inner scroll area, which cut rows mid-height and broke column alignment. It now uses a proper scroll container with a sticky header, a visible scrollbar, aligned columns, and padding below the buttons.
+- Panel-layout checkboxes keep their native size; the generic `td input { width: 100% }` rule no longer stretches them across the row.
+- The modal footer no longer sits flush against the bottom edge, so the window frame stays visible.
+
 ## [2.3.4] - 2026-12-03
 
 ### Fixed
