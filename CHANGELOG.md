@@ -2,6 +2,13 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.4] - 2026-12-03
+
+### Fixed
+- **Windows file manager navigation.** CWD tracking is Unix-only, but the Windows fallback mode was never activated, so the file manager stayed stuck and clicking folders did nothing. It now enters detached mode with a valid starting path: clicking folders and nested folders, `Go up`, `Show disks`, and opening a drive all work.
+- The filesystem attaches reliably even when the terminal reports its cwd before the widget subscribes, and no longer passes the raw `FALLBACK |-- …` marker as a path.
+- Disk view no longer shows garbled Windows volume labels; it falls back to the drive letter when the label contains replacement characters.
+
 ## [2.3.3] - 2026-12-03
 
 ### Fixed

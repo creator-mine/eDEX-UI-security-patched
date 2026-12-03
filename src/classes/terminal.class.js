@@ -314,7 +314,7 @@ class Terminal {
             this.onresize = () => {};
             this.ondisconnected = () => {};
 
-            this._disableCWDtracking = false;
+            this._disableCWDtracking = process.platform === "win32";
             this._getTtyCWD = tty => {
                 return new Promise((resolve, reject) => {
                     let pid = tty._pid;
@@ -379,7 +379,7 @@ class Terminal {
                             console.log("Error while tracking TTY working directory: ", e);
                             this._disableCWDtracking = true;
                             try {
-                                this.renderer.send("terminal_channel-"+this.port, "Fallback cwd", opts.cwd || process.env.PWD);
+                                this.renderer.send("terminal_channel-"+this.port, "Fallback cwd", opts.cwd || process.env.PWD || require("os").homedir());
                             } catch(e) {
                                 // renderer closed
                             }
@@ -444,7 +444,7 @@ class Terminal {
                             this.renderer.send("terminal_channel-"+this.port, "New cwd", this.tty._cwd);
                         }
                         if (this._disableCWDtracking) {
-                            this.renderer.send("terminal_channel-"+this.port, "Fallback cwd", opts.cwd || process.env.PWD);
+                            this.renderer.send("terminal_channel-"+this.port, "Fallback cwd", opts.cwd || process.env.PWD || require("os").homedir());
                         }
                         break;
                     case "Resize":

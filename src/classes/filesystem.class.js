@@ -85,7 +85,7 @@ class FilesystemDisplay {
 
             let num = window.currentTerm;
 
-            window.term[num].oncwdchange = cwd => {
+            const follow = cwd => {
                 // See #501
                 if (this._noTracking) return false;
 
@@ -94,15 +94,31 @@ class FilesystemDisplay {
                     if (this._fsWatcher) {
                         window.edex.fs.unwatch(this._fsWatcher);
                     }
+
+                    const apply = target => {
+                        const started = this.readFS(target);
+                        // The terminal can report its cwd before the initial read
+                        // finishes; retry once so the view is never left blank.
+                        Promise.resolve(started).then(result => {
+                            if (result === false) setTimeout(() => this.readFS(target), 700);
+                        });
+                    };
+
                     if (cwd.startsWith("FALLBACK |-- ")) {
-                        this.readFS(cwd.slice(13));
                         this._noTracking = true;
+                        apply(cwd.slice(13));
                     } else {
-                        this.readFS(cwd);
+                        apply(cwd);
                         this.watchFS(cwd);
                     }
                 }
             };
+
+            window.term[num].oncwdchange = follow;
+
+            // The terminal may have reported its cwd before we attached the handler.
+            // Defer: followTab() runs in the constructor before readFS is defined.
+            if (window.term[num].cwd) setTimeout(() => follow(window.term[num].cwd), 0);
         };
         this.followTab();
 
@@ -145,7 +161,7 @@ class FilesystemDisplay {
             this.filesContainer.setAttribute("class", "");
             this.filesContainer.innerHTML = "";
             if (this._noTracking) {
-                document.querySelector("section#filesystem > h3.title > p:first-of-type").innerText = "FILESYSTEM - TRACKING FAILED, RUNNING DETACHED FROM TTY";
+                document.querySelector("section#filesystem > h3.title > p:first-of-type").innerText = window.edex.app.platform === "win32" ? "FILESYSTEM - DETACHED FROM TTY (WINDOWS)" : "FILESYSTEM - TRACKING FAILED, RUNNING DETACHED FROM TTY";
             }
 
             if (window.edex.app.platform === "win32" && dir.endsWith(":")) dir = dir+"\\";
@@ -263,8 +279,12 @@ class FilesystemDisplay {
                         type = "usb";
                     }
 
+                    // Windows volume labels can arrive with replacement characters
+                    // when the OEM codepage can't be decoded; fall back to the drive.
+                    const label = (block.label || "").includes("\uFFFD") ? "" : block.label;
+
                     devices.push({
-                        name: (block.label !== "") ? `${block.label} (${block.name})` : `${block.mount} (${block.name})`,
+                        name: (label !== "") ? `${label} (${block.name})` : `${block.mount} (${block.name})`,
                         type,
                         path: block.mount
                     });
@@ -288,7 +308,7 @@ class FilesystemDisplay {
                 this.filesContainer.setAttribute("class", "");
             }
             if (this._noTracking) {
-                document.querySelector("section#filesystem > h3.title > p:first-of-type").innerText = "FILESYSTEM - TRACKING FAILED, RUNNING DETACHED FROM TTY";
+                document.querySelector("section#filesystem > h3.title > p:first-of-type").innerText = window.edex.app.platform === "win32" ? "FILESYSTEM - DETACHED FROM TTY (WINDOWS)" : "FILESYSTEM - TRACKING FAILED, RUNNING DETACHED FROM TTY";
             }
 
             let filesDOM = ``;
@@ -531,8 +551,9 @@ class FilesystemDisplay {
         // See #392
         // On a UI reload the terminal client may not have reported its cwd yet, which
         // would leave the file manager blank. Fall back to the configured cwd.
-        if (window.performance.navigation.type === 0 || !window.term[window.currentTerm].cwd) {
-            this.readFS(window.term[window.currentTerm].cwd || window.settings.cwd);
+        // Never pass the raw "FALLBACK |-- ..." marker as a path; followTab() strips it.
+        if (window.settings.cwd && (window.performance.navigation.type === 0 || !window.term[window.currentTerm].cwd)) {
+            this.readFS(window.settings.cwd);
         }
 
         this.openFile = (name, path, type) => { //Might add text formatting at some point, not now though - Surge
