@@ -2,14 +2,14 @@ class FilesystemDisplay {
     constructor(opts) {
         if (!opts.parentId) throw "Missing options";
 
-        const fs = require("fs");
-        const path = require("path");
+        const fs = window.edex.fs;
+        const path = window.edex.path;
         this.cwd = [];
         this.cwd_path = null;
         this.iconcolor = `rgb(${window.theme.r}, ${window.theme.g}, ${window.theme.b})`;
         this._formatBytes = (a,b) => {if(0==a)return"0 Bytes";var c=1024,d=b||2,e=["Bytes","KB","MB","GB","TB","PB","EB","ZB","YB"],f=Math.floor(Math.log(a)/Math.log(c));return parseFloat((a/Math.pow(c,f)).toFixed(d))+" "+e[f]};
-        this.fileIconsMatcher = require("./assets/misc/file-icons-match.js");
-        this.icons = require("./assets/icons/file-icons.json");
+        this.fileIconsMatcher = window.fileIconsMatcher;
+        this.icons = window.edex.assets.readJSON("icons/file-icons.json");
         this.edexIcons = {
             theme: {
                 width: 24,
@@ -66,24 +66,11 @@ class FilesystemDisplay {
             }
         }, 1000);
 
-        this._asyncFSwrapper = new Proxy(fs, {
-            get: function(fs, prop) {
-                if (prop in fs) {
-                    return function(...args) {
-                        return new Promise((resolve, reject) => {
-                            fs[prop](...args, (err, d) => {
-                                if (typeof err !== "undefined" && err !== null) reject(err);
-                                if (typeof d !== "undefined") resolve(d);
-                                if (typeof d === "undefined" && typeof err === "undefined") resolve();
-                            });
-                        });
-                    }
-                }
-            },
-            set: function() {
-                return false;
-            }
-        });
+        this._asyncFSwrapper = {
+            readdir: dir => window.edex.fs.readdir(dir),
+            lstat: p => window.edex.fs.lstat(p),
+            stat: p => window.edex.fs.stat(p)
+        };
 
         this.setFailedState = () => {
             this.failed = true;
@@ -105,7 +92,7 @@ class FilesystemDisplay {
                 if (cwd && cwd !== this.cwd_path && window.currentTerm === num) {
                     this.cwd_path = cwd;
                     if (this._fsWatcher) {
-                        this._fsWatcher.close();
+                        window.edex.fs.unwatch(this._fsWatcher);
                     }
                     if (cwd.startsWith("FALLBACK |-- ")) {
                         this.readFS(cwd.slice(13));
@@ -121,9 +108,9 @@ class FilesystemDisplay {
 
         this.watchFS = dir => {
             if (this._fsWatcher) {
-                this._fsWatcher.close();
+                window.edex.fs.unwatch(this._fsWatcher);
             }
-            this._fsWatcher = fs.watch(dir, (eventType, filename) => {
+            this._fsWatcher = window.edex.fs.watch(dir, (eventType, filename) => {
                 if (eventType != "change") { // #758 - Don't refresh file view if only file contents have changed.
                     this._runNextTick = true;
                 }
@@ -161,7 +148,7 @@ class FilesystemDisplay {
                 document.querySelector("section#filesystem > h3.title > p:first-of-type").innerText = "FILESYSTEM - TRACKING FAILED, RUNNING DETACHED FROM TTY";
             }
 
-            if (process.platform === "win32" && dir.endsWith(":")) dir = dir+"\\";
+            if (window.edex.app.platform === "win32" && dir.endsWith(":")) dir = dir+"\\";
             let tcwd = dir;
             let content = await this._asyncFSwrapper.readdir(tcwd).catch(err => {
                 console.warn(err);
@@ -198,21 +185,21 @@ class FilesystemDisplay {
                     };
 
                     if (typeof fstat !== "undefined") {
-                        e.lastAccessed = fstat.mtime.getTime();
+                        e.lastAccessed = fstat.mtime;
 
-                        if (fstat.isDirectory()) {
+                        if (fstat.isDirectory) {
                             e.category = "dir";
                             e.type = "dir";
                         }
                         if (e.category === "dir" && tcwd === settingsDir && file === "themes") e.type="edex-themesDir";
                         if (e.category === "dir" && tcwd === settingsDir && file === "keyboards") e.type = "edex-kblayoutsDir";
 
-                        if (fstat.isSymbolicLink()) {
+                        if (fstat.isSymbolicLink) {
                             e.category = "symlink";
                             e.type = "symlink";
                         }
 
-                        if (fstat.isFile()) {
+                        if (fstat.isFile) {
                             e.category = "file";
                             e.type = "file";
                             e.size = fstat.size;
@@ -309,8 +296,8 @@ class FilesystemDisplay {
                 let hidden = e.hidden ? " hidden" : "";
 
                 let cmdPrefix = `if (window.keyboard.container.dataset.isCtrlOn == "true") {
-                                electron.shell.openPath(fsDisp.cwd[${blockIndex}].path);
-                                electronWin.minimize();
+                                window.edex.shell.openPath(fsDisp.cwd[${blockIndex}].path);
+                                window.edex.win.minimize();
                             } else if (window.keyboard.container.dataset.isShiftOn == "true") {
                                 window.term[window.currentTerm].write("\\""+fsDisp.cwd[${blockIndex}].path+"\\"");
                             } else {
@@ -326,7 +313,7 @@ class FilesystemDisplay {
                     } else if (e.type === "up") {
                         cmd = `window.term[window.currentTerm].writelr("cd ..")`;
                     } else if (e.type === "disk" || e.type === "rom" || e.type === "usb") {
-                        if (process.platform === "win32") {
+                        if (window.edex.app.platform === "win32") {
                             cmd = `window.term[window.currentTerm].writelr("${e.path.replace(/\\/g, '')}")`;
                         } else {
                             cmd = `window.term[window.currentTerm].writelr("cd \\"${e.path.replace(/\\/g, '')}\\"")`;
@@ -520,7 +507,7 @@ class FilesystemDisplay {
         this.renderDiskUsage = async fsBlock => {
             if (document.getElementById("fs_space_bar").getAttribute("onclick") !== "" || fsBlock === null) return;
 
-            let splitter = (process.platform === "win32") ? "\\" : "/";
+            let splitter = (window.edex.app.platform === "win32") ? "\\" : "/";
             let displayMount = (fsBlock.mount.length < 18) ? fsBlock.mount : "..."+splitter+fsBlock.mount.split(splitter).pop();
 
             // See #226
@@ -554,7 +541,7 @@ class FilesystemDisplay {
                 name = block.name;
             }
 
-            let mime = require("mime-types");
+            let mime = window.mime;
 
             block.path = block.path.replace(/\\/g, "/");
 
@@ -605,15 +592,7 @@ class FilesystemDisplay {
                     break;
                 default:
                     if (mime.charset(filetype) === "UTF-8") {
-                        fs.readFile(block.path, 'utf-8', (err, data) => {
-                            if (err) {
-                                new Modal({
-                                    type: "info",
-                                    title: "Failed to load file: " + block.path,
-                                    html: err
-                                });
-                                console.log(err);
-                            };
+                        window.edex.fs.readFile(block.path, "utf-8").then(data => {
                             window.keyboard.detach();
                             new Modal(
                                 {
@@ -628,6 +607,13 @@ class FilesystemDisplay {
                                     window.term[window.currentTerm].term.focus();
                                 }
                             );
+                        }).catch(err => {
+                            new Modal({
+                                type: "info",
+                                title: "Failed to load file: " + block.path,
+                                html: String(err)
+                            });
+                            console.log(err);
                         });
                    break;
                 }

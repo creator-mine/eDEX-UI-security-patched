@@ -30,13 +30,13 @@ if (!gotLock) {
 signale.time("Startup");
 
 const electron = require("electron");
-require('@electron/remote/main').initialize()
 const ipc = electron.ipcMain;
 const path = require("path");
 const url = require("url");
 const fs = require("fs");
 const which = require("which");
 const Terminal = require("./classes/terminal.class.js").Terminal;
+const ipcService = require("./services/ipc.service.js");
 
 ipc.on("log", (e, type, content) => {
     signale[type](content);
@@ -192,10 +192,12 @@ function createWindow(settings) {
         backgroundColor: '#000000',
         webPreferences: {
             devTools: true,
-            contextIsolation: false,
+            preload: path.join(__dirname, "preload.js"),
+            contextIsolation: true,
+            sandbox: false,
             backgroundThrottling: false,
             webSecurity: true,
-            nodeIntegration: true,
+            nodeIntegration: false,
             nodeIntegrationInSubFrames: false,
             allowRunningInsecureContent: false,
             experimentalFeatures: settings.experimentalFeatures || false
@@ -207,6 +209,8 @@ function createWindow(settings) {
         protocol: 'file:',
         slashes: true
     }));
+
+    ipcService.attachWindowEvents(win);
 
     // Renderer diagnostics
     win.webContents.on("console-message", (event, level, message, line, sourceId) => {
@@ -228,9 +232,6 @@ function createWindow(settings) {
     win.webContents.on("did-finish-load", () => {
         signale.info("[renderer] did-finish-load");
     });
-
-    // Enable @electron/remote for this window
-    require('@electron/remote/main').enable(win.webContents);
 
     signale.complete("Frontend window created!");
     win.show();
@@ -293,6 +294,11 @@ app.on('ready', async () => {
     // Support for multithreaded systeminformation calls
     signale.pending("Starting multithreaded calls controller...");
     require("./_multithread.js");
+
+    ipcService.register({
+        userData: electron.app.getPath("userData"),
+        appDir: __dirname
+    });
 
     createWindow(settings);
 

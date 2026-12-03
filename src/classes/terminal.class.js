@@ -3,12 +3,11 @@ class Terminal {
         if (opts.role === "client") {
             if (!opts.parentId) throw "Missing options";
 
-            this.xTerm = require("@xterm/xterm").Terminal;
-            const {AttachAddon} = require("@xterm/addon-attach");
-            const {FitAddon} = require("@xterm/addon-fit");
-            const {LigaturesAddon} = require("@xterm/addon-ligatures");
-            const {WebglAddon} = require("@xterm/addon-webgl");
-            this.Ipc = require("electron").ipcRenderer;
+            this.xTerm = window.Terminal;
+            const AttachAddon = window.AttachAddon.AttachAddon;
+            const FitAddon = window.FitAddon.FitAddon;
+            const LigaturesAddon = window.LigaturesAddon.LigaturesAddon;
+            const WebglAddon = window.WebglAddon.WebglAddon;
 
             this.port = opts.port || 3000;
             this.cwd = "";
@@ -23,7 +22,7 @@ class Terminal {
                 while (rows.length < 3) {
                     rows = "0"+rows;
                 }
-                this.Ipc.send("terminal_channel-"+this.port, "Resize", cols, rows);
+                window.edex.terminal.send(this.port, "Resize", cols, rows);
             };
 
             // Support for custom color filters on the terminal - see #483
@@ -72,7 +71,7 @@ class Terminal {
                 });
             }
 
-            let color = require("color");
+            let color = window.color;
             let colorify;
             if (doCustomFilter) {
                 colorify = (base, target) => {
@@ -150,8 +149,8 @@ class Terminal {
             document.querySelectorAll('.xterm-helper-textarea').forEach(textarea => textarea.setAttribute('readonly', 'readonly'))
             this.term.focus();
 
-            this.Ipc.send("terminal_channel-"+this.port, "Renderer startup");
-            this.Ipc.on("terminal_channel-"+this.port, (e, ...args) => {
+            window.edex.terminal.send(this.port, "Renderer startup");
+            this._ipcSub = window.edex.terminal.on(this.port, (...args) => {
                 switch(args[0]) {
                     case "New cwd":
                         this.cwd = args[1];
@@ -294,7 +293,7 @@ class Terminal {
                     this.clipboard.didCopy = true;
                 },
                 paste: () => {
-                    this.write(remote.clipboard.readText());
+                    this.write(window.edex.clipboard.readText());
                     this.clipboard.didCopy = false;
                 },
                 didCopy: false

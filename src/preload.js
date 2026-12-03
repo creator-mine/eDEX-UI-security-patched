@@ -104,6 +104,7 @@ const keyboards = {
 
 const fonts = {
     path: fileName => path.join(paths.fonts, fileName),
+    url: fileName => "file:///" + path.join(paths.fonts, fileName).replace(/\\/g, "/"),
     list: () => {
         try {
             return fs.readdirSync(paths.fonts);
@@ -124,6 +125,10 @@ const assets = {
 const fsApi = {
     readFile: (p, encoding) => ipcRenderer.invoke("edex:fs:readFile", p, encoding),
     writeFile: (p, data, encoding) => ipcRenderer.invoke("edex:fs:writeFile", p, data, encoding),
+    readFileSync: (p, encoding) => fs.readFileSync(p, encoding || "utf-8"),
+    writeFileSync: (p, data, encoding) => fs.writeFileSync(p, data, encoding || "utf-8"),
+    readdirSync: p => fs.readdirSync(p),
+    existsSync: p => fs.existsSync(p),
     readdir: p => ipcRenderer.invoke("edex:fs:readdir", p),
     lstat: p => ipcRenderer.invoke("edex:fs:lstat", p),
     stat: p => ipcRenderer.invoke("edex:fs:stat", p),
@@ -162,11 +167,25 @@ const appApi = {
     version: appVersion,
     argv: appArgv,
     platform: process.platform,
+    versions: {
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        node: process.versions.node
+    },
     focus: () => ipcRenderer.send("edex:app:focus"),
     quit: () => ipcRenderer.send("edex:app:quit"),
     relaunch: () => ipcRenderer.send("edex:app:relaunch"),
     username: () => ipcRenderer.invoke("edex:app:username"),
-    isArchUser: () => ipcRenderer.invoke("edex:app:isArchUser")
+    isArchUser: () => ipcRenderer.invoke("edex:app:isArchUser"),
+    isArchUserSync: () => {
+        try {
+            return process.platform === "linux" &&
+                fs.readFileSync("/etc/os-release", "utf-8").toLowerCase().includes("arch");
+        } catch (e) {
+            return false;
+        }
+    },
+    uptime: () => require("os").uptime()
 };
 
 const winApi = {
@@ -214,7 +233,10 @@ const si = {
 
 // --- terminal --------------------------------------------------------------
 const terminal = {
-    spawn: () => ipcRenderer.invoke("edex:terminal:spawn"),
+    spawn: () => new Promise(resolve => {
+        ipcRenderer.once("ttyspawn-reply", (event, reply) => resolve(reply));
+        ipcRenderer.send("ttyspawn", "true");
+    }),
     close: port => ipcRenderer.invoke("edex:terminal:close", port),
     send: (port, ...args) => ipcRenderer.send("terminal_channel-" + port, ...args),
     on: (port, cb) => subscribe("terminal_channel-" + port, cb),
@@ -240,7 +262,7 @@ const logApi = {
     send: (type, content) => ipcRenderer.send("log", type, content)
 };
 
-contextBridge.exposeInMainWorld("edex", {
+const api = {
     paths,
     settings,
     shortcuts,
@@ -262,4 +284,10 @@ contextBridge.exposeInMainWorld("edex", {
     update: updateApi,
     netstat: netstatApi,
     log: logApi
-});
+};
+
+if (process.contextIsolated) {
+    contextBridge.exposeInMainWorld("edex", api);
+} else {
+    window.edex = api;
+}

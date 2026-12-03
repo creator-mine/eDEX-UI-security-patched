@@ -5,9 +5,9 @@ class Modal {
         if (!options || !options.type) throw "Missing parameters";
 
         this.type = options.type;
-        this.id = require("nanoid").nanoid();
+        this.id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
         while (typeof window.modals[this.id] !== "undefined") {
-            this.id = require("nanoid")();
+            this.id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
         }
         this.title = options.title || options.type || "Modal window";
         this.message = options.message || "Lorem ipsum dolor sit amet.";

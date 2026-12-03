@@ -1,5 +1,5 @@
 // Disable eval()
-window.eval = global.eval = function () {
+window.eval = function () {
     throw new Error("eval() is disabled for security reasons.");
 };
 // Security helper :)
@@ -34,56 +34,53 @@ window.onerror = (msg, path, line, col, error) => {
     document.getElementById("boot_screen").innerHTML += `${error} :  ${msg}<br/>==> at ${path}  ${line}:${col}`;
 };
 
-const path = require("path");
-const fs = require("fs");
-const electron = require("electron");
-const remote = require("@electron/remote");
-const ipc = electron.ipcRenderer;
+console.log("[init] edex bridge:", !!window.edex, window.edex ? Object.keys(window.edex).join(",") : "missing");
 
-const settingsDir = remote.app.getPath("userData");
-const themesDir = path.join(settingsDir, "themes");
-const keyboardsDir = path.join(settingsDir, "keyboards");
-const fontsDir = path.join(settingsDir, "fonts");
-const settingsFile = path.join(settingsDir, "settings.json");
-const shortcutsFile = path.join(settingsDir, "shortcuts.json");
-const lastWindowStateFile = path.join(settingsDir, "lastWindowState.json");
+const path = window.edex.path;
+const fs = window.edex.fs;
+const settingsDir = window.edex.paths.userData;
+const themesDir = window.edex.paths.themes;
+const keyboardsDir = window.edex.paths.keyboards;
+const fontsDir = window.edex.paths.fonts;
+const settingsFile = window.edex.paths.settingsFile;
+const shortcutsFile = window.edex.paths.shortcutsFile;
+const lastWindowStateFile = window.edex.paths.lastWindowStateFile;
 
 // Load config
-window.settings = require(settingsFile);
-window.shortcuts = require(shortcutsFile);
-window.lastWindowState = require(lastWindowStateFile);
+window.settings = window.edex.settings.load();
+window.shortcuts = window.edex.shortcuts.load();
+window.lastWindowState = window.edex.lastWindowState.load();
 
 // Load CLI parameters
-if (remote.process.argv.includes("--nointro")) {
+if (window.edex.app.argv.includes("--nointro")) {
     window.settings.nointroOverride = true;
 } else {
     window.settings.nointroOverride = false;
 }
-if (remote.process.argv.includes("--nocursor")) {
+if (window.edex.app.argv.includes("--nocursor")) {
     window.settings.nocursorOverride = true;
 } else {
     window.settings.nocursorOverride = false;
 }
 
 // Retrieve theme override (hotswitch)
-ipc.once("getThemeOverride", (e, theme) => {
+window.edex.theme.getOverride().then(theme => {
     if (theme !== null) {
         window.settings.theme = theme;
         window.settings.nointroOverride = true;
-        _loadTheme(require(path.join(themesDir, window.settings.theme+".json")));
-    } else {
-        _loadTheme(require(path.join(themesDir, window.settings.theme+".json")));
     }
+    window._loadTheme(window.edex.themes.read(window.settings.theme));
+}).catch(() => {
+    window._loadTheme(window.edex.themes.read(window.settings.theme));
 });
-ipc.send("getThemeOverride");
+
 // Same for keyboard override/hotswitch
-ipc.once("getKbOverride", (e, layout) => {
+window.edex.keyboards.getOverride().then(layout => {
     if (layout !== null) {
         window.settings.keyboard = layout;
         window.settings.nointroOverride = true;
     }
-});
-ipc.send("getKbOverride");
+}).catch(() => {});
 
 // Load UI theme
 window._loadTheme = theme => {
@@ -93,9 +90,9 @@ window._loadTheme = theme => {
     }
 
     // Load fonts
-    let mainFont = new FontFace(theme.cssvars.font_main, `url("${path.join(fontsDir, theme.cssvars.font_main.toLowerCase().replace(/ /g, '_')+'.woff2').replace(/\\/g, '/')}")`);
-    let lightFont = new FontFace(theme.cssvars.font_main_light, `url("${path.join(fontsDir, theme.cssvars.font_main_light.toLowerCase().replace(/ /g, '_')+'.woff2').replace(/\\/g, '/')}")`);
-    let termFont = new FontFace(theme.terminal.fontFamily, `url("${path.join(fontsDir, theme.terminal.fontFamily.toLowerCase().replace(/ /g, '_')+'.woff2').replace(/\\/g, '/')}")`);
+    let mainFont = new FontFace(theme.cssvars.font_main, `url("${window.edex.fonts.url(theme.cssvars.font_main.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
+    let lightFont = new FontFace(theme.cssvars.font_main_light, `url("${window.edex.fonts.url(theme.cssvars.font_main_light.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
+    let termFont = new FontFace(theme.terminal.fontFamily, `url("${window.edex.fonts.url(theme.terminal.fontFamily.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
 
     document.fonts.add(mainFont);
     document.fonts.load("12px "+theme.cssvars.font_main);
@@ -149,8 +146,8 @@ function initGraphicalErrorHandling() {
         });
         window.edexErrorsModals.push(errorModal);
 
-        ipc.send("log", "error", `${error}: ${msg}`);
-        ipc.send("log", "debug", `at ${path} ${line}:${col}`);
+        window.edex.log.send("error", `${error}: ${msg}`);
+        window.edex.log.send("debug", `at ${path} ${line}:${col}`);
     };
 }
 
@@ -176,24 +173,16 @@ function waitForFonts() {
 
 // A proxy function used to add multithreading to systeminformation calls - see backend process manager @ _multithread.js
 function initSystemInformationProxy() {
-    const { nanoid } = require("nanoid/non-secure");
-
     window.si = new Proxy({}, {
         apply: () => {throw new Error("Cannot use sysinfo proxy directly as a function")},
         set: () => {throw new Error("Cannot set a property on the sysinfo proxy")},
         get: (target, prop, receiver) => {
             return function(...args) {
-                let callback = (typeof args[args.length - 1] === "function") ? true : false;
+                let callback = (typeof args[args.length - 1] === "function") ? args.pop() : null;
 
-                return new Promise((resolve, reject) => {
-                    let id = nanoid();
-                    ipc.once("systeminformation-reply-"+id, (e, res) => {
-                        if (callback) {
-                            args[args.length - 1](res);
-                        }
-                        resolve(res);
-                    });
-                    ipc.send("systeminformation-call", prop, id, ...args);
+                return window.edex.si.call(prop, ...args).then(res => {
+                    if (callback) callback(res);
+                    return res;
                 });
             };
         }
@@ -204,7 +193,7 @@ function initSystemInformationProxy() {
 window.audioManager = new AudioManager();
 
 // See #223
-remote.app.focus();
+window.edex.app.focus();
 
 let i = 0;
 if (window.settings.nointro || window.settings.nointroOverride) {
@@ -220,12 +209,10 @@ if (window.settings.nointro || window.settings.nointroOverride) {
 // Startup boot log
 function displayLine() {
     let bootScreen = document.getElementById("boot_screen");
-    let log = fs.readFileSync(path.join(__dirname, "assets", "misc", "boot_log.txt")).toString().split('\n');
+    let log = window.edex.assets.readText("misc/boot_log.txt").split('\n');
 
     function isArchUser() {
-        return require("os").platform() === "linux"
-                && fs.existsSync("/etc/os-release")
-                && fs.readFileSync("/etc/os-release").toString().includes("arch");
+        return window.edex.app.isArchUserSync();
     }
 
     if (typeof log[i] === "undefined") {
@@ -243,7 +230,7 @@ function displayLine() {
 
     switch(true) {
         case i === 2:
-            bootScreen.innerHTML += `eDEX-UI Kernel version ${remote.app.getVersion()} boot at ${Date().toString()}; root:xnu-1699.22.73~1/RELEASE_X86_64`;
+            bootScreen.innerHTML += `eDEX-UI Kernel version ${window.edex.app.version} boot at ${Date().toString()}; root:xnu-1699.22.73~1/RELEASE_X86_64`;
         case i === 4:
             setTimeout(displayLine, 500);
             break;
@@ -334,7 +321,7 @@ async function getDisplayName() {
         return user;
 
     try {
-        user = await require("username")();
+        user = await window.edex.app.username();
     } catch (e) {}
 
     return user;
@@ -373,7 +360,7 @@ async function initUI() {
     <section id="keyboard" style="opacity:0;">
     </section>`;
     window.keyboard = new Keyboard({
-        layout: path.join(keyboardsDir, settings.keyboard+".json"),
+        layoutData: window.edex.keyboards.read(settings.keyboard),
         container: "keyboard"
     });
 
@@ -501,7 +488,7 @@ async function initUI() {
     window.onmouseup = e => {
         if (window.keyboard.linkedToTerm) window.term[window.currentTerm].term.focus();
     };
-    window.term[0].term.writeln("\033[1m"+`Welcome to eDEX-UI v${remote.app.getVersion()} - Electron v${process.versions.electron}`+"\033[0m");
+    window.term[0].term.writeln("\033[1m"+`Welcome to eDEX-UI v${window.edex.app.version} - Electron v${window.edex.app.versions.electron}`+"\033[0m");
 
     await _delay(100);
 
@@ -526,7 +513,7 @@ async function initUI() {
 }
 
 window.themeChanger = theme => {
-    ipc.send("setThemeOverride", theme);
+    window.edex.theme.setOverride(theme);
     setTimeout(() => {
         window.location.reload(true);
     }, 100);
@@ -535,10 +522,10 @@ window.themeChanger = theme => {
 window.remakeKeyboard = layout => {
     document.getElementById("keyboard").innerHTML = "";
     window.keyboard = new Keyboard({
-        layout: path.join(keyboardsDir, layout+".json" || settings.keyboard+".json"),
+        layoutData: window.edex.keyboards.read(layout),
         container: "keyboard"
     });
-    ipc.send("setKbOverride", layout);
+    window.edex.keyboards.setOverride(layout);
 };
 
 window.focusShellTab = number => {
@@ -566,8 +553,7 @@ window.focusShellTab = number => {
         window.term[number] = null;
 
         document.getElementById("shell_tab"+number).innerHTML = "<p>LOADING...</p>";
-        ipc.send("ttyspawn", "true");
-        ipc.once("ttyspawn-reply", (e, r) => {
+        window.edex.terminal.spawn().then(r => {
             if (r.startsWith("ERROR")) {
                 document.getElementById("shell_tab"+number).innerHTML = "<p>ERROR</p>";
             } else if (r.startsWith("SUCCESS")) {
@@ -607,19 +593,15 @@ window.openSettings = async () => {
 
     // Build lists of available keyboards, themes, monitors
     let keyboards, themes, monitors, ifaces;
-    fs.readdirSync(keyboardsDir).forEach(kb => {
-        if (!kb.endsWith(".json")) return;
-        kb = kb.replace(".json", "");
+    window.edex.keyboards.list().forEach(kb => {
         if (kb === window.settings.keyboard) return;
         keyboards += `<option>${kb}</option>`;
     });
-    fs.readdirSync(themesDir).forEach(th => {
-        if (!th.endsWith(".json")) return;
-        th = th.replace(".json", "");
+    window.edex.themes.list().forEach(th => {
         if (th === window.settings.theme) return;
         themes += `<option>${th}</option>`;
     });
-    for (let i = 0; i < remote.screen.getAllDisplays().length; i++) {
+    for (let i = 0; i < window.edex.screen.getAllDisplays().length; i++) {
         if (i !== window.settings.monitor) monitors += `<option>${i}</option>`;
     }
     let nets = await window.si.networkInterfaces();
@@ -632,7 +614,7 @@ window.openSettings = async () => {
 
     new Modal({
         type: "custom",
-        title: `Settings <i>(v${remote.app.getVersion()})</i>`,
+        title: `Settings <i>(v${window.edex.app.version})</i>`,
         html: `<table id="settingsEditor">
                     <tr>
                         <th>Key</th>
@@ -815,10 +797,10 @@ window.openSettings = async () => {
                 <h6 id="settingsEditorStatus">Loaded values from memory</h6>
                 <br>`,
         buttons: [
-            {label: "Open in External Editor", action:`require('electron').shell.openPath('${settingsFile}');require('@electron/remote').getCurrentWindow().minimize();`},
+            {label: "Open in External Editor", action:`window.edex.shell.openPath('${settingsFile}');window.edex.win.minimize();`},
             {label: "Save to Disk", action: "window.writeSettingsFile()"},
             {label: "Reload UI", action: "window.location.reload(true);"},
-            {label: "Restart eDEX", action: "require('@electron/remote').app.relaunch();require('@electron/remote').app.quit();"}
+            {label: "Restart eDEX", action: "window.edex.app.relaunch();window.edex.app.quit();"}
         ]
     }, () => {
         // Link the keyboard back to the terminal
@@ -830,7 +812,7 @@ window.openSettings = async () => {
 };
 
 window.writeFile = (path) => {
-    fs.writeFile(path, document.getElementById("fileEdit").value, "utf-8", () => {
+    window.edex.fs.writeFile(path, document.getElementById("fileEdit").value, "utf-8").then(() => {
         document.getElementById("fedit-status").innerHTML = "<i>File saved.</i>";
     });
 };
@@ -871,18 +853,18 @@ window.writeSettingsFile = () => {
         }
     });
 
-    fs.writeFileSync(settingsFile, JSON.stringify(window.settings, "", 4));
+    window.edex.settings.save(window.settings);
     document.getElementById("settingsEditorStatus").innerText = "New values written to settings.json file at "+new Date().toTimeString();
 };
 
 window.toggleFullScreen = () => {
-    let useFullscreen = (electronWin.isFullScreen() ? false : true);
-    electronWin.setFullScreen(useFullscreen);
+    let useFullscreen = !window.edex.win.isFullScreen();
+    window.edex.win.setFullScreen(useFullscreen);
 
     //Update settings
     window.lastWindowState["useFullscreen"] = useFullscreen;
 
-    fs.writeFileSync(lastWindowStateFile, JSON.stringify(window.lastWindowState, "", 4));
+    window.edex.lastWindowState.save(window.lastWindowState);
 };
 
 // Display available keyboard shortcuts and custom shortcuts helper
@@ -932,7 +914,7 @@ window.openShortcutsHelp = () => {
     window.keyboard.detach();
     new Modal({
         type: "custom",
-        title: `Available Keyboard Shortcuts <i>(v${remote.app.getVersion()})</i>`,
+        title: `Available Keyboard Shortcuts <i>(v${window.edex.app.version})</i>`,
         html: `<h5>Using either the on-screen or a physical keyboard, you can use the following shortcuts:</h5>
                 <details open id="shortcutsHelpAccordeon1">
                     <summary>Emulator shortcuts</summary>
@@ -959,7 +941,7 @@ window.openShortcutsHelp = () => {
                 </details>
                 <br>`,
         buttons: [
-            {label: "Open Shortcuts File", action:`require('electron').shell.openPath('${shortcutsFile}');require('@electron/remote').getCurrentWindow().minimize();`},
+            {label: "Open Shortcuts File", action:`window.edex.shell.openPath('${shortcutsFile}');window.edex.win.minimize();`},
             {label: "Reload UI", action: "window.location.reload(true);"},
         ]
     }, () => {
@@ -1048,7 +1030,7 @@ window.useAppShortcut = action => {
             window.keyboard.togglePasswordMode();
             return true;
         case "DEV_DEBUG":
-            remote.getCurrentWindow().webContents.toggleDevTools();
+            window.edex.win.toggleDevTools();
             return true;
         case "DEV_RELOAD":
             window.location.reload(true);
@@ -1059,37 +1041,22 @@ window.useAppShortcut = action => {
     }
 };
 
-// Global keyboard shortcuts
-const globalShortcut = remote.globalShortcut;
-globalShortcut.unregisterAll();
-
+// Global keyboard shortcuts (registered in the main process)
 window.registerKeyboardShortcuts = () => {
-    window.shortcuts.forEach(cut => {
-        if (!cut.enabled) return;
-
-        if (cut.type === "app") {
-            if (cut.action === "TAB_X") {
-                for (let i = 1; i <= 5; i++) {
-                    let trigger = cut.trigger.replace("X", i);
-                    let dfn = () => { window.useAppShortcut(`TAB_${i}`) };
-                    globalShortcut.register(trigger, dfn);
-                }
-            } else {
-                globalShortcut.register(cut.trigger, () => {
-                    window.useAppShortcut(cut.action);
-                });
-            }
-        } else if (cut.type === "shell") {
-            globalShortcut.register(cut.trigger, () => {
-                let fn = (cut.linebreak) ? "writelr" : "write";
-                window.term[window.currentTerm][fn](cut.action);
-            });
-        } else {
-            console.warn(`${cut.trigger} has unknown type`);
-        }
-    });
+    window.edex.shortcuts.register(window.shortcuts);
 };
 window.registerKeyboardShortcuts();
+
+window.edex.shortcuts.onTrigger(cut => {
+    if (cut.type === "app") {
+        window.useAppShortcut(cut.action);
+    } else if (cut.type === "shell") {
+        const fn = cut.linebreak ? "writelr" : "write";
+        if (window.term[window.currentTerm]) {
+            window.term[window.currentTerm][fn](cut.action);
+        }
+    }
+});
 
 // See #361
 window.addEventListener("focus", () => {
@@ -1097,7 +1064,7 @@ window.addEventListener("focus", () => {
 });
 
 window.addEventListener("blur", () => {
-    globalShortcut.unregisterAll();
+    window.edex.shortcuts.unregisterAll();
 });
 
 // Prevent showing menu, exiting fullscreen or app with keyboard shortcuts
@@ -1121,13 +1088,13 @@ document.addEventListener("keydown", e => {
 
 // Fix #265
 window.addEventListener("keyup", e => {
-    if (require("os").platform() === "win32" && e.key === "F4" && e.altKey === true) {
-        remote.app.quit();
+    if (window.edex.app.platform === "win32" && e.key === "F4" && e.altKey === true) {
+        window.edex.app.quit();
     }
 });
 
 // Fix double-tap zoom on touchscreens
-electron.webFrame.setVisualZoomLevelLimits(1, 1);
+window.edex.win.setVisualZoomLevelLimits(1, 1);
 
 // Resize terminal with window
 window.onresize = () => {
@@ -1140,29 +1107,27 @@ window.onresize = () => {
 
 // See #413
 window.resizeTimeout = null;
-let electronWin = remote.getCurrentWindow();
-electronWin.on("resize", () => {
+window.edex.win.on("resize", () => {
     if (settings.keepGeometry === false) return;
     clearTimeout(window.resizeTimeout);
     window.resizeTimeout = setTimeout(() => {
-        let win = remote.getCurrentWindow();
-        if (win.isFullScreen()) return false;
-        if (win.isMaximized()) {
-            win.unmaximize();
-            win.setFullScreen(true);
+        if (window.edex.win.isFullScreen()) return false;
+        if (window.edex.win.isMaximized()) {
+            window.edex.win.unmaximize();
+            window.edex.win.setFullScreen(true);
             return false;
         }
 
-        let size = win.getSize();
+        let size = window.edex.win.getSize();
 
         if (size[0] >= size[1]) {
-            win.setSize(size[0], parseInt(size[0] * 9 / 16));
+            window.edex.win.setSize(size[0], parseInt(size[0] * 9 / 16));
         } else {
-            win.setSize(size[1], parseInt(size[1] * 9 / 16));
+            window.edex.win.setSize(size[1], parseInt(size[1] * 9 / 16));
         }
     }, 100);
 });
 
-electronWin.on("leave-full-screen", () => {
-    remote.getCurrentWindow().setSize(960, 540);
+window.edex.win.on("leave-full-screen", () => {
+    window.edex.win.setSize(960, 540);
 });

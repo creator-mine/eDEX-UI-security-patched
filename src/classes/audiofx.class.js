@@ -1,51 +1,50 @@
 class AudioManager {
     constructor() {
-        const path = require("path");
-        const {Howl, Howler} = require("howler");
+        const {Howl, Howler} = window;
 
         if (window.settings.audio === true) {
             if(window.settings.disableFeedbackAudio === false) {
                 this.stdout = new Howl({
-                    src: [path.join(__dirname, "assets", "audio", "stdout.wav")],
+                    src: [window.edex.assets.url("audio/stdout.wav")],
                     volume: 0.4
                 });
                 this.stdin = new Howl({
-                    src: [path.join(__dirname, "assets", "audio", "stdin.wav")],
+                    src: [window.edex.assets.url("audio/stdin.wav")],
                     volume: 0.4
                 });
                 this.folder = new Howl({
-                    src: [path.join(__dirname, "assets", "audio", "folder.wav")]
+                    src: [window.edex.assets.url("audio/folder.wav")]
                 });
                 this.granted = new Howl({
-                    src: [path.join(__dirname, "assets", "audio", "granted.wav")]
+                    src: [window.edex.assets.url("audio/granted.wav")]
                 });
             }
             this.keyboard = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "keyboard.wav")]
+                src: [window.edex.assets.url("audio/keyboard.wav")]
             });
             this.theme = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "theme.wav")]
+                src: [window.edex.assets.url("audio/theme.wav")]
             });
             this.expand = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "expand.wav")]
+                src: [window.edex.assets.url("audio/expand.wav")]
             });
             this.panels = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "panels.wav")]
+                src: [window.edex.assets.url("audio/panels.wav")]
             });
             this.scan = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "scan.wav")]
+                src: [window.edex.assets.url("audio/scan.wav")]
             });
             this.denied = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "denied.wav")]
+                src: [window.edex.assets.url("audio/denied.wav")]
             });
             this.info = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "info.wav")]
+                src: [window.edex.assets.url("audio/info.wav")]
             });
             this.alarm = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "alarm.wav")]
+                src: [window.edex.assets.url("audio/alarm.wav")]
             });
             this.error = new Howl({
-                src: [path.join(__dirname, "assets", "audio", "error.wav")]
+                src: [window.edex.assets.url("audio/error.wav")]
             });
 
             Howler.volume(window.settings.audioVolume);

@@ -39,11 +39,12 @@ class RAMwatcher {
         if (this.currentlyUpdating) return;
         this.currentlyUpdating = true;
         window.si.mem().then(data => {
-            if (data.free+data.used !== data.total) throw("RAM Watcher Error: Bad memory values");
+            const total = data.total || 0;
+            if (!total) throw new Error("RAM Watcher Error: Bad memory values");
 
             // Convert the data for the 440-points grid
-            let active = Math.round((440*data.active)/data.total);
-            let available = Math.round((440*(data.available-data.free))/data.total);
+            const active = Math.round((440 * (data.active ?? data.used ?? 0)) / total);
+            const available = Math.round((440 * Math.max(0, (data.available ?? data.free ?? 0) - (data.free ?? 0))) / total);
 
             // Update grid
             this.points.slice(0, active).forEach(domPoint => {
@@ -63,17 +64,19 @@ class RAMwatcher {
             });
 
             // Update info text
-            let totalGiB = Math.round((data.total/1073742000)*10)/10; // 1073742000 bytes = 1 Gibibyte (GiB), the *10 is to round to .1 decimal
-            let usedGiB = Math.round((data.active/1073742000)*10)/10;
+            let totalGiB = Math.round((total/1073742000)*10)/10;
+            let usedGiB = Math.round(((data.active ?? data.used ?? 0)/1073742000)*10)/10;
             document.getElementById("mod_ramwatcher_info").innerText = `USING ${usedGiB} OUT OF ${totalGiB} GiB`;
 
             // Update swap indicator
-            let usedSwap = Math.round((100*data.swapused)/data.swaptotal);
+            let usedSwap = data.swaptotal ? Math.round((100*data.swapused)/data.swaptotal) : 0;
             document.getElementById("mod_ramwatcher_swapbar").value = usedSwap || 0;
 
-            let usedSwapGiB = Math.round((data.swapused/1073742000)*10)/10;
+            let usedSwapGiB = Math.round(((data.swapused || 0)/1073742000)*10)/10;
             document.getElementById("mod_ramwatcher_swaptext").innerText = `${usedSwapGiB} GiB`;
-
+        }).catch(e => {
+            console.warn(e);
+        }).finally(() => {
             this.currentlyUpdating = false;
         });
     }
