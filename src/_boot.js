@@ -38,6 +38,7 @@ const which = require("which");
 const Terminal = require("./classes/terminal.class.js").Terminal;
 const ipcService = require("./services/ipc.service.js");
 const pluginsService = require("./services/plugins.service.js");
+const gpuService = require("./services/gpu.service.js");
 
 ipc.on("log", (e, type, content) => {
     signale[type](content);
@@ -95,7 +96,7 @@ if (!fs.existsSync(settingsFile)) {
         fsListView: false,
         layout: {
             left: ["clock", "sysinfo", "hardwareInspector", "cpuinfo", "ramwatcher", "toplist"],
-            right: ["netstat", "globe", "conninfo"]
+            right: ["netstat", "globe", "conninfo", "gpuinfo", "diskusage", "thermals"]
         },
         experimentalGlobeFeatures: false,
         experimentalFeatures: false
@@ -309,6 +310,8 @@ app.on('ready', async () => {
         ipcMain: ipc,
         userData: electron.app.getPath("userData")
     });
+
+    gpuService.register({ ipcMain: ipc });
 
     createWindow(settings);
 

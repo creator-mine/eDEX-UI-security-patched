@@ -1,0 +1,81 @@
+#mod_gpuinfo,
+#mod_diskusage,
+#mod_thermals {
+    width: 100%;
+    padding: 0.4vh 0;
+}
+
+#mod_gpuinfo h1,
+#mod_diskusage h1,
+#mod_thermals h1 {
+    font-size: 0.9em;
+    margin: 0 0 0.35vh;
+    opacity: 0.85;
+}
+
+#mod_gpuinfo_name {
+    font-size: 0.62em;
+    font-style: normal;
+    opacity: 0.55;
+}
+
+.gpu-row,
+.thermal-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin: 0.25vh 0;
+    font-size: 0.75em;
+}
+
+.gpu-row span,
+.thermal-row span {
+    width: 3.2em;
+    opacity: 0.6;
+}
+
+.gpu-row progress {
+    flex: 1;
+    height: 0.45vh;
+}
+
+.gpu-row b {
+    min-width: 4.6em;
+    text-align: right;
+    font-weight: normal;
+    opacity: 0.85;
+}
+
+.thermal-row h2 {
+    font-size: 1em;
+    margin: 0;
+}
+
+#mod_diskusage_list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4vh;
+}
+
+.disk-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72em;
+    opacity: 0.85;
+}
+
+.disk-row progress {
+    width: 100%;
+    height: 0.4vh;
+}
+
+.disk-row small {
+    font-size: 0.62em;
+    opacity: 0.55;
+}
+
+#mod_diskusage_io {
+    font-size: 0.6em;
+    font-style: normal;
+    opacity: 0.55;
+}

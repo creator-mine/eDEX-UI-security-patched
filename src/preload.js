@@ -267,6 +267,10 @@ const pluginsApi = {
     setSettings: (id, data) => ipcRenderer.invoke("edex:plugins:setSettings", id, data)
 };
 
+const gpuApi = {
+    info: () => ipcRenderer.invoke("edex:gpu:info")
+};
+
 const logApi = {
     send: (type, content) => ipcRenderer.send("log", type, content)
 };
@@ -293,6 +297,7 @@ const api = {
     update: updateApi,
     netstat: netstatApi,
     plugins: pluginsApi,
+    gpu: gpuApi,
     log: logApi
 };
 

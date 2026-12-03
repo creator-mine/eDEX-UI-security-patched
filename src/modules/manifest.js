@@ -62,5 +62,26 @@ window.BUILTIN_MODULES = [
         slot: "right",
         order: 30,
         factory: ({ containerId }) => new Conninfo(containerId)
+    },
+    {
+        id: "gpuinfo",
+        name: "GPU",
+        slot: "right",
+        order: 40,
+        factory: ({ containerId }) => new GpuInfo(containerId)
+    },
+    {
+        id: "diskusage",
+        name: "Disks",
+        slot: "right",
+        order: 50,
+        factory: ({ containerId }) => new DiskUsage(containerId)
+    },
+    {
+        id: "thermals",
+        name: "Thermals",
+        slot: "right",
+        order: 60,
+        factory: ({ containerId }) => new Thermals(containerId)
     }
 ];
