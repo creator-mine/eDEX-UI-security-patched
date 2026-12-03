@@ -316,30 +316,23 @@ app.on('ready', async () => {
 
     createWindow(settings);
 
-    // Support for more terminals, used for creating tabs (currently limited to 4 extra terms)
+    // Dynamic TTY allocation: tabs are no longer limited to four extra shells.
     extraTtys = {};
-    let basePort = settings.port || 3000;
-    basePort = Number(basePort) + 2;
+    const basePort = Number(settings.port || 3000) + 2;
 
-    for (let i = 0; i < 4; i++) {
-        extraTtys[basePort+i] = null;
+    function allocatePort() {
+        let port = basePort;
+        while (extraTtys[port]) port++;
+        return port;
     }
 
     ipc.on("ttyspawn", (e, arg) => {
-        let port = null;
-        Object.keys(extraTtys).forEach(key => {
-            if (extraTtys[key] === null && port === null) {
-                extraTtys[key] = {};
-                port = key;
-            }
-        });
+        const port = allocatePort();
+        signale.pending(`Creating new TTY process on port ${port}`);
 
-        if (port === null) {
-            signale.error("TTY spawn denied (Reason: exceeded max TTYs number)");
-            e.sender.send("ttyspawn-reply", "ERROR: max number of ttys reached");
-        } else {
-            signale.pending(`Creating new TTY process on port ${port}`);
-            let term = new Terminal({
+        let term;
+        try {
+            term = new Terminal({
                 role: "server",
                 shell: settings.shell,
                 params: settings.shellArgs || '',
@@ -347,29 +340,50 @@ app.on('ready', async () => {
                 env: cleanEnv,
                 port: port
             });
-            signale.success(`New terminal back-end initialized at ${port}`);
-            term.onclosed = (code, signal) => {
-                term.ondisconnected = () => {};
-                term.wss.close();
-                signale.complete(`TTY exited at ${port}`, code, signal);
-                extraTtys[term.port] = null;
-                term = null;
-            };
-            term.onopened = pid => {
-                signale.success(`TTY ${port} connected to frontend (process PID ${pid})`);
-            };
-            term.onresized = () => {};
-            term.ondisconnected = () => {
-                term.onclosed = () => {};
-                term.close();
-                term.wss.close();
-                extraTtys[term.port] = null;
-                term = null;
-            };
-
-            extraTtys[port] = term;
-            e.sender.send("ttyspawn-reply", "SUCCESS: "+port);
+        } catch (error) {
+            signale.error(`Failed to create TTY on port ${port}`, error);
+            e.sender.send("ttyspawn-reply", "ERROR: " + (error.message || error));
+            return;
         }
+        signale.success(`New terminal back-end initialized at ${port}`);
+
+        term.onclosed = (code, signal) => {
+            term.ondisconnected = () => {};
+            term.wss.close();
+            signale.complete(`TTY exited at ${port}`, code, signal);
+            extraTtys[term.port] = null;
+            term = null;
+        };
+        term.onopened = pid => {
+            signale.success(`TTY ${port} connected to frontend (process PID ${pid})`);
+        };
+        term.onresized = () => {};
+        term.ondisconnected = () => {
+            term.onclosed = () => {};
+            term.close();
+            term.wss.close();
+            extraTtys[term.port] = null;
+            term = null;
+        };
+
+        extraTtys[port] = term;
+        e.sender.send("ttyspawn-reply", "SUCCESS: " + port);
+    });
+
+    ipc.handle("edex:terminal:close", (e, port) => {
+        const term = extraTtys[port];
+        if (!term) return false;
+
+        try {
+            term.onclosed = () => {};
+            term.close();
+            term.wss.close();
+        } catch (error) {
+            signale.error(`Failed to close TTY at ${port}`, error);
+        }
+
+        extraTtys[port] = null;
+        return true;
     });
 
     // Backend support for theme and keyboard hotswitch

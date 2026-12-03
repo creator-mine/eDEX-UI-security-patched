@@ -196,7 +196,7 @@ function register({ userData, appDir }) {
 
             try {
                 if (cut.type === "app" && cut.action === "TAB_X") {
-                    for (let i = 1; i <= 5; i++) {
+                    for (let i = 1; i <= 9; i++) {
                         globalShortcut.register(cut.trigger.replace("X", i), () => {
                             if (!event.sender.isDestroyed()) {
                                 event.sender.send("edex:shortcuts:trigger", { ...cut, action: `TAB_${i}` });

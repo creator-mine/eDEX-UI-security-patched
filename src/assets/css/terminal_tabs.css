@@ -1,0 +1,63 @@
+ul#main_shell_tabs {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+ul#main_shell_tabs::-webkit-scrollbar {
+    display: none;
+}
+
+ul#main_shell_tabs > li {
+    flex: 1 1 auto;
+    min-width: 6em;
+    max-width: 16em;
+    position: relative;
+}
+
+ul#main_shell_tabs > li > p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 1.2em;
+}
+
+ul#main_shell_tabs > li.tab-new {
+    flex: 0 0 2.6em;
+    min-width: 2.6em;
+    max-width: 2.6em;
+    font-size: 1.2em;
+    font-weight: bold;
+}
+
+.tab-close {
+    position: absolute;
+    right: 0.35em;
+    top: 50%;
+    transform: skewX(-35deg) translateY(-50%);
+    font-size: 0.9em;
+    opacity: 0.55;
+    padding: 0 0.2em;
+}
+
+.tab-close:hover {
+    opacity: 1;
+}
+
+div#main_shell_innercontainer {
+    position: relative;
+}
+
+div#main_shell_innercontainer pre {
+    position: absolute;
+    inset: 0;
+    top: 0 !important;
+    left: 0;
+    opacity: 0;
+    z-index: -999;
+}
+
+div#main_shell_innercontainer pre.active {
+    opacity: 1;
+    z-index: 1;
+}

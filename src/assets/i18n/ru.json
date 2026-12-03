@@ -122,5 +122,23 @@
     "themeEditor.field.globe.base": "Основа",
     "themeEditor.field.globe.marker": "Маркер",
     "themeEditor.field.globe.pin": "Метка",
-    "themeEditor.field.globe.satellite": "Спутник"
+    "themeEditor.field.globe.satellite": "Спутник",
+
+    "palette.title": "Командная палитра",
+    "palette.placeholder": "Введите команду…",
+    "palette.newTab": "Новая вкладка",
+    "palette.closeTab": "Закрыть вкладку",
+    "palette.nextTab": "Следующая вкладка",
+    "palette.prevTab": "Предыдущая вкладка",
+    "palette.settings": "Настройки",
+    "palette.theme": "Редактор тем",
+    "palette.plugins": "Плагины",
+    "palette.files": "Поиск файлов",
+    "palette.fullscreen": "Полноэкранный режим",
+    "palette.reload": "Перезагрузить UI",
+    "palette.restart": "Перезапустить eDEX",
+    "palette.dotfiles": "Показать/скрыть dot-файлы",
+    "palette.listview": "Вид списка файлов",
+    "palette.noCommands": "Нет команд",
+    "palette.themePrefix": "Тема"
 }

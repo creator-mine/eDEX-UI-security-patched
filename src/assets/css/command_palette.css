@@ -1,0 +1,21 @@
+#commandPalette {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#commandPalette-results {
+    list-style: none;
+    margin: 0.5em 0 0;
+    padding: 0;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+#commandPalette-results li {
+    padding: 0.3em 0.6em;
+    cursor: pointer;
+}
+
+#commandPalette-results li.selected {
+    background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.25);
+}

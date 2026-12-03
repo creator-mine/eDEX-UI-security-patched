@@ -433,6 +433,13 @@ async function initUI() {
         console.error("[plugins] loadAll failed", error);
     });
 
+    window.si.networkInterfaces().then(nets => {
+        window._settingsIfacesCache = {
+            time: Date.now(),
+            ifaces: nets.map(net => net.iface)
+        };
+    }).catch(() => {});
+
     // Fade-in animations
     document.querySelectorAll(".mod_column").forEach(e => {
         e.setAttribute("class", "mod_column activated");
@@ -462,35 +469,43 @@ async function initUI() {
     let shellContainer = document.getElementById("main_shell");
     shellContainer.innerHTML += `
         <ul id="main_shell_tabs">
-            <li id="shell_tab0" onclick="window.focusShellTab(0);" class="active"><p>MAIN SHELL</p></li>
-            <li id="shell_tab1" onclick="window.focusShellTab(1);"><p>EMPTY</p></li>
-            <li id="shell_tab2" onclick="window.focusShellTab(2);"><p>EMPTY</p></li>
-            <li id="shell_tab3" onclick="window.focusShellTab(3);"><p>EMPTY</p></li>
-            <li id="shell_tab4" onclick="window.focusShellTab(4);"><p>EMPTY</p></li>
+            <li id="shell_tab0" class="active" onclick="window.focusShellTab(0);" ondblclick="window.renameTab(0);"><p>MAIN SHELL</p></li>
+            <li id="shell_tab_new" class="tab-new" onclick="window.createTab();" title="New tab">+</li>
         </ul>
         <div id="main_shell_innercontainer">
             <pre id="terminal0" class="active"></pre>
-            <pre id="terminal1"></pre>
-            <pre id="terminal2"></pre>
-            <pre id="terminal3"></pre>
-            <pre id="terminal4"></pre>
         </div>`;
-    window.term = {
-        0: new Terminal({
-            role: "client",
-            parentId: "terminal0",
-            port: window.settings.port || 3000
-        })
-    };
-    console.log("[init] terminal created");
+
+    window.term = {};
+    window.tabTitles = { 0: "MAIN SHELL" };
+    window.nextTabId = 1;
     window.currentTerm = 0;
-    window.term[0].onprocesschange = p => {
-        document.getElementById("shell_tab0").innerHTML = `<p>MAIN - ${p}</p>`;
+    window.term[0] = new Terminal({
+        role: "client",
+        parentId: "terminal0",
+        port: window.settings.port || 3000
+    });
+    console.log("[init] terminal created");
+
+    window.updateTabTitle = id => {
+        const tab = document.getElementById(`shell_tab${id}`);
+        if (!tab) return;
+        const title = tab.querySelector("p");
+        if (title) title.innerText = window.tabTitles[id] || `TAB ${id}`;
     };
+
+    window.term[0].onprocesschange = p => {
+        window.tabTitles[0] = `MAIN - ${p}`;
+        window.updateTabTitle(0);
+    };
+
     // Prevent losing hardware keyboard focus on the terminal when using touch keyboard
     window.onmouseup = e => {
-        if (window.keyboard.linkedToTerm) window.term[window.currentTerm].term.focus();
+        if (window.keyboard.linkedToTerm && window.term[window.currentTerm]) {
+            window.term[window.currentTerm].term.focus();
+        }
     };
+
     window.term[0].term.writeln("\033[1m"+`Welcome to eDEX-UI v${window.edex.app.version} - Electron v${window.edex.app.versions.electron}`+"\033[0m");
 
     await _delay(100);
@@ -534,62 +549,121 @@ window.remakeKeyboard = layout => {
 };
 
 window.focusShellTab = number => {
-    window.audioManager.folder.play();
+    if (!window.term[number]) return;
 
-    if (number !== window.currentTerm && window.term[number]) {
-        window.currentTerm = number;
-
-        document.querySelectorAll(`ul#main_shell_tabs > li:not(:nth-child(${number+1}))`).forEach(e => {
-            e.setAttribute("class", "");
-        });
-        document.getElementById("shell_tab"+number).setAttribute("class", "active");
-
-        document.querySelectorAll(`div#main_shell_innercontainer > pre:not(:nth-child(${number+1}))`).forEach(e => {
-            e.setAttribute("class", "");
-        });
-        document.getElementById("terminal"+number).setAttribute("class", "active");
-
+    if (number === window.currentTerm) {
         window.term[number].fit();
         window.term[number].term.focus();
-        window.term[number].resendCWD();
-
-        window.fsDisp.followTab();
-    } else if (number > 0 && number <= 4 && window.term[number] !== null && typeof window.term[number] !== "object") {
-        window.term[number] = null;
-
-        document.getElementById("shell_tab"+number).innerHTML = "<p>LOADING...</p>";
-        window.edex.terminal.spawn().then(r => {
-            if (r.startsWith("ERROR")) {
-                document.getElementById("shell_tab"+number).innerHTML = "<p>ERROR</p>";
-            } else if (r.startsWith("SUCCESS")) {
-                let port = Number(r.substr(9));
-
-                window.term[number] = new Terminal({
-                    role: "client",
-                    parentId: "terminal"+number,
-                    port
-                });
-
-                window.term[number].onclose = e => {
-                    delete window.term[number].onprocesschange;
-                    document.getElementById("shell_tab"+number).innerHTML = "<p>EMPTY</p>";
-                    document.getElementById("terminal"+number).innerHTML = "";
-                    window.term[number].term.dispose();
-                    delete window.term[number];
-                    window.useAppShortcut("PREVIOUS_TAB");
-                };
-
-                window.term[number].onprocesschange = p => {
-                    document.getElementById("shell_tab"+number).innerHTML = `<p>#${number+1} - ${p}</p>`;
-                };
-
-                document.getElementById("shell_tab"+number).innerHTML = `<p>::${port}</p>`;
-                setTimeout(() => {
-                    window.focusShellTab(number);
-                }, 500);
-            }
-        });
+        return;
     }
+
+    window.audioManager.folder.play();
+    window.currentTerm = number;
+
+    document.querySelectorAll("#main_shell_tabs > li").forEach(tab => tab.classList.remove("active"));
+    const tab = document.getElementById(`shell_tab${number}`);
+    if (tab) tab.classList.add("active");
+
+    document.querySelectorAll("#main_shell_innercontainer > pre").forEach(pre => pre.classList.remove("active"));
+    const terminal = document.getElementById(`terminal${number}`);
+    if (terminal) terminal.classList.add("active");
+
+    window.term[number].fit();
+    window.term[number].term.focus();
+    window.term[number].resendCWD();
+
+    if (window.fsDisp) window.fsDisp.followTab();
+};
+
+window.createTab = async () => {
+    const id = window.nextTabId++;
+    const tab = document.createElement("li");
+    tab.id = `shell_tab${id}`;
+    tab.innerHTML = `<p>LOADING...</p><span class="tab-close" onclick="event.stopPropagation(); window.closeTab(${id});">×</span>`;
+    tab.onclick = () => window.focusShellTab(id);
+    tab.ondblclick = () => window.renameTab(id);
+
+    const newTabButton = document.getElementById("shell_tab_new");
+    newTabButton.parentNode.insertBefore(tab, newTabButton);
+
+    const pre = document.createElement("pre");
+    pre.id = `terminal${id}`;
+    document.getElementById("main_shell_innercontainer").appendChild(pre);
+
+    window.tabTitles[id] = `TAB ${id}`;
+    window.term[id] = null;
+
+    const reply = await window.edex.terminal.spawn();
+    if (!document.getElementById(`shell_tab${id}`)) {
+        if (reply && reply.startsWith("SUCCESS")) {
+            window.edex.terminal.close(Number(reply.substr(9))).catch(() => {});
+        }
+        return;
+    }
+
+    if (!reply || reply.startsWith("ERROR")) {
+        tab.querySelector("p").innerText = "ERROR";
+        return;
+    }
+
+    const port = Number(reply.substr(9));
+    const term = new Terminal({
+        role: "client",
+        parentId: `terminal${id}`,
+        port
+    });
+    window.term[id] = term;
+
+    term.onclose = () => window.closeTab(id, true);
+    term.onprocesschange = p => {
+        window.tabTitles[id] = `#${id} - ${p}`;
+        window.updateTabTitle(id);
+    };
+
+    window.updateTabTitle(id);
+    window.focusShellTab(id);
+};
+
+window.closeTab = (id, fromPty) => {
+    if (id === 0) return false;
+
+    const term = window.term[id];
+    if (term) {
+        try {
+            term.term.dispose();
+        } catch (error) {
+            // ignore
+        }
+        if (!fromPty) {
+            window.edex.terminal.close(term.port).catch(() => {});
+        }
+        delete window.term[id];
+    }
+
+    delete window.tabTitles[id];
+
+    const tab = document.getElementById(`shell_tab${id}`);
+    const pre = document.getElementById(`terminal${id}`);
+    if (tab) tab.remove();
+    if (pre) pre.remove();
+
+    if (window.currentTerm === id) {
+        const remaining = Object.keys(window.term)
+            .map(Number)
+            .filter(key => window.term[key])
+            .sort((a, b) => a - b);
+        if (remaining.length > 0) window.focusShellTab(remaining[0]);
+    }
+
+    return true;
+};
+
+window.renameTab = id => {
+    const current = window.tabTitles[id] || `TAB ${id}`;
+    const name = prompt("Tab name", current);
+    if (name === null) return;
+    window.tabTitles[id] = name.trim() || current;
+    window.updateTabTitle(id);
 };
 
 // Settings editor
@@ -658,8 +732,15 @@ async function buildSettingsHTML() {
     };
 
     try {
-        const nets = await window.si.networkInterfaces();
-        context.ifaces = nets.map(net => net.iface).filter(iface => iface !== window.mods?.netstat?.iface);
+        const now = Date.now();
+        if (!window._settingsIfacesCache || now - window._settingsIfacesCache.time > 30000) {
+            const nets = await window.si.networkInterfaces();
+            window._settingsIfacesCache = {
+                time: now,
+                ifaces: nets.map(net => net.iface)
+            };
+        }
+        context.ifaces = window._settingsIfacesCache.ifaces.filter(iface => iface !== window.mods?.netstat?.iface);
     } catch (e) {
         context.ifaces = [];
     }
@@ -867,48 +948,40 @@ window.useAppShortcut = action => {
         case "PASTE":
             window.term[window.currentTerm].clipboard.paste();
             return true;
-        case "NEXT_TAB":
-                if (window.term[window.currentTerm+1]) {
-                    window.focusShellTab(window.currentTerm+1);
-                } else if (window.term[window.currentTerm+2]) {
-                    window.focusShellTab(window.currentTerm+2);
-                } else if (window.term[window.currentTerm+3]) {
-                    window.focusShellTab(window.currentTerm+3);
-                } else if (window.term[window.currentTerm+4]) {
-                    window.focusShellTab(window.currentTerm+4);
-                } else {
-                    window.focusShellTab(0);
-                }
+        case "NEXT_TAB": {
+            const ids = Object.keys(window.term).map(Number).filter(id => window.term[id]).sort((a, b) => a - b);
+            if (ids.length === 0) return true;
+            const index = ids.indexOf(window.currentTerm);
+            window.focusShellTab(ids[(index + 1) % ids.length]);
             return true;
-        case "PREVIOUS_TAB":
-                let i = window.currentTerm || 4;
-                if (window.term[i] && i !== window.currentTerm) {
-                    window.focusShellTab(i);
-                } else if (window.term[i-1]) {
-                    window.focusShellTab(i-1);
-                } else if (window.term[i-2]) {
-                    window.focusShellTab(i-2);
-                } else if (window.term[i-3]) {
-                    window.focusShellTab(i-3);
-                } else if (window.term[i-4]) {
-                    window.focusShellTab(i-4);
-                }
+        }
+        case "PREVIOUS_TAB": {
+            const ids = Object.keys(window.term).map(Number).filter(id => window.term[id]).sort((a, b) => a - b);
+            if (ids.length === 0) return true;
+            const index = ids.indexOf(window.currentTerm);
+            window.focusShellTab(ids[(index - 1 + ids.length) % ids.length]);
+            return true;
+        }
+        case "NEW_TAB":
+            window.createTab();
+            return true;
+        case "CLOSE_TAB":
+            window.closeTab(window.currentTerm);
             return true;
         case "TAB_1":
-            window.focusShellTab(0);
-            return true;
         case "TAB_2":
-            window.focusShellTab(1);
-            return true;
         case "TAB_3":
-            window.focusShellTab(2);
-            return true;
         case "TAB_4":
-            window.focusShellTab(3);
-            return true;
         case "TAB_5":
-            window.focusShellTab(4);
+        case "TAB_6":
+        case "TAB_7":
+        case "TAB_8":
+        case "TAB_9": {
+            const position = Number(action.split("_")[1]) - 1;
+            const ids = Object.keys(window.term).map(Number).filter(id => window.term[id]).sort((a, b) => a - b);
+            if (ids[position] !== undefined) window.focusShellTab(ids[position]);
             return true;
+        }
         case "SETTINGS":
             window.openSettings();
             return true;
@@ -938,6 +1011,23 @@ window.useAppShortcut = action => {
             return false;
     }
 };
+
+// Terminal tab shortcuts (capture phase so xterm doesn't swallow them)
+window.addEventListener("keydown", e => {
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyT") {
+        e.preventDefault();
+        e.stopPropagation();
+        window.createTab();
+    } else if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyW") {
+        e.preventDefault();
+        e.stopPropagation();
+        window.closeTab(window.currentTerm);
+    } else if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyO") {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openCommandPalette();
+    }
+}, true);
 
 // Global keyboard shortcuts (registered in the main process)
 window.registerKeyboardShortcuts = () => {
