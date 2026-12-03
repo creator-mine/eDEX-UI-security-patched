@@ -258,6 +258,15 @@ const netstatApi = {
     ping: (addr, port, localAddress) => ipcRenderer.invoke("edex:netstat:ping", addr, port, localAddress)
 };
 
+const pluginsApi = {
+    list: () => ipcRenderer.invoke("edex:plugins:list"),
+    setEnabled: (id, enabled) => ipcRenderer.invoke("edex:plugins:setEnabled", id, enabled),
+    openFolder: id => ipcRenderer.invoke("edex:plugins:openFolder", id),
+    installFromFolder: () => ipcRenderer.invoke("edex:plugins:installFromFolder"),
+    getSettings: id => ipcRenderer.invoke("edex:plugins:getSettings", id),
+    setSettings: (id, data) => ipcRenderer.invoke("edex:plugins:setSettings", id, data)
+};
+
 const logApi = {
     send: (type, content) => ipcRenderer.send("log", type, content)
 };
@@ -283,6 +292,7 @@ const api = {
     theme: themeApi,
     update: updateApi,
     netstat: netstatApi,
+    plugins: pluginsApi,
     log: logApi
 };
 

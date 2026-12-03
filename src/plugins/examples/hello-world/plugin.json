@@ -1,0 +1,11 @@
+{
+    "id": "hello-world",
+    "name": "Hello World",
+    "version": "1.0.0",
+    "description": "Example plugin: a live clock widget and a terminal command.",
+    "author": "eDEX-UI",
+    "main": "main.js",
+    "styles": ["style.css"],
+    "permissions": ["systeminfo", "terminal:write"],
+    "apiVersion": 1
+}

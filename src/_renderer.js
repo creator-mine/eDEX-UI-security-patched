@@ -422,6 +422,17 @@ async function initUI() {
     window.settings.layout = window.moduleRegistry.layout;
     console.log("[init] modules done", Object.keys(window.mods).join(","));
 
+    window.pluginHost = new PluginHost({
+        registry: window.moduleRegistry,
+        events: window.edexEvents,
+        context: { settings: window.settings }
+    });
+    window.pluginHost.loadAll().then(count => {
+        console.log("[init] plugins loaded", count);
+    }).catch(error => {
+        console.error("[plugins] loadAll failed", error);
+    });
+
     // Fade-in animations
     document.querySelectorAll(".mod_column").forEach(e => {
         e.setAttribute("class", "mod_column activated");
@@ -670,6 +681,7 @@ window.openSettings = async () => {
         html: `${html}<h6 id="settingsEditorStatus">Loaded values from memory</h6><br>`,
         buttons: [
             {label: "Open in External Editor", action:`window.edex.shell.openPath('${settingsFile}');window.edex.win.minimize();`},
+            {label: "Plugins", action: "window.openPlugins()"},
             {label: "Save to Disk", action: "window.writeSettingsFile()"},
             {label: "Reload UI", action: "window.location.reload(true);"},
             {label: "Restart eDEX", action: "window.edex.app.relaunch();window.edex.app.quit();"}
@@ -938,6 +950,11 @@ window.addEventListener("blur", () => {
 
 // Prevent showing menu, exiting fullscreen or app with keyboard shortcuts
 document.addEventListener("keydown", e => {
+    if (e.ctrlKey && e.shiftKey && e.code === "KeyE") {
+        e.preventDefault();
+        window.openPlugins();
+        return;
+    }
     if (e.key === "Alt") {
         e.preventDefault();
     }

@@ -1,0 +1,30 @@
+.hello-widget {
+    padding: 8px 12px;
+    border-left: 2px solid rgb(var(--color_r), var(--color_g), var(--color_b));
+    margin: 6px 0;
+}
+
+.hello-widget h1 {
+    font-size: 0.85em;
+    opacity: 0.7;
+    margin: 0 0 4px;
+}
+
+.hello-time {
+    font-family: var(--font_mono);
+    font-size: 1.6em;
+    margin: 0 0 8px;
+}
+
+.hello-button {
+    background: transparent;
+    color: inherit;
+    border: 1px solid rgb(var(--color_r), var(--color_g), var(--color_b));
+    padding: 4px 8px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.hello-button:hover {
+    background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.15);
+}

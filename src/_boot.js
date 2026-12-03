@@ -37,6 +37,7 @@ const fs = require("fs");
 const which = require("which");
 const Terminal = require("./classes/terminal.class.js").Terminal;
 const ipcService = require("./services/ipc.service.js");
+const pluginsService = require("./services/plugins.service.js");
 
 ipc.on("log", (e, type, content) => {
     signale[type](content);
@@ -302,6 +303,11 @@ app.on('ready', async () => {
     ipcService.register({
         userData: electron.app.getPath("userData"),
         appDir: __dirname
+    });
+
+    pluginsService.register({
+        ipcMain: ipc,
+        userData: electron.app.getPath("userData")
     });
 
     createWindow(settings);

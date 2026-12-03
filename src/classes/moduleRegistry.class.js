@@ -56,40 +56,50 @@ class ModuleRegistry {
         return normalized;
     }
 
+    mount(id, context = {}) {
+        const definition = this._definitions.get(id);
+        if (!definition || definition.enabled === false) return null;
+
+        const containerId = this.slots[definition.slot];
+        const container = document.getElementById(containerId);
+        if (!container) return null;
+
+        try {
+            const instance = definition.factory({
+                ...context,
+                id,
+                slot: definition.slot,
+                containerId
+            });
+            this._instances.set(id, instance);
+            if (window.mods) window.mods[id] = instance;
+            this.layout[definition.slot] = this.layout[definition.slot] || [];
+            if (!this.layout[definition.slot].includes(id)) this.layout[definition.slot].push(id);
+            window.edexEvents.emit("module:mounted", { id, slot: definition.slot, definition, instance });
+            return instance;
+        } catch (error) {
+            console.error(`[modules] failed to mount "${id}"`, error);
+            window.edexEvents.emit("module:error", { id, slot: definition.slot, error });
+            return null;
+        }
+    }
+
     mountAll(context = {}) {
         const layout = this.normalizeLayout(
             context.layout || (context.settings && context.settings.layout) || this.defaultLayout()
         );
         const instances = {};
         window.mods = instances;
+        this.layout = layout;
 
-        Object.entries(this.slots).forEach(([slot, containerId]) => {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-
+        Object.keys(this.slots).forEach(slot => {
             (layout[slot] || []).forEach(id => {
-                const definition = this._definitions.get(id);
-                if (!definition || definition.enabled === false) return;
-
-                try {
-                    const instance = definition.factory({
-                        ...context,
-                        id,
-                        slot,
-                        containerId
-                    });
-                    this._instances.set(id, instance);
-                    instances[id] = instance;
-                    window.edexEvents.emit("module:mounted", { id, slot, definition, instance });
-                } catch (error) {
-                    console.error(`[modules] failed to mount "${id}"`, error);
-                    window.edexEvents.emit("module:error", { id, slot, error });
-                }
+                const instance = this.mount(id, context);
+                if (instance) instances[id] = instance;
             });
         });
 
-        this.layout = layout;
-        window.edexEvents.emit("modules:mounted", { instances, layout });
+        window.edexEvents.emit("modules:mounted", { instances, layout: this.layout });
         return instances;
     }
 
