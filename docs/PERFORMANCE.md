@@ -30,11 +30,13 @@ Applies after **Reload UI**. The bake takes a few seconds at startup.
 
 ## Measured on i7-3770 / RTX 3060 (Windows 10)
 
-| Metric | Default | performanceMode + beauty |
-| --- | --- | --- |
-| System CPU average | 78% | 42% |
-| GPU utilization | 27% | 19% |
-| `systeminformation` workers | 7 | 2 |
-| eDEX-UI CPU (sum of processes) | ~10% of system | ~7% of system |
+| Metric | Default | performanceMode + beauty (2.3.1) | + shared metrics (2.3.2) |
+| --- | --- | --- | --- |
+| System CPU average (app running) | 78% | 39–42% | ~25% |
+| System CPU average (app closed) | — | 19% | 19% |
+| GPU utilization | 27% | 19–24% | ~20% |
+| `systeminformation` workers | 7 | 2 | 2 |
+| eDEX-UI CPU (sum of processes) | ~10% of system | ~4.2% of system | ~2.9% of system |
+| `nvidia-smi` processes | 2 (repeated spawns) | 2 (repeated spawns) | 1 (persistent stream) |
 
 Numbers depend on the workload and on other running applications. The largest single win is `globeMode: beauty`, followed by `performanceMode`.

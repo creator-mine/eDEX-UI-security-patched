@@ -10,7 +10,7 @@ All notable changes to this fork will be documented in this file.
 - The GPU stream is disabled automatically on systems without NVIDIA and falls back to `systeminformation`.
 
 ### Performance
-- eDEX-UI CPU sum: 4.2% → 3.8% of system in the test sample; system CPU after launch 39% → 23% (background load varies).
+- eDEX-UI CPU sum: ~4.2% → ~2.9% of system in the test sample; one persistent `nvidia-smi` instead of repeated spawns.
 
 ## [2.3.1] - 2026-12-03
 
