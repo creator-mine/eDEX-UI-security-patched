@@ -8,6 +8,7 @@ All notable changes to this fork will be documented in this file.
 - Restored `augmented-ui` styling: migrated to the v2 `data-augmented-ui` attribute and the correct `augmented-ui.css` path. Clipped borders now render again.
 - Fixed the PDF preview: pinned `pdfjs-dist` to the 3.x UMD build (`build/pdf.js`) expected by the document reader.
 - The AI assistant now shows provider/network errors in the chat instead of a permanent “…” bubble, including the failing URL and error code.
+- The file manager now falls back to the configured working directory after a UI reload, instead of staying blank until the shell reports its cwd.
 
 ### Changed
 - Bundled AI assistant plugin bumped to 1.1.0. Reinstall it from **Plugins → Install AI assistant** to update an existing installation.
