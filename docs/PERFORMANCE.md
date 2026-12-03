@@ -23,6 +23,11 @@ eDEX-UI polls a lot of system information. On older CPUs (for example a 4-core/8
 
 Applies after **Reload UI**. The bake takes a few seconds at startup.
 
+## Shared metrics
+
+- **GPU**: one persistent `nvidia-smi --loop=2` process; the GPU and Thermals widgets read its latest sample. If `nvidia-smi` is unavailable, the service falls back to a one-shot query and then to `systeminformation`.
+- **`systeminformation`**: the main process caches each method/argument pair for 2s (5s in performance mode), so multiple widgets share one WMI query instead of repeating it.
+
 ## Measured on i7-3770 / RTX 3060 (Windows 10)
 
 | Metric | Default | performanceMode + beauty |

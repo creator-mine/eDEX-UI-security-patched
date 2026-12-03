@@ -2,6 +2,16 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.2] - 2026-12-03
+
+### Changed
+- GPU metrics come from a single persistent `nvidia-smi --loop=2` process shared by the GPU and Thermals widgets; no repeated spawns.
+- Added a shared `systeminformation` cache (2s, 5s in performance mode) to deduplicate WMI calls across widgets.
+- The GPU stream is disabled automatically on systems without NVIDIA and falls back to `systeminformation`.
+
+### Performance
+- eDEX-UI CPU sum: 4.2% → 3.8% of system in the test sample; system CPU after launch 39% → 23% (background load varies).
+
 ## [2.3.1] - 2026-12-03
 
 ### Added

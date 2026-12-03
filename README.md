@@ -79,6 +79,7 @@ See [docs/SHORTCUTS.md](docs/SHORTCUTS.md) for the full list.
 
 - **Settings → performanceMode** — 3x slower polling, 2 `systeminformation` workers, background throttling.
 - **Settings → globeMode** — `live` (data), `beauty` (baked low-FPS rotation), `off`.
+- GPU metrics use one persistent `nvidia-smi` stream; `systeminformation` calls are cached and shared.
 - See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured numbers and details.
 
 ## Plugins

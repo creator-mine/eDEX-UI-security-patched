@@ -44,6 +44,8 @@ if (cluster.isMaster) {
         lastID = selectedID;
     }
 
+    const CACHE_TTL = process.env.EDEX_PERFORMANCE === "1" ? 5000 : 2000;
+    const cache = new Map();
     var queue = {};
     ipc.on("systeminformation-call", (e, type, id, ...args) => {
         if (!si[type]) {
@@ -51,14 +53,24 @@ if (cluster.isMaster) {
             return;
         }
 
+        const cacheKey = type + ":" + JSON.stringify(args);
+        const cached = cache.get(cacheKey);
+        if (cached && Date.now() - cached.time < CACHE_TTL) {
+            if (e.sender) {
+                e.sender.send("systeminformation-reply-"+id, cached.data);
+            }
+            return;
+        }
+
         if (args.length > 1 || workers.length <= 0) {
             si[type](...args).then(res => {
+                cache.set(cacheKey, { time: Date.now(), data: res });
                 if (e.sender) {
                     e.sender.send("systeminformation-reply-"+id, res);
                 }
             });
         } else {
-            queue[id] = e.sender;
+            queue[id] = { sender: e.sender, cacheKey };
             dispatch(type, id, args[0]);
         }
     });
@@ -66,10 +78,14 @@ if (cluster.isMaster) {
     cluster.on("message", (worker, msg) => {
         msg = JSON.parse(msg);
         try {
-            if (!queue[msg.id].isDestroyed()) {
-                queue[msg.id].send("systeminformation-reply-"+msg.id, msg.res);
-                delete queue[msg.id];
+            const entry = queue[msg.id];
+            if (!entry) return;
+
+            cache.set(entry.cacheKey, { time: Date.now(), data: msg.res });
+            if (!entry.sender.isDestroyed()) {
+                entry.sender.send("systeminformation-reply-"+msg.id, msg.res);
             }
+            delete queue[msg.id];
         } catch(e) {
             // Window has been closed, ignore.
         }
