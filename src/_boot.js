@@ -80,6 +80,7 @@ if (!fs.existsSync(settingsFile)) {
         cwd: electron.app.getPath("userData"),
         keyboard: "en-US",
         theme: "tron",
+        language: "en",
         termFontSize: 15,
         audio: true,
         audioVolume: 1.0,

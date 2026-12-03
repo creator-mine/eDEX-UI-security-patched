@@ -7,6 +7,7 @@ window.SETTINGS_SCHEMA = [
     { key: "username", type: "string", label: "username", description: "Custom username to display at boot" },
     { key: "keyboard", type: "keyboard", label: "keyboard", description: "On-screen keyboard layout code" },
     { key: "theme", type: "theme", label: "theme", description: "Name of the theme to load" },
+    { key: "language", type: "select", label: "language", description: "Interface language", options: ["en", "ru"] },
     { key: "termFontSize", type: "number", label: "termFontSize", description: "Size of the terminal text in pixels" },
     { key: "audio", type: "boolean", label: "audio", description: "Activate audio sound effects" },
     { key: "audioVolume", type: "number", label: "audioVolume", description: "Set default volume for sound effects (0.0 - 1.0)" },

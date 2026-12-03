@@ -1,0 +1,76 @@
+#themeEditor .theme-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+#themeEditor .theme-toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#themeEditor .theme-section {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    margin: 6px 0;
+    padding: 6px 8px;
+}
+
+#themeEditor .theme-section legend {
+    padding: 0 4px;
+    opacity: 0.8;
+}
+
+#themeEditor .theme-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 3px 0;
+}
+
+#themeEditor .theme-field > span {
+    width: 9em;
+    opacity: 0.7;
+    font-size: 0.9em;
+}
+
+#themeEditor .theme-field input[type="text"],
+#themeEditor .theme-field input[type="number"] {
+    width: 14em;
+}
+
+#themeEditor .theme-swatch {
+    display: inline-block;
+    width: 1.2em;
+    height: 1.2em;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+#themeEditor .theme-hint {
+    opacity: 0.6;
+    font-size: 0.85em;
+}
+
+.settingsLayoutSlot {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    margin: 6px 0;
+    padding: 6px 8px;
+}
+
+.layout-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0;
+}
+
+.layout-item button {
+    padding: 0 6px;
+    line-height: 1.4;
+}
+
+.layout-item span {
+    flex: 1;
+}

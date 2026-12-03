@@ -338,14 +338,14 @@ async function getDisplayName() {
 async function initUI() {
     console.log("[init] initUI start");
     document.body.innerHTML += `<section class="mod_column" id="mod_column_left">
-        <h3 class="title"><p>PANEL</p><p>SYSTEM</p></h3>
+        <h3 class="title"><p>${window.t("panel.label", "PANEL")}</p><p>${window.t("panel.system", "SYSTEM")}</p></h3>
     </section>
     <section id="main_shell" style="height:0%;width:0%;opacity:0;margin-bottom:30vh;" augmented-ui="bl-clip tr-clip exe">
-        <h3 class="title" style="opacity:0;"><p>TERMINAL</p><p>MAIN SHELL</p></h3>
+        <h3 class="title" style="opacity:0;"><p>${window.t("panel.terminal", "TERMINAL")}</p><p>${window.t("panel.mainShell", "MAIN SHELL")}</p></h3>
         <h1 id="main_shell_greeting"></h1>
     </section>
     <section class="mod_column" id="mod_column_right">
-        <h3 class="title"><p>PANEL</p><p>NETWORK</p></h3>
+        <h3 class="title"><p>${window.t("panel.label", "PANEL")}</p><p>${window.t("panel.network", "NETWORK")}</p></h3>
     </section>`;
 
     await _delay(10);
@@ -625,13 +625,29 @@ function buildLayoutHTML() {
         const modules = window.moduleRegistry ? window.moduleRegistry.list(slot) : [];
         return `<fieldset class="settingsLayoutSlot">
             <legend>${slot}</legend>
-            ${modules.map(module => `<label>
+            ${modules.map(module => `<div class="layout-item">
                 <input type="checkbox" data-layout-slot="${slot}" data-layout-id="${module.id}" ${(layout[slot] || []).includes(module.id) ? "checked" : ""}>
-                ${module.name}
-            </label>`).join("<br>")}
+                <span>${window._escapeHtml(module.name)}</span>
+                <button type="button" onclick="window.moveLayoutItem('${slot}','${module.id}',-1)">↑</button>
+                <button type="button" onclick="window.moveLayoutItem('${slot}','${module.id}',1)">↓</button>
+            </div>`).join("")}
         </fieldset>`;
     }).join("");
 }
+
+window.moveLayoutItem = (slot, id, direction) => {
+    const checkbox = document.querySelector(`[data-layout-slot="${slot}"][data-layout-id="${id}"]`);
+    if (!checkbox) return;
+
+    const item = checkbox.closest(".layout-item");
+    if (!item) return;
+
+    if (direction < 0 && item.previousElementSibling) {
+        item.parentNode.insertBefore(item, item.previousElementSibling);
+    } else if (direction > 0 && item.nextElementSibling) {
+        item.parentNode.insertBefore(item.nextElementSibling, item);
+    }
+};
 
 async function buildSettingsHTML() {
     const context = {
@@ -649,18 +665,18 @@ async function buildSettingsHTML() {
     }
 
     const rows = window.SETTINGS_SCHEMA.map(field => `<tr>
-        <td>${field.label}</td>
-        <td>${field.description}</td>
+        <td>${window.t(`settings.${field.key}.label`, field.label)}</td>
+        <td>${window.t(`settings.${field.key}.description`, field.description)}</td>
         <td>${buildSettingsField(field, context)}</td>
     </tr>`).join("");
 
     return `<table id="settingsEditor">
-        <tr><th>Key</th><th>Description</th><th>Value</th></tr>
+        <tr><th>${window.t("settings.key", "Key")}</th><th>${window.t("settings.description", "Description")}</th><th>${window.t("settings.value", "Value")}</th></tr>
         ${rows}
         <tr>
             <td colspan="3">
-                <h4>Panel layout</h4>
-                <p>Uncheck a module to hide it. Reload the UI to apply layout changes.</p>
+                <h4>${window.t("settings.layout", "Panel layout")}</h4>
+                <p>${window.t("settings.layoutHint", "Uncheck a module to hide it. Reload the UI to apply layout changes.")}</p>
                 ${buildLayoutHTML()}
             </td>
         </tr>
@@ -677,14 +693,15 @@ window.openSettings = async () => {
 
     new Modal({
         type: "custom",
-        title: `Settings <i>(v${window.edex.app.version})</i>`,
-        html: `${html}<h6 id="settingsEditorStatus">Loaded values from memory</h6><br>`,
+        title: `${window.t("settings.title", "Settings")} <i>(v${window.edex.app.version})</i>`,
+        html: `${html}<h6 id="settingsEditorStatus">${window.t("settings.loaded", "Loaded values from memory")}</h6><br>`,
         buttons: [
-            {label: "Open in External Editor", action:`window.edex.shell.openPath('${settingsFile}');window.edex.win.minimize();`},
-            {label: "Plugins", action: "window.openPlugins()"},
-            {label: "Save to Disk", action: "window.writeSettingsFile()"},
-            {label: "Reload UI", action: "window.location.reload(true);"},
-            {label: "Restart eDEX", action: "window.edex.app.relaunch();window.edex.app.quit();"}
+            {label: window.t("settings.openExternal", "Open in External Editor"), action:`window.edex.shell.openPath('${settingsFile}');window.edex.win.minimize();`},
+            {label: window.t("settings.plugins", "Plugins"), action: "window.openPlugins()"},
+            {label: window.t("settings.themeEditor", "Theme editor"), action: "window.openThemeEditor()"},
+            {label: window.t("settings.save", "Save to Disk"), action: "window.writeSettingsFile()"},
+            {label: window.t("settings.reload", "Reload UI"), action: "window.location.reload(true);"},
+            {label: window.t("settings.restart", "Restart eDEX"), action: "window.edex.app.relaunch();window.edex.app.quit();"}
         ]
     }, () => {
         // Link the keyboard back to the terminal
@@ -735,7 +752,7 @@ window.writeSettingsFile = () => {
     window.settings = next;
     window.edex.settings.save(next);
     window.edexEvents.emit("settings:changed", next);
-    document.getElementById("settingsEditorStatus").innerText = "New values written to settings.json file at " + new Date().toTimeString();
+    document.getElementById("settingsEditorStatus").innerText = window.t("settings.saved", "New values written to settings.json file at ") + new Date().toTimeString();
 };
 
 window.toggleFullScreen = () => {
@@ -953,6 +970,11 @@ document.addEventListener("keydown", e => {
     if (e.ctrlKey && e.shiftKey && e.code === "KeyE") {
         e.preventDefault();
         window.openPlugins();
+        return;
+    }
+    if (e.ctrlKey && e.shiftKey && e.code === "KeyT") {
+        e.preventDefault();
+        window.openThemeEditor();
         return;
     }
     if (e.key === "Alt") {
