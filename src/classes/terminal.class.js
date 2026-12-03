@@ -100,6 +100,7 @@ class Terminal {
             this.term = new this.xTerm({
                 cols: 80,
                 rows: 24,
+                allowProposedApi: true,
                 cursorBlink: window.theme.terminal.cursorBlink || true,
                 cursorStyle: window.theme.terminal.cursorStyle || "block",
                 allowTransparency: window.theme.terminal.allowTransparency || false,

@@ -208,6 +208,27 @@ function createWindow(settings) {
         slashes: true
     }));
 
+    // Renderer diagnostics
+    win.webContents.on("console-message", (event, level, message, line, sourceId) => {
+        if (level && typeof level === "object") {
+            signale.info(`[renderer:${level.level}] ${level.message} (${level.sourceId}:${level.lineNumber})`);
+        } else {
+            signale.info(`[renderer:${level}] ${message} (${sourceId}:${line})`);
+        }
+    });
+    win.webContents.on("did-fail-load", (event, code, description, validatedURL) => {
+        signale.error(`[renderer] did-fail-load ${code} ${description} ${validatedURL}`);
+    });
+    win.webContents.on("render-process-gone", (event, details) => {
+        signale.error(`[renderer] process gone: ${JSON.stringify(details)}`);
+    });
+    win.webContents.on("preload-error", (event, preloadPath, error) => {
+        signale.error(`[preload] ${preloadPath}: ${error}`);
+    });
+    win.webContents.on("did-finish-load", () => {
+        signale.info("[renderer] did-finish-load");
+    });
+
     // Enable @electron/remote for this window
     require('@electron/remote/main').enable(win.webContents);
 

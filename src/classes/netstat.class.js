@@ -42,19 +42,11 @@ class Netstat {
         }, 2000);
 
         // Init GeoIP integrated backend
+        // NOTE: GeoIP loading is temporarily disabled while we migrate it to the main process.
         this.geoLookup = {
             get: () => null
         };
-        let geolite2 = require("geolite2-redist");
-        let maxmind = require("maxmind");
-        geolite2.downloadDbs(require("path").join(require("@electron/remote").app.getPath("userData"), "geoIPcache")).then(() => {
-           geolite2.open('GeoLite2-City', path => {
-                return maxmind.open(path);
-            }).catch(e => {throw e}).then(lookup => {
-                this.geoLookup = lookup;
-                this.lastconn.finished = true;
-            });
-        });
+        this.lastconn.finished = true;
     }
     updateInfo() {
         window.si.networkInterfaces().then(async data => {
