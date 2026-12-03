@@ -117,8 +117,11 @@ function register({ ipcMain }) {
             if (controller.signal.aborted) {
                 finish(`edex:net:stream-error-${id}`, "Aborted");
             } else {
-                const cause = error && error.cause && error.cause.message ? error.cause.message : null;
-                finish(`edex:net:stream-error-${id}`, cause || (error && error.message) || String(error));
+                const cause = error && error.cause;
+                const detail = cause
+                    ? [cause.code, cause.message].filter(Boolean).join(" ")
+                    : (error && error.message) || String(error);
+                finish(`edex:net:stream-error-${id}`, `Network request to ${url.origin} failed: ${detail || "unknown error"}`);
             }
         }
     });

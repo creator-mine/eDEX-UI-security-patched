@@ -158,7 +158,9 @@ registerEdexPlugin(api => {
             }
 
             const body = message.role === "assistant"
-                ? (message.content ? renderContent(message.content) : `<div class="ai-text ai-thinking">…</div>`)
+                ? (message.error
+                    ? `<div class="ai-text ai-error">${window._escapeHtml(message.error)}</div>`
+                    : (message.content ? renderContent(message.content) : `<div class="ai-text ai-thinking">…</div>`))
                 : `<div class="ai-text">${renderMarkdown(message.content || "")}</div>`;
 
             return `<div class="ai-message ${message.role}">
@@ -402,6 +404,10 @@ registerEdexPlugin(api => {
             if (errorMessage) {
                 controls.setBusy(false);
                 status.innerText = errorMessage === "Aborted" ? "Stopped." : "Error: " + errorMessage;
+                if (!full) {
+                    assistant.error = errorMessage;
+                    assistant.content = "";
+                }
                 renderMessages(log);
                 await saveHistory();
                 return;

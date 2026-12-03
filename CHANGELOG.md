@@ -2,6 +2,16 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.3] - 2026-12-03
+
+### Fixed
+- Restored `augmented-ui` styling: migrated to the v2 `data-augmented-ui` attribute and the correct `augmented-ui.css` path. Clipped borders now render again.
+- Fixed the PDF preview: pinned `pdfjs-dist` to the 3.x UMD build (`build/pdf.js`) expected by the document reader.
+- The AI assistant now shows provider/network errors in the chat instead of a permanent “…” bubble, including the failing URL and error code.
+
+### Changed
+- Bundled AI assistant plugin bumped to 1.1.0. Reinstall it from **Plugins → Install AI assistant** to update an existing installation.
+
 ## [2.3.2] - 2026-12-03
 
 ### Changed

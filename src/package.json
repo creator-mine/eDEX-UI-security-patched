@@ -1,57 +1,57 @@
 {
-  "name": "edex-ui",
-  "productName": "eDEX-UI",
-  "version": "2.3.2",
-  "description": "eDEX-UI sci-fi interface",
-  "keywords": [
-    "desktop",
-    "sci-fi",
-    "gui",
-    "portable",
-    "tty",
-    "terminal"
-  ],
-  "main": "_boot.js",
-  "scripts": {
-    "build:vendor": "esbuild vendor.entry.js --bundle --platform=browser --format=iife --outfile=vendor.bundle.js --minify"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/GitSquared/edex-ui.git"
-  },
-  "author": "Gabriel 'Squared' SAILLARD <gabriel@saillard.dev> (https://gaby.dev)",
-  "license": "GPL-3.0",
-  "bugs": {
-    "url": "https://github.com/GitSquared/edex-ui/issues"
-  },
-  "homepage": "https://github.com/GitSquared/edex-ui#readme",
-  "dependencies": {
-    "@xterm/addon-attach": "^0.11.0",
-    "@xterm/addon-fit": "^0.10.0",
-    "@xterm/addon-ligatures": "^0.9.0",
-    "@xterm/addon-webgl": "^0.18.0",
-    "@xterm/xterm": "^5.5.0",
-    "augmented-ui": "^2.0.0",
-    "color": "^4.2.3",
-    "geolite2-redist": "^3.0.3",
-    "howler": "^2.2.4",
-    "maxmind": "^4.3.29",
-    "node-pty": "^1.1.0",
-    "pdfjs-dist": "^4.9.296",
-    "pretty-bytes": "^5.6.0",
-    "shell-env": "^3.0.1",
-    "signale": "^1.4.0",
-    "smoothie": "^1.36.1",
-    "systeminformation": "^5.27.11",
-    "tail": "^2.2.6",
-    "username": "^5.1.0",
-    "which": "^5.0.0",
-    "ws": "^8.18.3"
-  },
-  "optionalDependencies": {
-    "osx-temperature-sensor": "1.0.7"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2"
-  }
+    "name": "edex-ui",
+    "productName": "eDEX-UI",
+    "version": "2.3.3",
+    "description": "eDEX-UI sci-fi interface",
+    "keywords": [
+        "desktop",
+        "sci-fi",
+        "gui",
+        "portable",
+        "tty",
+        "terminal"
+    ],
+    "main": "_boot.js",
+    "scripts": {
+        "build:vendor": "esbuild vendor.entry.js --bundle --platform=browser --format=iife --outfile=vendor.bundle.js --minify"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/GitSquared/edex-ui.git"
+    },
+    "author": "Gabriel 'Squared' SAILLARD <gabriel@saillard.dev> (https://gaby.dev)",
+    "license": "GPL-3.0",
+    "bugs": {
+        "url": "https://github.com/GitSquared/edex-ui/issues"
+    },
+    "homepage": "https://github.com/GitSquared/edex-ui#readme",
+    "dependencies": {
+        "@xterm/addon-attach": "^0.11.0",
+        "@xterm/addon-fit": "^0.10.0",
+        "@xterm/addon-ligatures": "^0.9.0",
+        "@xterm/addon-webgl": "^0.18.0",
+        "@xterm/xterm": "^5.5.0",
+        "augmented-ui": "^2.0.0",
+        "color": "^4.2.3",
+        "geolite2-redist": "^3.0.3",
+        "howler": "^2.2.4",
+        "maxmind": "^4.3.29",
+        "node-pty": "^1.1.0",
+        "pdfjs-dist": "^3.11.174",
+        "pretty-bytes": "^5.6.0",
+        "shell-env": "^3.0.1",
+        "signale": "^1.4.0",
+        "smoothie": "^1.36.1",
+        "systeminformation": "^5.27.11",
+        "tail": "^2.2.6",
+        "username": "^5.1.0",
+        "which": "^5.0.0",
+        "ws": "^8.18.3"
+    },
+    "optionalDependencies": {
+        "osx-temperature-sensor": "1.0.7"
+    },
+    "devDependencies": {
+        "esbuild": "^0.28.2"
+    }
 }

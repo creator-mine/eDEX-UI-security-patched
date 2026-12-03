@@ -123,6 +123,10 @@
     opacity: 0.5;
 }
 
+.ai-error {
+    color: var(--color_red);
+}
+
 .ai-code {
     margin: 6px 0;
     border: 1px solid rgba(var(--color_r), var(--color_g), var(--color_b), 0.4);

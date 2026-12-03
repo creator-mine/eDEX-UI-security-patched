@@ -342,7 +342,7 @@ async function initUI() {
     document.body.innerHTML += `<section class="mod_column" id="mod_column_left">
         <h3 class="title"><p>${window.t("panel.label", "PANEL")}</p><p>${window.t("panel.system", "SYSTEM")}</p></h3>
     </section>
-    <section id="main_shell" style="height:0%;width:0%;opacity:0;margin-bottom:30vh;" augmented-ui="bl-clip tr-clip exe">
+    <section id="main_shell" style="height:0%;width:0%;opacity:0;margin-bottom:30vh;" data-augmented-ui="bl-clip tr-clip exe">
         <h3 class="title" style="opacity:0;"><p>${window.t("panel.terminal", "TERMINAL")}</p><p>${window.t("panel.mainShell", "MAIN SHELL")}</p></h3>
         <h1 id="main_shell_greeting"></h1>
     </section>
