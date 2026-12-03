@@ -1,0 +1,30 @@
+/* Panel columns can overflow when many modules are enabled. */
+section.mod_column {
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+}
+
+section.mod_column::-webkit-scrollbar {
+    display: none;
+}
+
+section.mod_column > div {
+    flex-shrink: 0;
+}
+
+/* Keep large modals usable on smaller screens. */
+.modal_popup {
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.edex-plugin-error {
+    color: var(--color_red);
+    padding: 6px 8px;
+    font-size: 0.8em;
+}
+
+#commandPalette-results li:hover {
+    background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.15);
+}

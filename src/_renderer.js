@@ -40,14 +40,11 @@ const debugLog = (...args) => {
 };
 
 const path = window.edex.path;
-const fs = window.edex.fs;
 const settingsDir = window.edex.paths.userData;
 const themesDir = window.edex.paths.themes;
 const keyboardsDir = window.edex.paths.keyboards;
-const fontsDir = window.edex.paths.fonts;
 const settingsFile = window.edex.paths.settingsFile;
 const shortcutsFile = window.edex.paths.shortcutsFile;
-const lastWindowStateFile = window.edex.paths.lastWindowStateFile;
 
 // Load config
 window.settings = window.edex.settings.load();
@@ -596,7 +593,7 @@ window.createTab = async () => {
     window.tabTitles[id] = `TAB ${id}`;
     window.term[id] = null;
 
-    const reply = await window.edex.terminal.spawn();
+    const reply = await window.edex.terminal.spawn().catch(() => null);
     if (!document.getElementById(`shell_tab${id}`)) {
         if (reply && reply.startsWith("SUCCESS")) {
             window.edex.terminal.close(Number(reply.substr(9))).catch(() => {});

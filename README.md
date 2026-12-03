@@ -18,7 +18,7 @@ This repository is a community fork of [eDEX-UI](https://github.com/GitSquared/e
 
 ## Screenshots
 
-![eDEX-UI](media/screenshot_default.png)
+![eDEX-UI](media/screenshot_fork.png)
 ![eDEX-UI Blade](media/screenshot_blade.png)
 
 ## Installation

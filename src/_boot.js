@@ -222,13 +222,6 @@ function createWindow(settings) {
     ipcService.attachWindowEvents(win);
 
     // Renderer diagnostics
-    win.webContents.on("console-message", (event, details) => {
-        if (!details || typeof details !== "object") return;
-        const level = details.level;
-        if (level === "warning" || level === "error" || process.argv.includes("--debug")) {
-            signale.info(`[renderer:${level}] ${details.message} (${details.sourceId}:${details.lineNumber})`);
-        }
-    });
     win.webContents.on("did-fail-load", (event, code, description, validatedURL) => {
         signale.error(`[renderer] did-fail-load ${code} ${description} ${validatedURL}`);
     });
@@ -394,21 +387,7 @@ app.on('ready', async () => {
         return true;
     });
 
-    // Backend support for theme and keyboard hotswitch
-    let themeOverride = null;
-    let kbOverride = null;
-    ipc.on("getThemeOverride", (e, arg) => {
-        e.sender.send("getThemeOverride", themeOverride);
-    });
-    ipc.on("getKbOverride", (e, arg) => {
-        e.sender.send("getKbOverride", kbOverride);
-    });
-    ipc.on("setThemeOverride", (e, arg) => {
-        themeOverride = arg;
-    });
-    ipc.on("setKbOverride", (e, arg) => {
-        kbOverride = arg;
-    });
+    // Backend support for theme and keyboard hotswitch lives in services/ipc.service.js.
 });
 
 app.on('web-contents-created', (e, contents) => {

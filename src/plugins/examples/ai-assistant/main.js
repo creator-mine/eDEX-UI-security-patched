@@ -172,6 +172,7 @@ registerEdexPlugin(api => {
                     const json = JSON.parse(data);
                     const delta = json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content;
                     if (delta) {
+                        if (!full) status.innerText = "Streaming…";
                         full += delta;
                         assistant.content = full;
                         scheduleRender();

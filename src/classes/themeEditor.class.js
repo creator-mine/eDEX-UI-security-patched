@@ -155,6 +155,9 @@
 
             const status = document.getElementById("themeEditorStatus");
             if (status) status.innerText = window.t("themeEditor.saved", "Saved. Reload the UI to apply terminal colors.") + " " + name;
+        }).catch(error => {
+            const status = document.getElementById("themeEditorStatus");
+            if (status) status.innerText = "Error: " + (error.message || error);
         });
     };
 
@@ -165,8 +168,13 @@
         const name = select.value;
         if (!name || !confirm(`${window.t("themeEditor.deleteConfirm", "Delete theme")} "${name}"?`)) return;
 
-        await window.edex.themes.remove(name);
-        window.location.reload(true);
+        try {
+            await window.edex.themes.remove(name);
+            window.location.reload(true);
+        } catch (error) {
+            const status = document.getElementById("themeEditorStatus");
+            if (status) status.innerText = "Error: " + (error.message || error);
+        }
     };
 
     window.openThemeEditor = () => {

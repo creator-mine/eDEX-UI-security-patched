@@ -2,7 +2,17 @@
 window.openPlugins = async () => {
     if (document.getElementById("pluginManager")) return;
 
-    const plugins = await window.edex.plugins.list();
+    let plugins;
+    try {
+        plugins = await window.edex.plugins.list();
+    } catch (error) {
+        new Modal({
+            type: "error",
+            title: window.t("plugins.title", "Plugins"),
+            message: window._escapeHtml(String(error.message || error))
+        });
+        return;
+    }
     const rows = plugins.length === 0
         ? `<tr><td colspan="4">${window.t("plugins.empty", "No plugins installed. Use \"Install from folder\" and pick a folder containing plugin.json.")}</td></tr>`
         : plugins.map(plugin => `<tr>
@@ -41,16 +51,40 @@ window.openPlugins = async () => {
 };
 
 window.togglePlugin = async (id, enabled) => {
-    await window.edex.plugins.setEnabled(id, enabled);
-    window.location.reload(true);
+    try {
+        await window.edex.plugins.setEnabled(id, enabled);
+        window.location.reload(true);
+    } catch (error) {
+        new Modal({
+            type: "error",
+            title: window.t("plugins.title", "Plugins"),
+            message: window._escapeHtml(String(error.message || error))
+        });
+    }
 };
 
 window.installPluginFromFolder = async () => {
-    const plugin = await window.edex.plugins.installFromFolder();
-    if (plugin) window.location.reload(true);
+    try {
+        const plugin = await window.edex.plugins.installFromFolder();
+        if (plugin) window.location.reload(true);
+    } catch (error) {
+        new Modal({
+            type: "error",
+            title: window.t("plugins.install", "Install plugin"),
+            message: window._escapeHtml(String(error.message || error))
+        });
+    }
 };
 
 window.installBundledPlugin = async (name) => {
-    const plugin = await window.edex.plugins.installBundled(name);
-    if (plugin) window.location.reload(true);
+    try {
+        const plugin = await window.edex.plugins.installBundled(name);
+        if (plugin) window.location.reload(true);
+    } catch (error) {
+        new Modal({
+            type: "error",
+            title: window.t("plugins.install", "Install plugin"),
+            message: window._escapeHtml(String(error.message || error))
+        });
+    }
 };
