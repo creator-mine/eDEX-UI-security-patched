@@ -226,7 +226,9 @@ function register({ userData, appDir }) {
             const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
                 headers: { "User-Agent": "eDEX-UI" }
             });
-            if (!response.ok) return { current, error: `HTTP ${response.status}` };
+            if (!response.ok) {
+                return { current, error: response.status === 404 ? "no-releases" : `HTTP ${response.status}` };
+            }
             const release = await response.json();
             return {
                 current,

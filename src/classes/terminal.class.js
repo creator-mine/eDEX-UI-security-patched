@@ -364,6 +364,8 @@ class Terminal {
             this._nextTickUpdateTtyCWD = false;
             this._nextTickUpdateProcess = false;
             this._tick = setInterval(() => {
+                // CWD/process tracking relies on /proc and ps, which are Unix-only.
+                if (process.platform === "win32") return;
                 if (this._nextTickUpdateTtyCWD && this._disableCWDtracking === false) {
                     this._nextTickUpdateTtyCWD = false;
                     this._getTtyCWD(this.tty).then(cwd => {

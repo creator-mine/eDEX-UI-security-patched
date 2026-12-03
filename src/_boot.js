@@ -220,11 +220,11 @@ function createWindow(settings) {
     ipcService.attachWindowEvents(win);
 
     // Renderer diagnostics
-    win.webContents.on("console-message", (event, level, message, line, sourceId) => {
-        if (level && typeof level === "object") {
-            signale.info(`[renderer:${level.level}] ${level.message} (${level.sourceId}:${level.lineNumber})`);
-        } else {
-            signale.info(`[renderer:${level}] ${message} (${sourceId}:${line})`);
+    win.webContents.on("console-message", (event, details) => {
+        if (!details || typeof details !== "object") return;
+        const level = details.level;
+        if (level === "warning" || level === "error" || process.argv.includes("--debug")) {
+            signale.info(`[renderer:${level}] ${details.message} (${details.sourceId}:${details.lineNumber})`);
         }
     });
     win.webContents.on("did-fail-load", (event, code, description, validatedURL) => {

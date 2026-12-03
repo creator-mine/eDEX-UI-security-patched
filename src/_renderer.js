@@ -34,7 +34,10 @@ window.onerror = (msg, path, line, col, error) => {
     document.getElementById("boot_screen").innerHTML += `${error} :  ${msg}<br/>==> at ${path}  ${line}:${col}`;
 };
 
-console.log("[init] edex bridge:", !!window.edex, window.edex ? Object.keys(window.edex).join(",") : "missing");
+const DEBUG = window.edex.app.argv.includes("--debug");
+const debugLog = (...args) => {
+    if (DEBUG) console.log(...args);
+};
 
 const path = window.edex.path;
 const fs = window.edex.fs;
@@ -336,7 +339,7 @@ async function getDisplayName() {
 
 // Create the UI's html structure and initialize the terminal client and the keyboard
 async function initUI() {
-    console.log("[init] initUI start");
+    debugLog("[init] initUI start");
     document.body.innerHTML += `<section class="mod_column" id="mod_column_left">
         <h3 class="title"><p>${window.t("panel.label", "PANEL")}</p><p>${window.t("panel.system", "SYSTEM")}</p></h3>
     </section>
@@ -411,7 +414,7 @@ async function initUI() {
     greeter.remove();
 
     // Initialize modules through the registry
-    console.log("[init] modules start");
+    debugLog("[init] modules start");
     window.moduleRegistry = new ModuleRegistry();
     window.moduleRegistry.registerAll(window.BUILTIN_MODULES);
     window.mods = window.moduleRegistry.mountAll({
@@ -420,7 +423,7 @@ async function initUI() {
         events: window.edexEvents
     });
     window.settings.layout = window.moduleRegistry.layout;
-    console.log("[init] modules done", Object.keys(window.mods).join(","));
+    debugLog("[init] modules done", Object.keys(window.mods).join(","));
 
     window.pluginHost = new PluginHost({
         registry: window.moduleRegistry,
@@ -428,7 +431,7 @@ async function initUI() {
         context: { settings: window.settings }
     });
     window.pluginHost.loadAll().then(count => {
-        console.log("[init] plugins loaded", count);
+        debugLog("[init] plugins loaded", count);
     }).catch(error => {
         console.error("[plugins] loadAll failed", error);
     });
@@ -465,7 +468,7 @@ async function initUI() {
     await _delay(100);
 
     // Initialize the terminal
-    console.log("[init] terminal start");
+    debugLog("[init] terminal start");
     let shellContainer = document.getElementById("main_shell");
     shellContainer.innerHTML += `
         <ul id="main_shell_tabs">
@@ -485,7 +488,7 @@ async function initUI() {
         parentId: "terminal0",
         port: window.settings.port || 3000
     });
-    console.log("[init] terminal created");
+    debugLog("[init] terminal created");
 
     window.updateTabTitle = id => {
         const tab = document.getElementById(`shell_tab${id}`);
@@ -513,7 +516,7 @@ async function initUI() {
     window.fsDisp = new FilesystemDisplay({
         parentId: "filesystem"
     });
-    console.log("[init] filesystem created");
+    debugLog("[init] filesystem created");
 
     await _delay(200);
 
@@ -527,7 +530,7 @@ async function initUI() {
     await _delay(200);
 
     window.updateCheck = new UpdateChecker();
-    console.log("[init] initUI done");
+    debugLog("[init] initUI done");
 }
 
 window.themeChanger = theme => {

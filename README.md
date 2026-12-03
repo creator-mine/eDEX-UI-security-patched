@@ -1,166 +1,136 @@
+# eDEX-UI
 
+A cross-platform, customizable science-fiction terminal emulator and system monitor.
 
-<p align="center">
-  <br>
-  <img alt="Logo" src="media/logo.png">
-  <br>
-  <br><br><br>
-</p>
+This repository is a community fork of [eDEX-UI](https://github.com/GitSquared/edex-ui), originally archived in October 2021. It keeps the original look and feel, applies security fixes and modernizes the stack for current Electron/Node versions.
 
-eDEX-UI is a fullscreen, cross-platform terminal emulator and system monitor that looks and feels like a sci-fi computer interface.
+## What is new in this fork
 
-This is a community-driven fork of the original eDEX-UI, which was archived in October 2021. This fork aims to revive the project, apply security patches, and continue its development.
+- **Electron 37 + secure renderer**: `contextIsolation: true`, `nodeIntegration: false`, a curated `preload` bridge and no direct Node access from the UI.
+- **Module registry**: every panel is a module with an id, slot, order and settings; panels can be enabled/disabled and reordered from the settings editor.
+- **Plugin system**: install plugins from a folder, enable/disable them, inspect permissions and register widgets/commands. See [docs/PLUGINS.md](docs/PLUGINS.md).
+- **New system widgets**: GPU load/VRAM/temperature (NVIDIA via `nvidia-smi`), disk usage, thermal overview.
+- **Dynamic terminal tabs**: no 5-tab limit, dynamic port allocation, close/rename, `Ctrl+T`, `Ctrl+Shift+W`, `Ctrl+1..9`.
+- **Command palette**: `Ctrl+Shift+O` — tabs, settings, themes, plugins and plugin commands.
+- **Theme editor**: live preview, save/duplicate/delete themes, `Ctrl+Shift+T`.
+- **RU localization**: `language` setting with English/Russian dictionaries.
+- **node-pty 1.1.0**: N-API prebuilds, so Windows builds no longer need to compile `node-pty`.
 
-> [!NOTE]
-> Check out my android port of edex [here](https://github.com/theelderemo/Edex-UI-android)
+## Screenshots
 
-# 🛡️ Security Fix Information
-- CVE: Not assigned (discovered post-archive)
-- Severity: Critical
-- Impact: Remote Command Execution via WebSocket hijacking
+![eDEX-UI](media/screenshot_default.png)
+![eDEX-UI Blade](media/screenshot_blade.png)
 
-## Vulnerability Details
-The original eDEX-UI contained a security vulnerability where malicious websites could connect to the internal terminal control WebSocket and execute arbitrary shell commands on the user's system.
+## Installation
 
-## The Fix
-This fork implements proper origin validation for WebSocket connections:
-- Only accepts connections from the local Electron application (file:// protocol)
-- Rejects all web-based connection attempts (http://, https://)
-- Logs rejected connection attempts for security monitoring
-- Fixed in: `src/classes/terminal.class.js`
+### Windows (from source)
 
-## Recent Updates (October 2025)
+Requirements:
 
-This fork has been updated with modern versions of all dependencies:
+- Node.js 20+ (Node 22/24 works)
+- Python 3.12+ (only needed if a native module has to be rebuilt)
+- Visual Studio Build Tools 2022 with the C++ workload **only if** a native rebuild is required. This fork uses `node-pty` 1.1.0 N-API prebuilds, so a normal install does not compile anything.
 
-- **Electron**: Upgraded from v12.1.0 to v37.6.0 (latest stable)
-- **Node.js**: Now requires v20.x LTS (previously v16)
-- **Dependencies**: All dependencies updated to latest stable versions
-- **Security**: All known vulnerabilities patched (0 vulnerabilities)
-- **xterm**: Migrated to modern @xterm/* packages (v5.5.0)
-- **Build system**: Modernized to work with current Node.js and Python versions
+```powershell
+git clone https://github.com/creator-mine/eDEX-UI-security-patched.git
+cd eDEX-UI-security-patched
+npm install
+cd src
+npm install
+cd ..
+npm start
+```
 
----
+If you ever need to rebuild native modules, install the **Desktop development with C++** workload plus the **Spectre-mitigated libraries** component, then run `npx @electron/rebuild -f -w node-pty` from `src`.
 
-# ⚠️ Important Notes
+### Linux / macOS (from source)
 
-This is a fork of the original eDEX-UI, which is no longer actively maintained. While this fork addresses a critical security vulnerability, it should be considered a work in progress. Community contributions are welcome to help revive and improve the project. Please use this software "as-is" and take appropriate security measures when running any terminal emulator with network capabilities.
+```bash
+git clone https://github.com/creator-mine/eDEX-UI-security-patched.git
+cd eDEX-UI-security-patched
+npm run install-linux   # or npm run install-darwin
+npm start
+```
 
+Build installers with `npm run build-windows`, `npm run build-linux` or `npm run build-darwin`.
 
-# Installation
+## Keyboard shortcuts
 
-## Pre-built Binaries
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift+S` | Settings |
+| `Ctrl+Shift+E` | Plugins |
+| `Ctrl+Shift+T` | Theme editor |
+| `Ctrl+Shift+O` | Command palette |
+| `Ctrl+Shift+F` | Fuzzy file search |
+| `Ctrl+T` | New terminal tab |
+| `Ctrl+Shift+W` | Close current tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+1..9` | Switch to tab |
+| `F11` | Toggle fullscreen (if windowed mode is allowed) |
 
-⚠️ **Note: Pre-built binaries from the original repository contain the vulnerability. Only use builds from this fork or build from source.**
+See [docs/SHORTCUTS.md](docs/SHORTCUTS.md) for the full list.
 
-Head over to releases and download the correct prebuild
+## Plugins
 
-## Building from Source (Recommended for Security)
+Plugins live in `%APPDATA%\eDEX-UI\plugins\<id>\` (Windows) or the equivalent userData directory on Linux/macOS.
 
-This fork has been updated with modern versions of all dependencies. Following these steps will ensure you have a working, patched version with up-to-date components.
+1. Open the plugin manager (`Ctrl+Shift+E`).
+2. Click **Install from folder** and select a folder containing `plugin.json`.
+3. The UI reloads and the plugin widgets appear.
 
-### 1. Environment Setup (Linux/Ubuntu)
+An example plugin is available in [`src/plugins/examples/hello-world`](src/plugins/examples/hello-world). The full manifest/API reference is in [docs/PLUGINS.md](docs/PLUGINS.md).
 
-The build process requires modern versions of Node.js and Python.
+> Plugins are trusted code. They run inside the UI and receive the permissions listed in their manifest. Only install plugins you trust. A true sandbox is not implemented yet.
 
--   **Install `nvm` (Node Version Manager):** This is the best way to manage Node.js versions.
-    
-    
-    ```
-    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-    source ~/.bashrc
-    
-    ```
-    
--   **Install and Use Node.js v20 LTS:** This project now requires Node.js v20 LTS for the latest Electron version.
-    
-    
-    
-    ```
-    nvm install 20
-    nvm use 20
-    
-    ```
-    
--   **Install Python 3:** The build scripts require Python 3 (3.8 or later recommended).
-    
-    
-    ```
-    sudo apt update
-    sudo apt install -y python3 python3-pip
-    
-    ```
-    
--   **Install Build Tools:**
-    
-    
-    
-    ```
-    sudo apt install -y build-essential git
-    
-    ```
-    
+## Configuration
 
-### 2. Clone and Build the Application
+Settings, themes, keyboard layouts and plugins are stored in the Electron `userData` directory:
 
-Now, with the correct environment set up, you can clone and build the project.
+- Windows: `%APPDATA%\eDEX-UI\`
+- Linux: `~/.config/eDEX-UI/`
+- macOS: `~/Library/Application Support/eDEX-UI/`
 
--   **Clone  repository:**
-    
-    
-    ```
-    git clone https://github.com/theelderemo/eDEX-UI-security-patched.git
-    cd eDEX-UI-security-patched
-    
-    ```
-    
--   **Install dependencies:**
-        
-    ```
-    npm run install-linux
-    
-    ```
-    
-    This will install all dependencies and rebuild native modules (like node-pty) for the current Electron version.
-    
--   **Build the binary:**
-        
-    ```
-    npm run build-linux
-    
-    ```
-    
+The settings editor is schema-driven (`src/settings.schema.js`). It includes a **Panel layout** section where modules can be enabled, disabled and reordered. Layout changes are applied after a UI reload.
 
-After the build completes, you will find the installable `.AppImage` and `.deb` files in the `dist/` directory.
+## Architecture
 
-### Troubleshooting
+A short overview:
 
-If you encounter issues with native modules not building:
-- Ensure you have build-essential installed: `sudo apt install build-essential`
-- Make sure Python 3 is available: `which python3`
-- Try rebuilding manually: `cd src && npx @electron/rebuild`
+- `src/_boot.js` — Electron main process, window creation, terminal backend, service registration.
+- `src/preload.js` — `contextBridge` API exposed to the renderer as `window.edex`.
+- `src/services/*` — main-process services (settings, filesystem, netstat, GPU, plugins, updates).
+- `src/_renderer.js` — UI bootstrap, tabs, settings, shortcuts.
+- `src/classes/*` — UI modules (clock, CPU, memory, network, globe, filesystem, terminal, theme editor, command palette).
+- `src/classes/moduleRegistry.class.js` + `src/modules/manifest.js` — panel registry.
+- `src/classes/pluginHost.class.js` — plugin loader and permission-scoped API.
+- `src/i18n.js` + `src/assets/i18n/*` — localization.
 
-# Contributing
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
-Community contributions are highly encouraged! If you'd like to help, please feel free to:
--   **Report bugs:** Open an issue to report any bugs you find.
--   **Suggest features:** Open an issue to suggest new features or enhancements.
--   **Submit pull requests:** If you've made a change you'd like to contribute, please submit a pull request.
+## Security
 
-# Original Credits
+- The renderer runs with `contextIsolation: true`, `nodeIntegration: false` and `sandbox: false` (the preload needs Node to read local files).
+- All privileged operations go through the preload bridge and validated IPC handlers.
+- WebSocket terminal connections keep the origin validation introduced by the security-patched fork.
+- Plugins are permission-scoped but are not sandboxed. Install only trusted plugins.
 
-eDEX-UI was created by [GitSquared (Gabriel Saillard)](https://github.com/GitSquared).
+Please report vulnerabilities according to [SECURITY.md](SECURITY.md).
 
-Sound effects by [IceWolf](https://soundcloud.com/iamicewolf).
+## Known limitations
 
-Globe visualization by [Rob "Arscan" Scanlon](https://github.com/arscan).
+- CPU temperature is often unavailable on Windows (no sensor driver); GPU temperature works through `nvidia-smi`.
+- Disk I/O rates depend on `systeminformation`; on some Windows systems only disk usage is available.
+- The AI assistant is on the roadmap and is not implemented yet.
+- Plugin UI is not sandboxed; permissions are advisory.
 
-# Security Fork Maintainer
+## Credits
 
-This security-patched fork is maintained by [theelderemo](https://github.com/theelderemo).
+- Original eDEX-UI by [Gabriel "Squared" Saillard](https://github.com/GitSquared).
+- Security-patched fork by [theelderemo](https://github.com/theelderemo).
+- Sound effects by [IceWolf](https://soundcloud.com/iamicewolf).
+- Globe visualization by [Rob "Arscan" Scanlon](https://github.com/arscan).
 
-If you discover any additional security issues, please report them by opening an issue in this repository.
+## License
 
-# License
-
-Licensed under the [GPLv3.0](https://github.com/GitSquared/edex-ui/blob/master/LICENSE), the same as the original project.
+GPL-3.0. See [LICENSE](LICENSE).

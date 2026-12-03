@@ -2,6 +2,33 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.0] - 2026-12-03
+
+### Added
+- Module registry with slots, ordering and a schema-driven settings editor.
+- Panel layout editor with enable/disable and reordering.
+- Plugin system: `plugin.json`, install from folder, enable/disable, permissions, widget/command API and manager (`Ctrl+Shift+E`).
+- Example plugin (`src/plugins/examples/hello-world`) and plugin documentation.
+- GPU, disk usage and thermal widgets (NVIDIA via `nvidia-smi`).
+- Dynamic terminal tabs with no hard limit, close/rename and dynamic port allocation.
+- Command palette (`Ctrl+Shift+O`) with core actions, themes and plugin commands.
+- Theme editor with live preview (`Ctrl+Shift+T`).
+- English/Russian localization (`language` setting).
+- Event bus for modules and plugins.
+
+### Changed
+- Renderer migrated to `contextIsolation: true`, `nodeIntegration: false` and a `preload` bridge; `@electron/remote`, `nanoid` and `mime-types` removed.
+- `node-pty` upgraded to 1.1.0 with N-API prebuilds; Windows installs no longer compile `node-pty`.
+- Browser dependencies are loaded as UMD bundles or via the small esbuild vendor bundle.
+- Terminal tabs, settings editor and command palette use the new registry/bridge.
+
+### Fixed
+- Electron 37 boot: `electron.remote` API usage and xterm `allowProposedApi`.
+- RAM watcher failing on Windows memory values.
+- Windows CWD/process tracking log noise.
+- GeoIP moved to the main process so the renderer no longer crashes on `maxmind`/`geolite2`.
+- Update checker handles repositories without releases gracefully.
+
 ## [Unreleased] - 2025-10-05
 
 ### Updated Dependencies

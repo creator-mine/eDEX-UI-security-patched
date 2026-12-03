@@ -2,9 +2,13 @@ class UpdateChecker {
     constructor() {
         window.edex.update.check().then(result => {
             if (!result || result.error) {
-                window.edex.log.send("note", "UpdateChecker: Could not fetch latest release from GitHub's API.");
-                if (result && result.error) {
-                    window.edex.log.send("debug", `Error: ${result.error}`);
+                if (result && result.error === "no-releases") {
+                    window.edex.log.send("info", "UpdateChecker: No releases published yet.");
+                } else {
+                    window.edex.log.send("note", "UpdateChecker: Could not fetch latest release from GitHub's API.");
+                    if (result && result.error) {
+                        window.edex.log.send("debug", `Error: ${result.error}`);
+                    }
                 }
                 return;
             }

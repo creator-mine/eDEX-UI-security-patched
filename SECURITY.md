@@ -2,6 +2,13 @@
 # Security Policy
 This document outlines the security policy for the eDEX-UI-security-patched fork.
 
+### Security model
+- The renderer runs with `contextIsolation: true` and `nodeIntegration: false`.
+- Privileged operations are exposed through `src/preload.js` and validated in the main process.
+- Terminal WebSocket servers only accept `file://` origins.
+- Plugins run inside the renderer and are permission-scoped (`systeminfo`, `fs:read`, `fs:write`, `terminal:write`, `network`, `settings`). They are trusted code and are not sandboxed yet; install only plugins you trust.
+- GeoIP and update checks run in the main process, not in the renderer.
+
 ### Supported Versions
 This is a community-maintained fork of an archived project. Security patches and support are provided on a best-effort basis for the latest version on the main branch of this repository. The original, archived versions of eDEX-UI are not supported and contain known vulnerabilities.
 |Version|Supported|
