@@ -122,6 +122,11 @@ class PluginHost {
                 set: (key, value) => window.edex.secrets.set(plugin.id, key, value),
                 delete: key => window.edex.secrets.delete(plugin.id, key)
             } : undefined,
+            data: permissions.has("settings") ? {
+                get: () => window.edex.plugins.getData(plugin.id),
+                set: data => window.edex.plugins.setData(plugin.id, data)
+            } : undefined,
+            gpu: permissions.has("gpu") ? window.edex.gpu : undefined,
             terminal: permissions.has("terminal:write") ? {
                 write: text => {
                     const term = window.term && window.term[window.currentTerm];

@@ -11,8 +11,40 @@ registerEdexPlugin(api => {
         baseUrl: "http://localhost:11434/v1",
         model: "llama3.2",
         systemPrompt: "You are a concise assistant inside eDEX-UI. Answer briefly and use plain text.",
-        temperature: 0.7
+        temperature: 0.7,
+        tools: true
     };
+
+    const TOOLS = [
+        {
+            type: "function",
+            function: {
+                name: "get_system_info",
+                description: "Read live system information from this machine.",
+                parameters: {
+                    type: "object",
+                    properties: {
+                        topic: { type: "string", enum: ["cpu", "memory", "gpu", "disks", "network"] }
+                    },
+                    required: ["topic"]
+                }
+            }
+        },
+        {
+            type: "function",
+            function: {
+                name: "run_command",
+                description: "Send a shell command to the active terminal. The user must confirm it.",
+                parameters: {
+                    type: "object",
+                    properties: {
+                        command: { type: "string", description: "The command to run" }
+                    },
+                    required: ["command"]
+                }
+            }
+        }
+    ];
 
     let messages = [];
     let currentModal = null;
@@ -29,6 +61,53 @@ registerEdexPlugin(api => {
             if (apiKey) await api.secrets.set("apiKey", apiKey);
             else await api.secrets.delete("apiKey");
         }
+    }
+
+    async function loadHistory() {
+        if (!api.data) return;
+        try {
+            const data = await api.data.get();
+            if (!Array.isArray(data.messages)) return;
+
+            messages = data.messages.slice(-100).filter(message => message && message.role);
+            while (
+                messages.length > 0 &&
+                messages[messages.length - 1].role === "assistant" &&
+                !messages[messages.length - 1].content &&
+                !messages[messages.length - 1].tool_calls
+            ) {
+                messages.pop();
+            }
+        } catch (error) {
+            messages = [];
+        }
+    }
+
+    async function saveHistory() {
+        if (!api.data) return;
+        try {
+            await api.data.set({ messages: messages.slice(-100) });
+        } catch (error) {
+            // ignore
+        }
+    }
+
+    function renderMarkdown(text) {
+        let html = window._escapeHtml(text);
+
+        html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+        html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        html = html.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+        html = html.replace(/^### (.*)$/gm, "<h3>$1</h3>");
+        html = html.replace(/^## (.*)$/gm, "<h2>$1</h2>");
+        html = html.replace(/^# (.*)$/gm, "<h1>$1</h1>");
+        html = html.replace(/(?:^|\n)((?:[-*] .*(?:\n|$))+)/g, (match, block) => {
+            const items = block.trim().split("\n").map(line => `<li>${line.replace(/^[-*] /, "")}</li>`).join("");
+            return `<ul>${items}</ul>`;
+        });
+        html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="#" data-url="$2">$1</a>');
+
+        return html;
     }
 
     function renderContent(content) {
@@ -51,7 +130,7 @@ registerEdexPlugin(api => {
 
         return parts.map(part => {
             if (part.type === "text") {
-                return `<div class="ai-text">${window._escapeHtml(part.text)}</div>`;
+                return `<div class="ai-text">${renderMarkdown(part.text)}</div>`;
             }
 
             const encoded = encodeURIComponent(part.code);
@@ -68,9 +147,19 @@ registerEdexPlugin(api => {
 
     function renderMessages(log) {
         log.innerHTML = messages.map(message => {
+            if (message.role === "tool") return "";
+
+            if (message.role === "assistant" && message.tool_calls && message.tool_calls.length > 0 && !message.content) {
+                const names = message.tool_calls.map(call => call.function && call.function.name).filter(Boolean).join(", ");
+                return `<div class="ai-message assistant">
+                    <strong>AI</strong>
+                    <div class="ai-tool">Using ${window._escapeHtml(names)}…</div>
+                </div>`;
+            }
+
             const body = message.role === "assistant"
                 ? (message.content ? renderContent(message.content) : `<div class="ai-text ai-thinking">…</div>`)
-                : `<div class="ai-text">${window._escapeHtml(message.content)}</div>`;
+                : `<div class="ai-text">${renderMarkdown(message.content || "")}</div>`;
 
             return `<div class="ai-message ${message.role}">
                 <strong>${message.role === "user" ? "YOU" : "AI"}</strong>
@@ -104,26 +193,119 @@ registerEdexPlugin(api => {
         }
     }
 
-    async function send(settings, apiKey, input, log, status, controls) {
+    async function executeTool(call) {
+        const name = call.function && call.function.name;
+        let args = {};
+        try {
+            args = JSON.parse((call.function && call.function.arguments) || "{}");
+        } catch (error) {
+            args = {};
+        }
+
+        try {
+            if (name === "get_system_info") {
+                if (!api.systeminfo) return "System information access is not available.";
+
+                switch (args.topic) {
+                    case "cpu": {
+                        const [load, cpu] = await Promise.all([api.systeminfo.currentLoad(), api.systeminfo.cpu()]);
+                        return JSON.stringify({
+                            currentLoad: Math.round(load.currentLoad),
+                            cores: cpu.cores,
+                            brand: cpu.brand,
+                            speed: cpu.speed
+                        });
+                    }
+                    case "memory": {
+                        const mem = await api.systeminfo.mem();
+                        return JSON.stringify({
+                            total: mem.total,
+                            used: mem.used,
+                            active: mem.active,
+                            available: mem.available
+                        });
+                    }
+                    case "gpu": {
+                        if (!api.gpu) return "GPU access is not available.";
+                        return JSON.stringify(await api.gpu.info());
+                    }
+                    case "disks": {
+                        const disks = await api.systeminfo.fsSize();
+                        return JSON.stringify(disks.map(disk => ({
+                            mount: disk.mount,
+                            size: disk.size,
+                            used: disk.used,
+                            use: disk.use
+                        })));
+                    }
+                    case "network": {
+                        const nets = await api.systeminfo.networkInterfaces();
+                        return JSON.stringify(nets.map(net => ({
+                            iface: net.iface,
+                            ip4: net.ip4,
+                            operstate: net.operstate,
+                            speed: net.speed
+                        })));
+                    }
+                    default:
+                        return "Unknown system information topic.";
+                }
+            }
+
+            if (name === "run_command") {
+                const command = String(args.command || "").trim();
+                if (!command) return "No command provided.";
+                if (!api.terminal) return "Terminal access is not available.";
+
+                const approved = confirm(`The AI wants to run this command:\n\n${command}\n\nAllow?`);
+                if (!approved) return "User declined the command.";
+
+                api.terminal.run(command);
+                return `Command sent to the active terminal: ${command}`;
+            }
+
+            return `Unknown tool: ${name}`;
+        } catch (error) {
+            return "Tool error: " + (error.message || error);
+        }
+    }
+
+    async function send(settings, apiKey, input, log, status, controls, options = {}) {
         if (currentRequestId) return;
 
-        const text = input.value.trim();
-        if (!text) return;
+        if (!options.continuation) {
+            const text = input.value.trim();
+            if (!text) return;
 
-        input.value = "";
-        messages.push({ role: "user", content: text });
+            input.value = "";
+            messages.push({ role: "user", content: text });
+            messages.push({ role: "assistant", content: "" });
+        }
 
-        const assistant = { role: "assistant", content: "" };
-        messages.push(assistant);
+        const assistant = messages[messages.length - 1];
+        if (!assistant || assistant.role !== "assistant") return;
+
         renderMessages(log);
 
-        const system = (settings.systemPrompt ? settings.systemPrompt + "\n\n" : "") +
-            "When you suggest a shell command, put it in a fenced code block tagged with the shell (```powershell, ```bash, ```sh or ```cmd).";
+        const system = [
+            settings.systemPrompt,
+            "When you suggest a shell command, put it in a fenced code block tagged with the shell (```powershell, ```bash, ```sh or ```cmd).",
+            "Use get_system_info for live system data. Use run_command only when the user explicitly asks you to execute something."
+        ].filter(Boolean).join("\n\n");
 
         const payload = [
             { role: "system", content: system },
             ...messages.filter(message => message !== assistant)
         ];
+
+        const body = {
+            model: settings.model,
+            messages: payload,
+            temperature: settings.temperature,
+            stream: true
+        };
+
+        if (settings.tools) body.tools = TOOLS;
 
         const request = {
             url: settings.baseUrl.replace(/\/+$/, "") + "/chat/completions",
@@ -132,12 +314,7 @@ registerEdexPlugin(api => {
                 "Content-Type": "application/json",
                 ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
             },
-            body: JSON.stringify({
-                model: settings.model,
-                messages: payload,
-                temperature: settings.temperature,
-                stream: true
-            })
+            body: JSON.stringify(body)
         };
 
         status.innerText = "Waiting for the provider…";
@@ -145,6 +322,7 @@ registerEdexPlugin(api => {
 
         let buffer = "";
         let full = "";
+        let toolCalls = [];
         let renderScheduled = false;
 
         const scheduleRender = () => {
@@ -170,45 +348,94 @@ registerEdexPlugin(api => {
 
                 try {
                     const json = JSON.parse(data);
-                    const delta = json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content;
-                    if (delta) {
+                    const delta = json.choices && json.choices[0] && json.choices[0].delta;
+                    if (!delta) continue;
+
+                    if (delta.content) {
                         if (!full) status.innerText = "Streaming…";
-                        full += delta;
+                        full += delta.content;
                         assistant.content = full;
                         scheduleRender();
                     }
+
+                    if (delta.tool_calls) {
+                        for (const call of delta.tool_calls) {
+                            const index = call.index || 0;
+                            if (!toolCalls[index]) {
+                                toolCalls[index] = {
+                                    id: "",
+                                    type: "function",
+                                    function: { name: "", arguments: "" }
+                                };
+                            }
+                            if (call.id) toolCalls[index].id = call.id;
+                            if (call.function && call.function.name) toolCalls[index].function.name += call.function.name;
+                            if (call.function && call.function.arguments) toolCalls[index].function.arguments += call.function.arguments;
+                        }
+                        status.innerText = "Using tools…";
+                    }
                 } catch (error) {
-                    // partial SSE line, wait for the next chunk
+                    // partial SSE line
                 }
             }
         };
 
-        const finish = errorMessage => {
+        const finish = async errorMessage => {
             currentRequestId = null;
-            controls.setBusy(false);
 
-            if (!full && !errorMessage) {
+            if (!full && !errorMessage && toolCalls.length === 0) {
                 try {
                     const json = JSON.parse(buffer);
-                    const content = json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
-                    if (content) {
-                        full = content;
+                    const message = json.choices && json.choices[0] && json.choices[0].message;
+                    if (message && message.content) {
+                        full = message.content;
                         assistant.content = full;
+                    }
+                    if (message && message.tool_calls) {
+                        toolCalls = message.tool_calls;
                     }
                 } catch (error) {
                     // not a plain JSON response
                 }
             }
 
-            if (errorMessage === "Aborted") {
-                status.innerText = "Stopped.";
-            } else if (errorMessage) {
-                status.innerText = "Error: " + errorMessage;
-            } else {
-                status.innerText = "";
+            if (errorMessage) {
+                controls.setBusy(false);
+                status.innerText = errorMessage === "Aborted" ? "Stopped." : "Error: " + errorMessage;
+                renderMessages(log);
+                await saveHistory();
+                return;
             }
 
+            toolCalls = toolCalls.filter(Boolean);
+
+            if (toolCalls.length > 0 && (options.depth || 0) < 2) {
+                assistant.content = full;
+                assistant.tool_calls = toolCalls;
+
+                for (const call of toolCalls) {
+                    status.innerText = `Running tool ${call.function.name}…`;
+                    const result = await executeTool(call);
+                    messages.push({
+                        role: "tool",
+                        tool_call_id: call.id,
+                        content: result
+                    });
+                }
+
+                messages.push({ role: "assistant", content: "" });
+                renderMessages(log);
+                controls.setBusy(false);
+                return send(settings, apiKey, null, log, status, controls, {
+                    continuation: true,
+                    depth: (options.depth || 0) + 1
+                });
+            }
+
+            controls.setBusy(false);
+            status.innerText = "";
             renderMessages(log);
+            await saveHistory();
         };
 
         if (api.net && api.net.stream) {
@@ -222,11 +449,12 @@ registerEdexPlugin(api => {
                 const response = await api.net.fetch(request);
                 if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.body.slice(0, 300)}`);
                 const data = JSON.parse(response.body);
-                const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-                assistant.content = content || "";
-                finish(null);
+                const message = data.choices && data.choices[0] && data.choices[0].message;
+                assistant.content = (message && message.content) || "";
+                if (message && message.tool_calls) toolCalls = message.tool_calls;
+                await finish(null);
             } catch (error) {
-                finish(String(error.message || error));
+                await finish(String(error.message || error));
             }
         }
     }
@@ -245,6 +473,8 @@ registerEdexPlugin(api => {
 
         (async () => {
             const settings = await loadSettings();
+            await loadHistory();
+
             let apiKey = "";
             try {
                 apiKey = (await api.secrets.get("apiKey")) || "";
@@ -271,6 +501,7 @@ registerEdexPlugin(api => {
                         <label>Model <input type="text" id="ai-model" list="ai-models" value="${window._escapeHtml(settings.model)}"><datalist id="ai-models"></datalist></label>
                         <label>API key <input type="password" id="ai-api-key" value="${window._escapeHtml(apiKey)}" placeholder="stored encrypted"></label>
                         <label>Temperature <input type="number" id="ai-temperature" min="0" max="2" step="0.1" value="${settings.temperature}"></label>
+                        <label class="ai-tools"><input type="checkbox" id="ai-tools" ${settings.tools ? "checked" : ""}> Tools</label>
                         <button type="button" id="ai-models-btn">Models</button>
                     </div>
                     <label class="ai-system">System prompt
@@ -305,6 +536,7 @@ registerEdexPlugin(api => {
             const keyInput = document.getElementById("ai-api-key");
             const systemPrompt = document.getElementById("ai-system-prompt");
             const temperature = document.getElementById("ai-temperature");
+            const toolsInput = document.getElementById("ai-tools");
             const input = document.getElementById("ai-input");
             const log = document.getElementById("ai-log");
             const status = document.getElementById("ai-status");
@@ -317,7 +549,8 @@ registerEdexPlugin(api => {
                 baseUrl: baseUrl.value.trim(),
                 model: model.value.trim(),
                 systemPrompt: systemPrompt.value,
-                temperature: Number(temperature.value) || 0.7
+                temperature: Number(temperature.value) || 0.7,
+                tools: toolsInput.checked
             });
 
             const controls = {
@@ -336,8 +569,9 @@ registerEdexPlugin(api => {
                 refreshModels(baseUrl, keyInput, model, datalist, status);
             });
 
-            document.getElementById("ai-clear").addEventListener("click", () => {
+            document.getElementById("ai-clear").addEventListener("click", async () => {
                 messages = [];
+                await saveHistory();
                 renderMessages(log);
                 status.innerText = "";
             });
@@ -369,6 +603,13 @@ registerEdexPlugin(api => {
             });
 
             log.addEventListener("click", event => {
+                const link = event.target.closest("[data-url]");
+                if (link) {
+                    event.preventDefault();
+                    window.edex.shell.openExternal(link.dataset.url);
+                    return;
+                }
+
                 const runButton = event.target.closest("[data-run]");
                 if (runButton && api.terminal) {
                     const code = decodeURIComponent(runButton.dataset.run).trim();

@@ -11,7 +11,8 @@ const KNOWN_PERMISSIONS = new Set([
     "terminal:write",
     "network",
     "settings",
-    "secrets"
+    "secrets",
+    "gpu"
 ]);
 
 function validId(id) {
@@ -43,6 +44,7 @@ function register({ ipcMain, userData, appDir }) {
     const pluginsDir = path.join(userData, "plugins");
     const stateFile = path.join(userData, "plugins.json");
     const settingsFile = path.join(userData, "plugin-settings.json");
+    const dataFile = path.join(userData, "plugin-data.json");
 
     async function ensureDir() {
         await fs.mkdir(pluginsDir, { recursive: true });
@@ -166,6 +168,20 @@ function register({ ipcMain, userData, appDir }) {
         const all = await readJSON(settingsFile, {});
         all[id] = data;
         await writeJSON(settingsFile, all);
+        return true;
+    });
+
+    ipcMain.handle("edex:plugins:getData", async (event, id) => {
+        if (!validId(id)) throw new Error("Invalid plugin id");
+        const all = await readJSON(dataFile, {});
+        return all[id] || {};
+    });
+
+    ipcMain.handle("edex:plugins:setData", async (event, id, data) => {
+        if (!validId(id)) throw new Error("Invalid plugin id");
+        const all = await readJSON(dataFile, {});
+        all[id] = data;
+        await writeJSON(dataFile, all);
         return true;
     });
 }

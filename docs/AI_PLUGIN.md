@@ -27,6 +27,9 @@ Click **Open chat** in the widget, or run **Open AI assistant** from the command
 - **Models** loads the provider's model list (when the provider is running) and fills the model datalist.
 - Responses stream token by token; **Stop** aborts the current request.
 - Shell commands in fenced code blocks get **Run** and **Copy** buttons. **Run** asks for confirmation and writes the command to the active terminal.
+- Chat history is saved per plugin and restored when the chat is reopened. **Clear** resets it.
+- Assistant messages support basic markdown: bold/italic, inline code, headings, lists and `http(s)` links.
+- **Tools** enables function calling. The model can call `get_system_info` (CPU/memory/GPU/disks/network) and `run_command`. `run_command` always asks for confirmation before writing to the terminal.
 
 ### Ollama
 
@@ -53,7 +56,9 @@ The plugin requests:
 
 - `network` — call the configured API.
 - `secrets` — store the API key encrypted.
-- `settings` — persist provider/model/system prompt/temperature.
-- `terminal:write` — write a command to the active terminal, only after the user confirms the **Run** button.
+- `settings` — persist provider/model/system prompt/temperature and chat history.
+- `systeminfo` — live CPU/memory/disk/network data for the `get_system_info` tool.
+- `gpu` — GPU load/VRAM/temperature for the `get_system_info` tool.
+- `terminal:write` — write a command to the active terminal, only after the user confirms the **Run** button or the `run_command` tool.
 
 It does not request filesystem access.

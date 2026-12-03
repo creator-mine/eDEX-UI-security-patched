@@ -265,7 +265,9 @@ const pluginsApi = {
     installFromFolder: () => ipcRenderer.invoke("edex:plugins:installFromFolder"),
     installBundled: name => ipcRenderer.invoke("edex:plugins:installBundled", name),
     getSettings: id => ipcRenderer.invoke("edex:plugins:getSettings", id),
-    setSettings: (id, data) => ipcRenderer.invoke("edex:plugins:setSettings", id, data)
+    setSettings: (id, data) => ipcRenderer.invoke("edex:plugins:setSettings", id, data),
+    getData: id => ipcRenderer.invoke("edex:plugins:getData", id),
+    setData: (id, data) => ipcRenderer.invoke("edex:plugins:setData", id, data)
 };
 
 const gpuApi = {

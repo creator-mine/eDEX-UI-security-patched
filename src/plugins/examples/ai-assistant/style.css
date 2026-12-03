@@ -165,3 +165,35 @@
     opacity: 0.4;
     cursor: default;
 }
+
+.ai-tools {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px;
+}
+
+.ai-text code {
+    background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.15);
+    padding: 1px 3px;
+}
+
+.ai-text a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.ai-text ul {
+    margin: 4px 0;
+    padding-left: 1.4em;
+}
+
+.ai-text h1,
+.ai-text h2,
+.ai-text h3 {
+    margin: 6px 0 2px;
+}
+
+.ai-tool {
+    opacity: 0.6;
+    font-size: 0.85em;
+}

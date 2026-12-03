@@ -29,7 +29,7 @@ Plugins are trusted code: only install plugins you trust. The plugin manager sho
 - `id` — lowercase identifier, no slashes or `..`.
 - `main` — entry script relative to the plugin folder.
 - `styles` — optional CSS files.
-- `permissions` — subset of `systeminfo`, `fs:read`, `fs:write`, `terminal:write`, `network`, `settings`, `secrets`.
+- `permissions` — subset of `systeminfo`, `fs:read`, `fs:write`, `terminal:write`, `network`, `settings`, `secrets`, `gpu`.
 
 ## Entry script
 
@@ -75,6 +75,8 @@ registerEdexPlugin(api => {
 - `api.net.fetch({ url, method, headers, body, timeout })` — HTTP proxy through the main process (permission `network`, `http://` and `https://` only). Resolves to `{ ok, status, headers, body }`.
 - `api.net.stream(request, { onChunk, onEnd, onError })` — streaming HTTP proxy (permission `network`). Returns a request id; `api.net.abort(id)` stops it.
 - `api.secrets.get/set/delete(key)` — encrypted per-plugin storage for API keys (permission `secrets`, backed by Electron `safeStorage`).
+- `api.data.get/set(data)` — per-plugin JSON storage for history and other non-secret data (permission `settings`).
+- `api.gpu.info()` — GPU load/VRAM/temperature (permission `gpu`).
 - `api.terminal.write(text)` / `api.terminal.run(command)` (permission `terminal:write`).
 
 ## Example: AI assistant
