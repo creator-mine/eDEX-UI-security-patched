@@ -51,6 +51,13 @@ window.settings = window.edex.settings.load();
 window.shortcuts = window.edex.shortcuts.load();
 window.lastWindowState = window.edex.lastWindowState.load();
 
+if (!window.settings.layout) {
+    window.settings.layout = window.BUILTIN_MODULES.reduce((layout, module) => {
+        (layout[module.slot] = layout[module.slot] || []).push(module.id);
+        return layout;
+    }, {});
+}
+
 // Load CLI parameters
 if (window.edex.app.argv.includes("--nointro")) {
     window.settings.nointroOverride = true;
@@ -403,32 +410,17 @@ async function initUI() {
 
     greeter.remove();
 
-    // Initialize modules
-    window.mods = {};
+    // Initialize modules through the registry
     console.log("[init] modules start");
-
-    // Left column
-    console.log("[init] Clock");
-    window.mods.clock = new Clock("mod_column_left");
-    console.log("[init] Sysinfo");
-    window.mods.sysinfo = new Sysinfo("mod_column_left");
-    console.log("[init] HardwareInspector");
-    window.mods.hardwareInspector = new HardwareInspector("mod_column_left");
-    console.log("[init] Cpuinfo");
-    window.mods.cpuinfo = new Cpuinfo("mod_column_left");
-    console.log("[init] RAMwatcher");
-    window.mods.ramwatcher = new RAMwatcher("mod_column_left");
-    console.log("[init] Toplist");
-    window.mods.toplist = new Toplist("mod_column_left");
-
-    // Right column
-    console.log("[init] Netstat");
-    window.mods.netstat = new Netstat("mod_column_right");
-    console.log("[init] LocationGlobe");
-    window.mods.globe = new LocationGlobe("mod_column_right");
-    console.log("[init] Conninfo");
-    window.mods.conninfo = new Conninfo("mod_column_right");
-    console.log("[init] modules done");
+    window.moduleRegistry = new ModuleRegistry();
+    window.moduleRegistry.registerAll(window.BUILTIN_MODULES);
+    window.mods = window.moduleRegistry.mountAll({
+        settings: window.settings,
+        layout: window.settings.layout,
+        events: window.edexEvents
+    });
+    window.settings.layout = window.moduleRegistry.layout;
+    console.log("[init] modules done", Object.keys(window.mods).join(","));
 
     // Fade-in animations
     document.querySelectorAll(".mod_column").forEach(e => {
@@ -514,6 +506,7 @@ async function initUI() {
 
 window.themeChanger = theme => {
     window.edex.theme.setOverride(theme);
+    window.edexEvents.emit("theme:changed", theme);
     setTimeout(() => {
         window.location.reload(true);
     }, 100);
@@ -526,6 +519,7 @@ window.remakeKeyboard = layout => {
         container: "keyboard"
     });
     window.edex.keyboards.setOverride(layout);
+    window.edexEvents.emit("keyboard:changed", layout);
 };
 
 window.focusShellTab = number => {
@@ -588,214 +582,92 @@ window.focusShellTab = number => {
 };
 
 // Settings editor
+function buildSettingsField(field, context) {
+    const value = window.settings[field.key];
+    const id = `settingsEditor-${field.key}`;
+
+    switch (field.type) {
+        case "number":
+            return `<input type="number" id="${id}" value="${value ?? ""}">`;
+        case "boolean":
+            return `<select id="${id}"><option>${!!value}</option><option>${!value}</option></select>`;
+        case "select":
+            return `<select id="${id}">${field.options.map(option => `<option ${String(option) === String(value) ? "selected" : ""}>${option}</option>`).join("")}</select>`;
+        case "theme":
+            return `<select id="${id}"><option>${value}</option>${context.themes.filter(theme => theme !== value).map(theme => `<option>${theme}</option>`).join("")}</select>`;
+        case "keyboard":
+            return `<select id="${id}"><option>${value}</option>${context.keyboards.filter(keyboard => keyboard !== value).map(keyboard => `<option>${keyboard}</option>`).join("")}</select>`;
+        case "monitor":
+            return `<select id="${id}">${typeof value !== "undefined" ? `<option>${value}</option>` : ""}${context.displays.map((display, index) => index !== value ? `<option>${index}</option>` : "").join("")}</select>`;
+        case "iface":
+            return `<select id="${id}"><option>${window.mods?.netstat?.iface || ""}</option>${context.ifaces.map(iface => `<option>${iface}</option>`).join("")}</select>`;
+        default:
+            return `<input type="text" id="${id}" value="${value ?? ""}">`;
+    }
+}
+
+function buildLayoutHTML() {
+    const layout = (window.moduleRegistry && window.moduleRegistry.layout) || window.settings.layout || {};
+    const slots = (window.moduleRegistry && window.moduleRegistry.slots) || { left: "mod_column_left", right: "mod_column_right" };
+
+    return Object.keys(slots).map(slot => {
+        const modules = window.moduleRegistry ? window.moduleRegistry.list(slot) : [];
+        return `<fieldset class="settingsLayoutSlot">
+            <legend>${slot}</legend>
+            ${modules.map(module => `<label>
+                <input type="checkbox" data-layout-slot="${slot}" data-layout-id="${module.id}" ${(layout[slot] || []).includes(module.id) ? "checked" : ""}>
+                ${module.name}
+            </label>`).join("<br>")}
+        </fieldset>`;
+    }).join("");
+}
+
+async function buildSettingsHTML() {
+    const context = {
+        themes: window.edex.themes.list(),
+        keyboards: window.edex.keyboards.list(),
+        displays: window.edex.screen.getAllDisplays(),
+        ifaces: []
+    };
+
+    try {
+        const nets = await window.si.networkInterfaces();
+        context.ifaces = nets.map(net => net.iface).filter(iface => iface !== window.mods?.netstat?.iface);
+    } catch (e) {
+        context.ifaces = [];
+    }
+
+    const rows = window.SETTINGS_SCHEMA.map(field => `<tr>
+        <td>${field.label}</td>
+        <td>${field.description}</td>
+        <td>${buildSettingsField(field, context)}</td>
+    </tr>`).join("");
+
+    return `<table id="settingsEditor">
+        <tr><th>Key</th><th>Description</th><th>Value</th></tr>
+        ${rows}
+        <tr>
+            <td colspan="3">
+                <h4>Panel layout</h4>
+                <p>Uncheck a module to hide it. Reload the UI to apply layout changes.</p>
+                ${buildLayoutHTML()}
+            </td>
+        </tr>
+    </table>`;
+}
+
 window.openSettings = async () => {
     if (document.getElementById("settingsEditor")) return;
-
-    // Build lists of available keyboards, themes, monitors
-    let keyboards, themes, monitors, ifaces;
-    window.edex.keyboards.list().forEach(kb => {
-        if (kb === window.settings.keyboard) return;
-        keyboards += `<option>${kb}</option>`;
-    });
-    window.edex.themes.list().forEach(th => {
-        if (th === window.settings.theme) return;
-        themes += `<option>${th}</option>`;
-    });
-    for (let i = 0; i < window.edex.screen.getAllDisplays().length; i++) {
-        if (i !== window.settings.monitor) monitors += `<option>${i}</option>`;
-    }
-    let nets = await window.si.networkInterfaces();
-    nets.forEach(net => {
-        if (net.iface !== window.mods.netstat.iface) ifaces += `<option>${net.iface}</option>`;
-    });
 
     // Unlink the tactile keyboard from the terminal emulator to allow filling in the settings fields
     window.keyboard.detach();
 
+    const html = await buildSettingsHTML();
+
     new Modal({
         type: "custom",
         title: `Settings <i>(v${window.edex.app.version})</i>`,
-        html: `<table id="settingsEditor">
-                    <tr>
-                        <th>Key</th>
-                        <th>Description</th>
-                        <th>Value</th>
-                    </tr>
-                    <tr>
-                        <td>shell</td>
-                        <td>The program to run as a terminal emulator</td>
-                        <td><input type="text" id="settingsEditor-shell" value="${window.settings.shell}"></td>
-                    </tr>
-                    <tr>
-                        <td>shellArgs</td>
-                        <td>Arguments to pass to the shell</td>
-                        <td><input type="text" id="settingsEditor-shellArgs" value="${window.settings.shellArgs || ''}"></td>
-                    </tr>
-                    <tr>
-                        <td>cwd</td>
-                        <td>Working Directory to start in</td>
-                        <td><input type="text" id="settingsEditor-cwd" value="${window.settings.cwd}"></td>
-                    </tr>
-                    <tr>
-                        <td>env</td>
-                        <td>Custom shell environment override</td>
-                        <td><input type="text" id="settingsEditor-env" value="${window.settings.env}"></td>
-                    </tr>
-                    <tr>
-                        <td>username</td>
-                        <td>Custom username to display at boot</td>
-                        <td><input type="text" id="settingsEditor-username" value="${window.settings.username}"></td>
-                    </tr>
-                    <tr>
-                        <td>keyboard</td>
-                        <td>On-screen keyboard layout code</td>
-                        <td><select id="settingsEditor-keyboard">
-                            <option>${window.settings.keyboard}</option>
-                            ${keyboards}
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>theme</td>
-                        <td>Name of the theme to load</td>
-                        <td><select id="settingsEditor-theme">
-                            <option>${window.settings.theme}</option>
-                            ${themes}
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>termFontSize</td>
-                        <td>Size of the terminal text in pixels</td>
-                        <td><input type="number" id="settingsEditor-termFontSize" value="${window.settings.termFontSize}"></td>
-                    </tr>
-                    <tr>
-                        <td>audio</td>
-                        <td>Activate audio sound effects</td>
-                        <td><select id="settingsEditor-audio">
-                            <option>${window.settings.audio}</option>
-                            <option>${!window.settings.audio}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>audioVolume</td>
-                        <td>Set default volume for sound effects (0.0 - 1.0)</td>
-                        <td><input type="number" id="settingsEditor-audioVolume" value="${window.settings.audioVolume || '1.0'}"></td>
-                    </tr>
-                    <tr>
-                        <td>disableFeedbackAudio</td>
-                        <td>Disable recurring feedback sound FX (input/output, mostly)</td>
-                        <td><select id="settingsEditor-disableFeedbackAudio">
-                            <option>${window.settings.disableFeedbackAudio}</option>
-                            <option>${!window.settings.disableFeedbackAudio}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>port</td>
-                        <td>Local port to use for UI-shell connection</td>
-                        <td><input type="number" id="settingsEditor-port" value="${window.settings.port}"></td>
-                    </tr>
-                    <tr>
-                        <td>pingAddr</td>
-                        <td>IPv4 address to test Internet connectivity</td>
-                        <td><input type="text" id="settingsEditor-pingAddr" value="${window.settings.pingAddr || "1.1.1.1"}"></td>
-                    </tr>
-                    <tr>
-                        <td>clockHours</td>
-                        <td>Clock format (12/24 hours)</td>
-                        <td><select id="settingsEditor-clockHours">
-                            <option>${(window.settings.clockHours === 12) ? "12" : "24"}</option>
-                            <option>${(window.settings.clockHours === 12) ? "24" : "12"}</option>
-                        </select></td>
-                    <tr>
-                        <td>monitor</td>
-                        <td>Which monitor to spawn the UI in (defaults to primary display)</td>
-                        <td><select id="settingsEditor-monitor">
-                            ${(typeof window.settings.monitor !== "undefined") ? "<option>"+window.settings.monitor+"</option>" : ""}
-                            ${monitors}
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>nointro</td>
-                        <td>Skip the intro boot log and logo${(window.settings.nointroOverride) ? " (Currently overridden by CLI flag)" : ""}</td>
-                        <td><select id="settingsEditor-nointro">
-                            <option>${window.settings.nointro}</option>
-                            <option>${!window.settings.nointro}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>nocursor</td>
-                        <td>Hide the mouse cursor${(window.settings.nocursorOverride) ? " (Currently overridden by CLI flag)" : ""}</td>
-                        <td><select id="settingsEditor-nocursor">
-                            <option>${window.settings.nocursor}</option>
-                            <option>${!window.settings.nocursor}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>iface</td>
-                        <td>Override the interface used for network monitoring</td>
-                        <td><select id="settingsEditor-iface">
-                            <option>${window.mods.netstat.iface}</option>
-                            ${ifaces}
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>allowWindowed</td>
-                        <td>Allow using F11 key to set the UI in windowed mode</td>
-                        <td><select id="settingsEditor-allowWindowed">
-                            <option>${window.settings.allowWindowed}</option>
-                            <option>${!window.settings.allowWindowed}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>keepGeometry</td>
-                        <td>Try to keep a 16:9 aspect ratio in windowed mode</td>
-                        <td><select id="settingsEditor-keepGeometry">
-                            <option>${(window.settings.keepGeometry === false) ? 'false' : 'true'}</option>
-                            <option>${(window.settings.keepGeometry === false) ? 'true' : 'false'}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>excludeThreadsFromToplist</td>
-                        <td>Display threads in the top processes list</td>
-                        <td><select id="settingsEditor-excludeThreadsFromToplist">
-                            <option>${window.settings.excludeThreadsFromToplist}</option>
-                            <option>${!window.settings.excludeThreadsFromToplist}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>hideDotfiles</td>
-                        <td>Hide files and directories starting with a dot in file display</td>
-                        <td><select id="settingsEditor-hideDotfiles">
-                            <option>${window.settings.hideDotfiles}</option>
-                            <option>${!window.settings.hideDotfiles}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>fsListView</td>
-                        <td>Show files in a more detailed list instead of an icon grid</td>
-                        <td><select id="settingsEditor-fsListView">
-                            <option>${window.settings.fsListView}</option>
-                            <option>${!window.settings.fsListView}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>experimentalGlobeFeatures</td>
-                        <td>Toggle experimental features for the network globe</td>
-                        <td><select id="settingsEditor-experimentalGlobeFeatures">
-                            <option>${window.settings.experimentalGlobeFeatures}</option>
-                            <option>${!window.settings.experimentalGlobeFeatures}</option>
-                        </select></td>
-                    </tr>
-                    <tr>
-                        <td>experimentalFeatures</td>
-                        <td>Toggle Chrome's experimental web features (DANGEROUS)</td>
-                        <td><select id="settingsEditor-experimentalFeatures">
-                            <option>${window.settings.experimentalFeatures}</option>
-                            <option>${!window.settings.experimentalFeatures}</option>
-                        </select></td>
-                    </tr>
-                </table>
-                <h6 id="settingsEditorStatus">Loaded values from memory</h6>
-                <br>`,
+        html: `${html}<h6 id="settingsEditorStatus">Loaded values from memory</h6><br>`,
         buttons: [
             {label: "Open in External Editor", action:`window.edex.shell.openPath('${settingsFile}');window.edex.win.minimize();`},
             {label: "Save to Disk", action: "window.writeSettingsFile()"},
@@ -818,43 +690,40 @@ window.writeFile = (path) => {
 };
 
 window.writeSettingsFile = () => {
-    window.settings = {
-        shell: document.getElementById("settingsEditor-shell").value,
-        shellArgs: document.getElementById("settingsEditor-shellArgs").value,
-        cwd: document.getElementById("settingsEditor-cwd").value,
-        env: document.getElementById("settingsEditor-env").value,
-        username: document.getElementById("settingsEditor-username").value,
-        keyboard: document.getElementById("settingsEditor-keyboard").value,
-        theme: document.getElementById("settingsEditor-theme").value,
-        termFontSize: Number(document.getElementById("settingsEditor-termFontSize").value),
-        audio: (document.getElementById("settingsEditor-audio").value === "true"),
-        audioVolume: Number(document.getElementById("settingsEditor-audioVolume").value),
-        disableFeedbackAudio: (document.getElementById("settingsEditor-disableFeedbackAudio").value === "true"),
-        pingAddr: document.getElementById("settingsEditor-pingAddr").value,
-        clockHours: Number(document.getElementById("settingsEditor-clockHours").value),
-        port: Number(document.getElementById("settingsEditor-port").value),
-        monitor: Number(document.getElementById("settingsEditor-monitor").value),
-        nointro: (document.getElementById("settingsEditor-nointro").value === "true"),
-        nocursor: (document.getElementById("settingsEditor-nocursor").value === "true"),
-        iface: document.getElementById("settingsEditor-iface").value,
-        allowWindowed: (document.getElementById("settingsEditor-allowWindowed").value === "true"),
-        forceFullscreen: window.settings.forceFullscreen,
-        keepGeometry: (document.getElementById("settingsEditor-keepGeometry").value === "true"),
-        excludeThreadsFromToplist: (document.getElementById("settingsEditor-excludeThreadsFromToplist").value === "true"),
-        hideDotfiles: (document.getElementById("settingsEditor-hideDotfiles").value === "true"),
-        fsListView: (document.getElementById("settingsEditor-fsListView").value === "true"),
-        experimentalGlobeFeatures: (document.getElementById("settingsEditor-experimentalGlobeFeatures").value === "true"),
-        experimentalFeatures: (document.getElementById("settingsEditor-experimentalFeatures").value === "true")
-    };
+    const next = { ...window.settings };
 
-    Object.keys(window.settings).forEach(key => {
-        if (window.settings[key] === "undefined") {
-            delete window.settings[key];
+    window.SETTINGS_SCHEMA.forEach(field => {
+        const element = document.getElementById(`settingsEditor-${field.key}`);
+        if (!element) return;
+
+        switch (field.type) {
+            case "boolean":
+                next[field.key] = element.value === "true";
+                break;
+            case "number":
+                next[field.key] = Number(element.value);
+                break;
+            default:
+                next[field.key] = element.value;
         }
     });
 
-    window.edex.settings.save(window.settings);
-    document.getElementById("settingsEditorStatus").innerText = "New values written to settings.json file at "+new Date().toTimeString();
+    const layout = {};
+    document.querySelectorAll("[data-layout-slot]").forEach(element => {
+        const slot = element.dataset.layoutSlot;
+        layout[slot] = layout[slot] || [];
+        if (element.checked) layout[slot].push(element.dataset.layoutId);
+    });
+    next.layout = layout;
+
+    Object.keys(next).forEach(key => {
+        if (next[key] === "undefined") delete next[key];
+    });
+
+    window.settings = next;
+    window.edex.settings.save(next);
+    window.edexEvents.emit("settings:changed", next);
+    document.getElementById("settingsEditorStatus").innerText = "New values written to settings.json file at " + new Date().toTimeString();
 };
 
 window.toggleFullScreen = () => {

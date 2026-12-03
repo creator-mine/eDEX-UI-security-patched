@@ -92,6 +92,10 @@ if (!fs.existsSync(settingsFile)) {
         excludeThreadsFromToplist: true,
         hideDotfiles: false,
         fsListView: false,
+        layout: {
+            left: ["clock", "sysinfo", "hardwareInspector", "cpuinfo", "ramwatcher", "toplist"],
+            right: ["netstat", "globe", "conninfo"]
+        },
         experimentalGlobeFeatures: false,
         experimentalFeatures: false
     }, "", 4));

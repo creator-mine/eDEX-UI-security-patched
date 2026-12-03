@@ -1,0 +1,28 @@
+// Settings metadata used by the settings editor and, later, by the plugin API.
+window.SETTINGS_SCHEMA = [
+    { key: "shell", type: "string", label: "shell", description: "The program to run as a terminal emulator" },
+    { key: "shellArgs", type: "string", label: "shellArgs", description: "Arguments to pass to the shell" },
+    { key: "cwd", type: "string", label: "cwd", description: "Working Directory to start in" },
+    { key: "env", type: "string", label: "env", description: "Custom shell environment override" },
+    { key: "username", type: "string", label: "username", description: "Custom username to display at boot" },
+    { key: "keyboard", type: "keyboard", label: "keyboard", description: "On-screen keyboard layout code" },
+    { key: "theme", type: "theme", label: "theme", description: "Name of the theme to load" },
+    { key: "termFontSize", type: "number", label: "termFontSize", description: "Size of the terminal text in pixels" },
+    { key: "audio", type: "boolean", label: "audio", description: "Activate audio sound effects" },
+    { key: "audioVolume", type: "number", label: "audioVolume", description: "Set default volume for sound effects (0.0 - 1.0)" },
+    { key: "disableFeedbackAudio", type: "boolean", label: "disableFeedbackAudio", description: "Disable recurring feedback sound FX (input/output, mostly)" },
+    { key: "port", type: "number", label: "port", description: "Local port to use for UI-shell connection" },
+    { key: "pingAddr", type: "string", label: "pingAddr", description: "IPv4 address to test Internet connectivity" },
+    { key: "clockHours", type: "select", label: "clockHours", description: "Clock format (12/24 hours)", options: [12, 24] },
+    { key: "monitor", type: "monitor", label: "monitor", description: "Which monitor to spawn the UI in (defaults to primary display)" },
+    { key: "nointro", type: "boolean", label: "nointro", description: "Skip the intro boot log and logo" },
+    { key: "nocursor", type: "boolean", label: "nocursor", description: "Hide the mouse cursor" },
+    { key: "iface", type: "iface", label: "iface", description: "Override the interface used for network monitoring" },
+    { key: "allowWindowed", type: "boolean", label: "allowWindowed", description: "Allow using F11 key to set the UI in windowed mode" },
+    { key: "keepGeometry", type: "boolean", label: "keepGeometry", description: "Try to keep a 16:9 aspect ratio in windowed mode" },
+    { key: "excludeThreadsFromToplist", type: "boolean", label: "excludeThreadsFromToplist", description: "Display threads in the top processes list" },
+    { key: "hideDotfiles", type: "boolean", label: "hideDotfiles", description: "Hide files and directories starting with a dot in file display" },
+    { key: "fsListView", type: "boolean", label: "fsListView", description: "Show files in a more detailed list instead of an icon grid" },
+    { key: "experimentalGlobeFeatures", type: "boolean", label: "experimentalGlobeFeatures", description: "Toggle experimental features for the network globe" },
+    { key: "experimentalFeatures", type: "boolean", label: "experimentalFeatures", description: "Toggle Chrome's experimental web features (DANGEROUS)" }
+];
