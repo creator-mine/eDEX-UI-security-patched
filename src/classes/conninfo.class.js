@@ -59,7 +59,7 @@ class Conninfo {
         this.updateInfo();
         this.infoUpdater = setInterval(() => {
             this.updateInfo();
-        }, 1000);
+        }, window.edexPoll(1000));
     }
     updateInfo() {
         let time = new Date().getTime();

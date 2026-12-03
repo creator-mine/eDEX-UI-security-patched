@@ -33,7 +33,7 @@ class RAMwatcher {
         this.updateInfo();
         this.infoUpdater = setInterval(() => {
             this.updateInfo();
-        }, 1500);
+        }, window.edexPoll(1500));
     }
     updateInfo() {
         if (this.currentlyUpdating) return;

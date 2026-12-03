@@ -75,10 +75,15 @@ Build installers with `npm run build-windows`, `npm run build-linux` or `npm run
 
 See [docs/SHORTCUTS.md](docs/SHORTCUTS.md) for the full list.
 
+## Performance
+
+- **Settings → performanceMode** — 3x slower polling, 2 `systeminformation` workers, background throttling.
+- **Settings → globeMode** — `live` (data), `beauty` (baked low-FPS rotation), `off`.
+- See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured numbers and details.
+
 ## Plugins
 
 Plugins live in `%APPDATA%\eDEX-UI\plugins\<id>\` (Windows) or the equivalent userData directory on Linux/macOS.
-
 1. Open the plugin manager (`Ctrl+Shift+E`).
 2. Click **Install from folder** and select a folder containing `plugin.json`.
 3. The UI reloads and the plugin widgets appear.

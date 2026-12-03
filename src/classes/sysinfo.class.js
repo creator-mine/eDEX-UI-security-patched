@@ -44,7 +44,7 @@ class Sysinfo {
         this.updateBattery();
         this.batteryUpdater = setInterval(() => {
             this.updateBattery();
-        }, 3000);
+        }, window.edexPoll(3000));
     }
     updateDate() {
         let time = new Date();

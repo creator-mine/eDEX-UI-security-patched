@@ -64,7 +64,7 @@ class FilesystemDisplay {
                 this._runNextTick = false;
                 this.readFS(this.dirpath);
             }
-        }, 1000);
+        }, window.edexPoll(1000));
 
         this._asyncFSwrapper = {
             readdir: dir => window.edex.fs.readdir(dir),

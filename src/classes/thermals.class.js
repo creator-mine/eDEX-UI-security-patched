@@ -10,7 +10,7 @@ class Thermals {
         </div>`;
 
         this.update();
-        this.updater = setInterval(() => this.update(), 3000);
+        this.updater = setInterval(() => this.update(), window.edexPoll(3000));
     }
 
     async update() {

@@ -25,6 +25,23 @@ section.mod_column > div {
     font-size: 0.8em;
 }
 
+.globe-disabled {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    opacity: 0.5;
+    font-size: 0.9em;
+    letter-spacing: 0.2em;
+}
+
+#mod_globe_baked {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 #commandPalette-results li:hover {
     background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.15);
 }

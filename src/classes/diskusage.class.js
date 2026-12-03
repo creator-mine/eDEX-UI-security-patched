@@ -9,7 +9,7 @@ class DiskUsage {
         </div>`;
 
         this.update();
-        this.updater = setInterval(() => this.update(), 5000);
+        this.updater = setInterval(() => this.update(), window.edexPoll(5000));
     }
 
     async update() {

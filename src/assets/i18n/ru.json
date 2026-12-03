@@ -70,6 +70,10 @@
     "settings.experimentalGlobeFeatures.description": "Экспериментальные функции сетевого глобуса",
     "settings.experimentalFeatures.label": "Экспериментальный Chromium",
     "settings.experimentalFeatures.description": "Экспериментальные веб-функции Chrome (ОПАСНО)",
+    "settings.performanceMode.label": "Режим производительности",
+    "settings.performanceMode.description": "Реже опрашивать систему и медленнее анимировать (после перезагрузки UI)",
+    "settings.globeMode.label": "Режим глобуса",
+    "settings.globeMode.description": "Глобус: live (данные), beauty (запечённое вращение) или off",
     "settings.language.label": "Язык",
     "settings.language.description": "Язык интерфейса",
 

@@ -106,18 +106,18 @@ class Cpuinfo {
             this.updateCPUtasks();
             this.loadUpdater = setInterval(() => {
                 this.updateCPUload();
-            }, 500);
+            }, window.edexPoll(500));
             if (window.edex.app.platform !== "win32") {
                 this.tempUpdater = setInterval(() => {
                     this.updateCPUtemp();
-                }, 2000);
+                }, window.edexPoll(2000));
             }
             this.speedUpdater = setInterval(() => {
                 this.updateCPUspeed();
-            }, 1000);
+            }, window.edexPoll(1000));
             this.tasksUpdater = setInterval(() => {
                 this.updateCPUtasks();
-            }, 5000);
+            }, window.edexPoll(5000));
         });
     }
     updateCPUload() {

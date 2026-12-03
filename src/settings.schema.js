@@ -25,5 +25,7 @@ window.SETTINGS_SCHEMA = [
     { key: "hideDotfiles", type: "boolean", label: "hideDotfiles", description: "Hide files and directories starting with a dot in file display" },
     { key: "fsListView", type: "boolean", label: "fsListView", description: "Show files in a more detailed list instead of an icon grid" },
     { key: "experimentalGlobeFeatures", type: "boolean", label: "experimentalGlobeFeatures", description: "Toggle experimental features for the network globe" },
-    { key: "experimentalFeatures", type: "boolean", label: "experimentalFeatures", description: "Toggle Chrome's experimental web features (DANGEROUS)" }
+    { key: "experimentalFeatures", type: "boolean", label: "experimentalFeatures", description: "Toggle Chrome's experimental web features (DANGEROUS)" },
+    { key: "performanceMode", type: "boolean", label: "performanceMode", description: "Reduce system polling and animation rates (reload to apply)" },
+    { key: "globeMode", type: "select", label: "globeMode", description: "Globe: live data, beauty (baked low-FPS rotation) or off", options: ["live", "beauty", "off"] }
 ];

@@ -11,7 +11,7 @@ class GpuInfo {
         </div>`;
 
         this.update();
-        this.updater = setInterval(() => this.update(), 2000);
+        this.updater = setInterval(() => this.update(), window.edexPoll(2000));
     }
 
     async update() {

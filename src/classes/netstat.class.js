@@ -36,7 +36,7 @@ class Netstat {
         this.updateInfo();
         this.infoUpdater = setInterval(() => {
             this.updateInfo();
-        }, 2000);
+        }, window.edexPoll(2000));
 
         // Init GeoIP integrated backend
         // NOTE: GeoIP loading is temporarily disabled while we migrate it to the main process.

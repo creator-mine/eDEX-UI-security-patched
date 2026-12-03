@@ -53,10 +53,17 @@ async function querySystemInformation() {
 }
 
 function register({ ipcMain }) {
+    let cache = { time: 0, data: null };
+
     ipcMain.handle("edex:gpu:info", async () => {
+        if (cache.data && Date.now() - cache.time < 2500) {
+            return cache.data;
+        }
+
         const nvidia = await queryNvidiaSmi();
-        if (nvidia && nvidia.length > 0) return nvidia;
-        return querySystemInformation();
+        const data = (nvidia && nvidia.length > 0) ? nvidia : await querySystemInformation();
+        cache = { time: Date.now(), data };
+        return data;
     });
 }
 

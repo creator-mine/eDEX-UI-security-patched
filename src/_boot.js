@@ -102,7 +102,9 @@ if (!fs.existsSync(settingsFile)) {
             right: ["netstat", "globe", "conninfo", "gpuinfo", "diskusage", "thermals"]
         },
         experimentalGlobeFeatures: false,
-        experimentalFeatures: false
+        experimentalFeatures: false,
+        performanceMode: false,
+        globeMode: "live"
     }, "", 4));
     signale.info(`Default settings written to ${settingsFile}`);
 }
@@ -204,7 +206,7 @@ function createWindow(settings) {
             preload: path.join(__dirname, "preload.js"),
             contextIsolation: true,
             sandbox: false,
-            backgroundThrottling: false,
+            backgroundThrottling: true,
             webSecurity: true,
             nodeIntegration: false,
             nodeIntegrationInSubFrames: false,
@@ -294,6 +296,7 @@ app.on('ready', async () => {
     };
 
     // Support for multithreaded systeminformation calls
+    process.env.EDEX_PERFORMANCE = settings.performanceMode === true ? "1" : "0";
     signale.pending("Starting multithreaded calls controller...");
     require("./_multithread.js");
 

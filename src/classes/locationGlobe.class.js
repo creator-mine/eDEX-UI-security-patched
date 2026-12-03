@@ -4,6 +4,7 @@ class LocationGlobe {
 
         this._geodata = window.edex.assets.readJSON("misc/grid.json");
         this.ENCOM = window.ENCOM;
+        this.mode = window.settings.globeMode || "live";
 
         // Create DOM and include lib
         this.parent = document.getElementById(parentId);
@@ -18,6 +19,16 @@ class LocationGlobe {
 
         this.lastgeo = {};
         this.conns = [];
+
+        if (this.mode === "off") {
+            const placeholder = document.getElementById("mod_globe_canvas_placeholder");
+            if (placeholder) placeholder.innerHTML = `<div class="globe-disabled">GLOBE OFF</div>`;
+            const info = document.querySelector(".mod_globe_headerInfo");
+            if (info) info.innerText = "(DISABLED)";
+            const status = document.querySelector("#mod_globe_innercontainer > h3");
+            if (status) status.innerText = "GLOBE DISABLED";
+            return;
+        }
 
 
         setTimeout(() => {
@@ -46,12 +57,81 @@ class LocationGlobe {
             placeholder.remove();
             container.append(this.globe.domElement);
 
+            this.bakeGlobe = () => {
+                try {
+                    this._baking = true;
+                    const canvas = this.globe.renderer.domElement;
+                    const width = canvas.width;
+                    const height = canvas.height;
+                    const totalFrames = 72;
+                    const baseAngle = this.globe.cameraAngle || 0;
+                    const frames = [];
+
+                    for (let i = 0; i < totalFrames; i++) {
+                        const angle = baseAngle + (2 * Math.PI * i) / totalFrames;
+                        this.globe.cameraAngle = angle;
+                        this.globe.camera.position.x = this.globe.cameraDistance * Math.cos(angle) * Math.cos(this.globe.viewAngle);
+                        this.globe.camera.position.y = Math.sin(this.globe.viewAngle) * this.globe.cameraDistance;
+                        this.globe.camera.position.z = this.globe.cameraDistance * Math.sin(angle) * Math.cos(this.globe.viewAngle);
+                        this.globe.camera.lookAt(this.globe.scene.position);
+                        this.globe.renderer.render(this.globe.scene, this.globe.camera);
+                        const dataUrl = canvas.toDataURL("image/png");
+                        if (!dataUrl || dataUrl.length < 5000) throw new Error("Globe frame is blank");
+                        frames.push(dataUrl);
+                    }
+
+                    const player = document.createElement("canvas");
+                    player.id = "mod_globe_baked";
+                    player.width = width;
+                    player.height = height;
+                    player.style.width = "100%";
+                    player.style.height = "100%";
+                    const context = player.getContext("2d");
+                    const images = frames.map(dataUrl => {
+                        const image = new Image();
+                        image.src = dataUrl;
+                        return image;
+                    });
+
+                    canvas.replaceWith(player);
+                    this._baked = true;
+                    this._animate = null;
+
+                    let frame = 0;
+                    this._bakeTimer = setInterval(() => {
+                        const image = images[frame];
+                        if (image.complete && image.naturalWidth > 0) {
+                            context.clearRect(0, 0, width, height);
+                            context.drawImage(image, 0, 0, width, height);
+                        }
+                        frame = (frame + 1) % images.length;
+                    }, 120);
+
+                    try {
+                        this.globe.renderer.dispose();
+                    } catch (error) {
+                        // ignore
+                    }
+
+                    document.querySelector(".mod_globe_headerInfo").innerText = "BEAUTY MODE";
+                    document.querySelector("#mod_globe_innercontainer > h3").innerText = "IDLE";
+                } catch (error) {
+                    console.warn("Globe bake failed, falling back to low FPS", error);
+                    this._baking = false;
+                    this._baked = false;
+                    document.querySelector(".mod_globe_headerInfo").innerText = "BEAUTY MODE";
+                    this._animate();
+                }
+            };
+
             // Init animations
             this._animate = () => {
+                if (window.mods.globe._baking) return;
                 if (window.mods.globe.globe) {
                     window.mods.globe.globe.tick();
                 }
                 if (window.mods.globe._animate) {
+                    const fps = window.mods.globe.mode === "beauty" ? 12 : 30;
                     setTimeout(() => {
                         try {
                             requestAnimationFrame(window.mods.globe._animate);
@@ -59,17 +139,28 @@ class LocationGlobe {
                             // We probably got caught in a theme change. Print it out but everything should keep running fine.
                             console.warn(e);
                         }
-                    }, 1000 / 30);
+                    }, 1000 / fps);
                 }
             };
             this.globe.init(window.theme.colors.light_black, () => {
-                this._animate();
+                if (this.mode === "beauty") {
+                    // Let the intro animation finish, then bake a full globe.
+                    this._animate();
+                    setTimeout(() => {
+                        this._animate = null;
+                        this.bakeGlobe();
+                    }, 4500);
+                } else {
+                    this._animate();
+                }
                 window.audioManager.scan.play();
             });
 
             // resize handler
             this.resizeHandler = () => {
+                if (this._baked) return;
                 let canvas = document.querySelector("div#mod_globe canvas");
+                if (!canvas || !this.globe || !this.globe.camera) return;
                 window.mods.globe.globe.camera.aspect = canvas.offsetWidth / canvas.offsetHeight;
                 window.mods.globe.globe.camera.updateProjectionMatrix();
                 window.mods.globe.globe.renderer.setSize(canvas.offsetWidth, canvas.offsetHeight);
@@ -118,15 +209,17 @@ class LocationGlobe {
 
         // Init updaters when intro animation is done
         setTimeout(() => {
+            if (this.mode !== "live") return;
+
             this.updateLoc();
             this.locUpdater = setInterval(() => {
                 this.updateLoc();
-            }, 1000);
+            }, window.edexPoll(1000));
 
             this.updateConns();
             this.connsUpdater = setInterval(() => {
                 this.updateConns();
-            }, 3000);
+            }, window.edexPoll(3000));
         }, 4000);
     }
 

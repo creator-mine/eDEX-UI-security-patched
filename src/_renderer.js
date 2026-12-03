@@ -58,6 +58,8 @@ if (!window.settings.layout) {
     }, {});
 }
 
+window.edexPoll = base => base * (window.settings.performanceMode === true ? 3 : 1);
+
 // Load CLI parameters
 if (window.edex.app.argv.includes("--nointro")) {
     window.settings.nointroOverride = true;

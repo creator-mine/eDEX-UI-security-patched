@@ -7,7 +7,10 @@ if (cluster.isMaster) {
     // Also, leave a core available for the renderer process
     const osCPUs = require("os").cpus().length - 1;
     // See #904
-    const numCPUs = (osCPUs > 7) ? 7 : osCPUs;
+    const performanceMode = process.env.EDEX_PERFORMANCE === "1";
+    const numCPUs = performanceMode
+        ? Math.min(2, Math.max(1, osCPUs))
+        : ((osCPUs > 7) ? 7 : osCPUs);
 
     const si = require("systeminformation");
 

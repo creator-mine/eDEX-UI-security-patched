@@ -2,6 +2,16 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.1] - 2026-12-03
+
+### Added
+- Performance mode: 3x slower polling, 2 `systeminformation` workers, background throttling.
+- Globe modes: `live`, `beauty` (baked 72-frame rotation at ~8 FPS) and `off`.
+
+### Changed
+- GPU metrics are cached for 2.5s to avoid duplicate `nvidia-smi` calls.
+- Lower CPU/GPU usage on older hardware (measured system CPU average 78% → 42%, GPU 27% → 19%).
+
 ## [2.3.0] - 2026-12-03
 
 ### Added
