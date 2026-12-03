@@ -529,7 +529,9 @@ class FilesystemDisplay {
         // See #365
         // ...except if we're hot-reloading, in which case this can mess up the rendering
         // See #392
-        if (window.performance.navigation.type === 0) {
+        // On a UI reload the terminal client may not have reported its cwd yet, which
+        // would leave the file manager blank. Fall back to the configured cwd.
+        if (window.performance.navigation.type === 0 || !window.term[window.currentTerm].cwd) {
             this.readFS(window.term[window.currentTerm].cwd || window.settings.cwd);
         }
 
