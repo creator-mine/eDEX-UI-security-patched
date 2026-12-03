@@ -1,0 +1,11 @@
+{
+    "id": "ai-assistant",
+    "name": "AI Assistant",
+    "version": "1.0.0",
+    "description": "Chat with OpenAI-compatible APIs, Ollama or LM Studio.",
+    "author": "eDEX-UI",
+    "main": "main.js",
+    "styles": ["style.css"],
+    "permissions": ["network", "secrets", "settings"],
+    "apiVersion": 1
+}

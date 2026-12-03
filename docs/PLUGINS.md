@@ -29,7 +29,7 @@ Plugins are trusted code: only install plugins you trust. The plugin manager sho
 - `id` — lowercase identifier, no slashes or `..`.
 - `main` — entry script relative to the plugin folder.
 - `styles` — optional CSS files.
-- `permissions` — subset of `systeminfo`, `fs:read`, `fs:write`, `terminal:write`, `network`, `settings`.
+- `permissions` — subset of `systeminfo`, `fs:read`, `fs:write`, `terminal:write`, `network`, `settings`, `secrets`.
 
 ## Entry script
 
@@ -72,6 +72,12 @@ registerEdexPlugin(api => {
 - `api.terminal.write(text)` / `api.terminal.run(command)` (permission `terminal:write`)
 - `api.fs.readFile/readdir/stat` (permission `fs:read`), `api.fs.writeFile` (permission `fs:write`)
 - `api.netstat.*` (permission `network`)
+- `api.net.fetch({ url, method, headers, body, timeout })` — HTTP proxy through the main process (permission `network`, `http://` and `https://` only). Resolves to `{ ok, status, headers, body }`.
+- `api.secrets.get/set/delete(key)` — encrypted per-plugin storage for API keys (permission `secrets`, backed by Electron `safeStorage`).
+
+## Example: AI assistant
+
+See `src/plugins/examples/ai-assistant/` for a complete chat plugin that uses `api.net.fetch`, `api.secrets` and `api.setSettings`. It supports OpenAI-compatible APIs, Ollama (`http://localhost:11434/v1`) and LM Studio (`http://localhost:1234/v1`).
 
 ## Example
 

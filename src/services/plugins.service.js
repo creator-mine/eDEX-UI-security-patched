@@ -10,7 +10,8 @@ const KNOWN_PERMISSIONS = new Set([
     "fs:write",
     "terminal:write",
     "network",
-    "settings"
+    "settings",
+    "secrets"
 ]);
 
 function validId(id) {
@@ -38,7 +39,7 @@ function validateManifest(manifest) {
     return manifest;
 }
 
-function register({ ipcMain, userData }) {
+function register({ ipcMain, userData, appDir }) {
     const pluginsDir = path.join(userData, "plugins");
     const stateFile = path.join(userData, "plugins.json");
     const settingsFile = path.join(userData, "plugin-settings.json");
@@ -122,6 +123,24 @@ function register({ ipcMain, userData }) {
         if (result.canceled || !result.filePaths[0]) return null;
 
         const source = result.filePaths[0];
+        const manifest = await readManifest(source);
+        await ensureDir();
+
+        const destination = path.join(pluginsDir, manifest.id);
+        await fs.rm(destination, { recursive: true, force: true });
+        await fs.cp(source, destination, { recursive: true });
+
+        const state = await readJSON(stateFile, {});
+        state[manifest.id] = { enabled: true, installedAt: Date.now() };
+        await writeJSON(stateFile, state);
+
+        return { ...manifest, dir: destination, enabled: true };
+    });
+
+    ipcMain.handle("edex:plugins:installBundled", async (event, name) => {
+        if (!validId(name)) throw new Error("Invalid example name");
+
+        const source = path.join(appDir, "plugins", "examples", name);
         const manifest = await readManifest(source);
         await ensureDir();
 

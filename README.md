@@ -79,7 +79,11 @@ Plugins live in `%APPDATA%\eDEX-UI\plugins\<id>\` (Windows) or the equivalent us
 2. Click **Install from folder** and select a folder containing `plugin.json`.
 3. The UI reloads and the plugin widgets appear.
 
-An example plugin is available in [`src/plugins/examples/hello-world`](src/plugins/examples/hello-world). The full manifest/API reference is in [docs/PLUGINS.md](docs/PLUGINS.md).
+An example plugin is available in [`src/plugins/examples/hello-world`](src/plugins/examples/hello-world). The plugin manager also includes **Install AI assistant** and **Install Hello World** buttons.
+
+The AI assistant plugin supports OpenAI-compatible APIs, Ollama (`http://localhost:11434/v1`) and LM Studio (`http://localhost:1234/v1`). API keys are stored with Electron `safeStorage` and never written in plain text. See [docs/AI_PLUGIN.md](docs/AI_PLUGIN.md) for setup details.
+
+The full manifest/API reference is in [docs/PLUGINS.md](docs/PLUGINS.md).
 
 > Plugins are trusted code. They run inside the UI and receive the permissions listed in their manifest. Only install plugins you trust. A true sandbox is not implemented yet.
 
@@ -121,7 +125,6 @@ Please report vulnerabilities according to [SECURITY.md](SECURITY.md).
 
 - CPU temperature is often unavailable on Windows (no sensor driver); GPU temperature works through `nvidia-smi`.
 - Disk I/O rates depend on `systeminformation`; on some Windows systems only disk usage is available.
-- The AI assistant is on the roadmap and is not implemented yet.
 - Plugin UI is not sandboxed; permissions are advisory.
 
 ## Credits

@@ -15,6 +15,8 @@ All notable changes to this fork will be documented in this file.
 - Theme editor with live preview (`Ctrl+Shift+T`).
 - English/Russian localization (`language` setting).
 - Event bus for modules and plugins.
+- AI assistant example plugin (OpenAI-compatible, Ollama, LM Studio) with encrypted API key storage.
+- Plugin network proxy (`api.net.fetch`) and encrypted secrets API (`api.secrets`).
 
 ### Changed
 - Renderer migrated to `contextIsolation: true`, `nodeIntegration: false` and a `preload` bridge; `@electron/remote`, `nanoid` and `mime-types` removed.

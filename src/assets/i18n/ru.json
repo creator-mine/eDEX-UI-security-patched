@@ -79,6 +79,8 @@
     "plugins.description": "Описание",
     "plugins.permissions": "Права",
     "plugins.install": "Установить из папки",
+    "plugins.installAi": "Установить AI-ассистента",
+    "plugins.installHello": "Установить пример Hello World",
     "plugins.openFolder": "Открыть папку плагинов",
     "plugins.reload": "Перезагрузить UI",
     "plugins.empty": "Плагины не установлены. Нажмите «Установить из папки» и выберите папку с plugin.json.",

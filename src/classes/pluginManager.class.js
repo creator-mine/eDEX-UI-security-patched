@@ -29,6 +29,8 @@ window.openPlugins = async () => {
         </div>`,
         buttons: [
             { label: window.t("plugins.install", "Install from folder"), action: "window.installPluginFromFolder()" },
+            { label: window.t("plugins.installAi", "Install AI assistant"), action: "window.installBundledPlugin('ai-assistant')" },
+            { label: window.t("plugins.installHello", "Install Hello World"), action: "window.installBundledPlugin('hello-world')" },
             { label: window.t("plugins.openFolder", "Open plugins folder"), action: "window.edex.plugins.openFolder()" },
             { label: window.t("plugins.reload", "Reload UI"), action: "window.location.reload(true);" }
         ]
@@ -45,5 +47,10 @@ window.togglePlugin = async (id, enabled) => {
 
 window.installPluginFromFolder = async () => {
     const plugin = await window.edex.plugins.installFromFolder();
+    if (plugin) window.location.reload(true);
+};
+
+window.installBundledPlugin = async (name) => {
+    const plugin = await window.edex.plugins.installBundled(name);
     if (plugin) window.location.reload(true);
 };

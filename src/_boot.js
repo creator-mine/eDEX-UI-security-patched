@@ -39,6 +39,8 @@ const Terminal = require("./classes/terminal.class.js").Terminal;
 const ipcService = require("./services/ipc.service.js");
 const pluginsService = require("./services/plugins.service.js");
 const gpuService = require("./services/gpu.service.js");
+const netService = require("./services/net.service.js");
+const secretsService = require("./services/secrets.service.js");
 
 ipc.on("log", (e, type, content) => {
     signale[type](content);
@@ -309,10 +311,16 @@ app.on('ready', async () => {
 
     pluginsService.register({
         ipcMain: ipc,
-        userData: electron.app.getPath("userData")
+        userData: electron.app.getPath("userData"),
+        appDir: __dirname
     });
 
     gpuService.register({ ipcMain: ipc });
+    netService.register({ ipcMain: ipc });
+    secretsService.register({
+        ipcMain: ipc,
+        userData: electron.app.getPath("userData")
+    });
 
     createWindow(settings);
 

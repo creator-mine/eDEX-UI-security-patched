@@ -112,6 +112,14 @@ class PluginHost {
             setSettings: data => window.edex.plugins.setSettings(plugin.id, data),
             systeminfo: permissions.has("systeminfo") ? window.edex.si : undefined,
             netstat: permissions.has("network") ? window.edex.netstat : undefined,
+            net: permissions.has("network") ? {
+                fetch: request => window.edex.net.fetch(request)
+            } : undefined,
+            secrets: permissions.has("secrets") ? {
+                get: key => window.edex.secrets.get(plugin.id, key),
+                set: (key, value) => window.edex.secrets.set(plugin.id, key, value),
+                delete: key => window.edex.secrets.delete(plugin.id, key)
+            } : undefined,
             terminal: permissions.has("terminal:write") ? {
                 write: text => {
                     const term = window.term && window.term[window.currentTerm];

@@ -263,12 +263,23 @@ const pluginsApi = {
     setEnabled: (id, enabled) => ipcRenderer.invoke("edex:plugins:setEnabled", id, enabled),
     openFolder: id => ipcRenderer.invoke("edex:plugins:openFolder", id),
     installFromFolder: () => ipcRenderer.invoke("edex:plugins:installFromFolder"),
+    installBundled: name => ipcRenderer.invoke("edex:plugins:installBundled", name),
     getSettings: id => ipcRenderer.invoke("edex:plugins:getSettings", id),
     setSettings: (id, data) => ipcRenderer.invoke("edex:plugins:setSettings", id, data)
 };
 
 const gpuApi = {
     info: () => ipcRenderer.invoke("edex:gpu:info")
+};
+
+const netApi = {
+    fetch: request => ipcRenderer.invoke("edex:net:fetch", request)
+};
+
+const secretsApi = {
+    get: (scope, key) => ipcRenderer.invoke("edex:secrets:get", scope, key),
+    set: (scope, key, value) => ipcRenderer.invoke("edex:secrets:set", scope, key, value),
+    delete: (scope, key) => ipcRenderer.invoke("edex:secrets:delete", scope, key)
 };
 
 const logApi = {
@@ -298,6 +309,8 @@ const api = {
     netstat: netstatApi,
     plugins: pluginsApi,
     gpu: gpuApi,
+    net: netApi,
+    secrets: secretsApi,
     log: logApi
 };
 
