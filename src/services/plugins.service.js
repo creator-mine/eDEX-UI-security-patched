@@ -1,6 +1,6 @@
 // Plugin discovery/installation service (main process).
 
-const { BrowserWindow, dialog, shell } = require("electron");
+const { app, BrowserWindow, dialog, shell } = require("electron");
 const fs = require("fs/promises");
 const path = require("path");
 
@@ -142,7 +142,10 @@ function register({ ipcMain, userData, appDir }) {
     ipcMain.handle("edex:plugins:installBundled", async (event, name) => {
         if (!validId(name)) throw new Error("Invalid example name");
 
-        const source = path.join(appDir, "plugins", "examples", name);
+        const bundledRoot = app.isPackaged
+            ? path.join(process.resourcesPath, "app.asar.unpacked", "plugins", "examples")
+            : path.join(appDir, "plugins", "examples");
+        const source = path.join(bundledRoot, name);
         const manifest = await readManifest(source);
         await ensureDir();
 
