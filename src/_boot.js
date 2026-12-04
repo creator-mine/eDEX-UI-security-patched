@@ -188,12 +188,24 @@ function createWindow(settings) {
     }
 
     const displays = electron.screen.getAllDisplays();
+    const sameBounds = (a, b) => a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
     let display = null;
     if (lastWindowState.displayId !== undefined && lastWindowState.displayId !== null) {
         display = displays.find(d => String(d.id) === String(lastWindowState.displayId)) || null;
     }
+    // Electron display ids are not stable across restarts; match the saved
+    // monitor geometry as a stable fallback.
+    if (!display && lastWindowState.displayBounds) {
+        display = displays.find(d => sameBounds(d.bounds, lastWindowState.displayBounds)) || null;
+    }
     if (!display && !isNaN(settings.monitor)) {
         display = displays[settings.monitor] || null;
+    }
+    if (!display && lastWindowState.displayBounds) {
+        display = electron.screen.getDisplayNearestPoint({
+            x: lastWindowState.displayBounds.x + Math.round(lastWindowState.displayBounds.width / 2),
+            y: lastWindowState.displayBounds.y + Math.round(lastWindowState.displayBounds.height / 2)
+        }) || null;
     }
     if (!display) display = electron.screen.getPrimaryDisplay();
 

@@ -389,9 +389,9 @@ function attachWindowEvents(win, lastWindowStateFile) {
             // Window state persistence is best-effort.
         }
     };
-    const currentDisplayId = () => {
+    const currentDisplay = () => {
         try {
-            return String(screen.getDisplayMatching(win.getBounds()).id);
+            return screen.getDisplayMatching(win.getBounds());
         } catch (e) {
             return null;
         }
@@ -403,8 +403,17 @@ function attachWindowEvents(win, lastWindowStateFile) {
         if (win.isDestroyed()) return;
         const state = readState();
         const fullscreen = win.isFullScreen();
+        const display = currentDisplay();
         state.useFullscreen = fullscreen;
-        state.displayId = currentDisplayId();
+        state.displayId = display ? String(display.id) : null;
+        if (display) {
+            state.displayBounds = {
+                x: display.bounds.x,
+                y: display.bounds.y,
+                width: display.bounds.width,
+                height: display.bounds.height
+            };
+        }
         state.isMaximized = win.isMaximized();
         if (!fullscreen) {
             const bounds = win.getBounds();

@@ -2,6 +2,12 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.7] - 2026-12-04
+
+### Fixed
+- **Same monitor is now restored reliably.** Electron's `display.id` changes between application restarts, so matching by id alone can land on the wrong monitor. Window state now also stores the monitor geometry (`displayBounds`) and matches it first, falling back to `settings.monitor` and then the primary display.
+- Added a nearest-point fallback for the case where a monitor's resolution changed but it is still connected.
+
 ## [2.3.6] - 2026-12-03
 
 ### Added
