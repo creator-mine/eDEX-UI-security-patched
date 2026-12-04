@@ -81,6 +81,7 @@ if (!fs.existsSync(settingsFile)) {
         shellArgs: '',
         cwd: electron.app.getPath("userData"),
         keyboard: "en-US",
+        autoKeyboardLayout: true,
         theme: "tron",
         language: "en",
         termFontSize: 15,

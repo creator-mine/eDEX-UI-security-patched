@@ -48,6 +48,7 @@ const shortcutsFile = window.edex.paths.shortcutsFile;
 
 // Load config
 window.settings = window.edex.settings.load();
+if (window.settings.autoKeyboardLayout === undefined) window.settings.autoKeyboardLayout = true;
 window.shortcuts = window.edex.shortcuts.load();
 window.lastWindowState = window.edex.lastWindowState.load();
 
@@ -669,6 +670,28 @@ window.renameTab = id => {
 };
 
 // Settings editor
+const languageKeyboardLayouts = { en: "en-US", ru: "ru-RU" };
+function defaultKeyboardForLanguage(language) {
+    return languageKeyboardLayouts[language] || null;
+}
+
+window.onLanguageFieldChange = language => {
+    const auto = document.getElementById("settingsEditor-autoKeyboardLayout");
+    if (auto && auto.value === "false") return;
+
+    const keyboard = document.getElementById("settingsEditor-keyboard");
+    const mapped = defaultKeyboardForLanguage(language);
+    if (!keyboard || !mapped) return;
+
+    if (Array.from(keyboard.options).some(option => option.value === mapped)) {
+        keyboard.value = mapped;
+        keyboard.dataset.auto = "true";
+        delete keyboard.dataset.manual;
+        const status = document.getElementById("settingsEditorStatus");
+        if (status) status.innerText = window.t("settings.autoKeyboardApplied", "Keyboard layout switched to {layout}.", { layout: mapped });
+    }
+};
+
 function buildSettingsField(field, context) {
     const value = window.settings[field.key];
     const id = `settingsEditor-${field.key}`;
@@ -677,13 +700,18 @@ function buildSettingsField(field, context) {
         case "number":
             return `<input type="number" id="${id}" value="${value ?? ""}">`;
         case "boolean":
-            return `<select id="${id}"><option>${!!value}</option><option>${!value}</option></select>`;
-        case "select":
-            return `<select id="${id}">${field.options.map(option => `<option ${String(option) === String(value) ? "selected" : ""}>${option}</option>`).join("")}</select>`;
+            return `<select id="${id}">
+                <option value="true" ${value ? "selected" : ""}>${window.t("common.true", "true")}</option>
+                <option value="false" ${!value ? "selected" : ""}>${window.t("common.false", "false")}</option>
+            </select>`;
+        case "select": {
+            const onchange = field.key === "language" ? ` onchange="window.onLanguageFieldChange(this.value)"` : "";
+            return `<select id="${id}"${onchange}>${field.options.map(option => `<option ${String(option) === String(value) ? "selected" : ""}>${option}</option>`).join("")}</select>`;
+        }
         case "theme":
             return `<select id="${id}"><option>${value}</option>${context.themes.filter(theme => theme !== value).map(theme => `<option>${theme}</option>`).join("")}</select>`;
         case "keyboard":
-            return `<select id="${id}"><option>${value}</option>${context.keyboards.filter(keyboard => keyboard !== value).map(keyboard => `<option>${keyboard}</option>`).join("")}</select>`;
+            return `<select id="${id}" onchange="this.dataset.manual='true'"><option>${value}</option>${context.keyboards.filter(keyboard => keyboard !== value).map(keyboard => `<option>${keyboard}</option>`).join("")}</select>`;
         case "monitor":
             return `<select id="${id}">${typeof value !== "undefined" ? `<option>${value}</option>` : ""}${context.displays.map((display, index) => index !== value ? `<option>${index}</option>` : "").join("")}</select>`;
         case "iface":
@@ -809,6 +837,7 @@ window.writeFile = (path) => {
 
 window.writeSettingsFile = () => {
     const next = { ...window.settings };
+    const previousLanguage = window.settings.language;
 
     window.SETTINGS_SCHEMA.forEach(field => {
         const element = document.getElementById(`settingsEditor-${field.key}`);
@@ -833,6 +862,16 @@ window.writeSettingsFile = () => {
         if (element.checked) layout[slot].push(element.dataset.layoutId);
     });
     next.layout = layout;
+
+    if (next.autoKeyboardLayout === true && next.language !== previousLanguage) {
+        const keyboardField = document.getElementById("settingsEditor-keyboard");
+        const mapped = defaultKeyboardForLanguage(next.language);
+        const manuallyChanged = keyboardField && keyboardField.dataset.manual === "true";
+        const available = Array.isArray(window.edex.keyboards.list()) && window.edex.keyboards.list().includes(mapped);
+        if (mapped && !manuallyChanged && available) {
+            next.keyboard = mapped;
+        }
+    }
 
     Object.keys(next).forEach(key => {
         if (next[key] === "undefined") delete next[key];

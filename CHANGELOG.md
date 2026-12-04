@@ -2,6 +2,16 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.4.0] - 2026-12-04
+
+### Added
+- **`autoKeyboardLayout` setting** (default `true`): when the interface language changes, the on-screen keyboard automatically switches to the standard layout for that language:
+  - `ru` → `ru-RU`
+  - `en` → `en-US`
+- The keyboard select updates immediately in the settings form. A manual layout choice made after changing the language is preserved on save.
+- If the mapped layout is not installed, the current layout stays unchanged.
+- Boolean settings now display `да` / `нет` in Russian instead of `true` / `false`.
+
 ## [2.3.9] - 2026-12-04
 
 ### Added
