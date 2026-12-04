@@ -30,5 +30,5 @@ Download `eDEX-UI-Windows-x64.exe` and run it. The installer is unsigned; Window
 ## SHA256
 
 ```
-PENDING
+1D3D12206BF60977D6037F9C19E07E0B93D3CE93D1AC84EBEA6650316520476B  eDEX-UI-Windows-x64.exe
 ```
