@@ -6,11 +6,11 @@ class Netstat {
         this.parent = document.getElementById(parentId);
         this.parent.innerHTML += `<div id="mod_netstat">
             <div id="mod_netstat_inner">
-                <h1>NETWORK STATUS<i id="mod_netstat_iname"></i></h1>
+                <h1>${window.t("widget.networkStatus", "NETWORK STATUS")}<i id="mod_netstat_iname"></i></h1>
                 <div id="mod_netstat_innercontainer">
                     <div>
-                        <h1>STATE</h1>
-                        <h2>UNKNOWN</h2>
+                        <h1>${window.t("widget.state", "STATE")}</h1>
+                        <h2>${window.t("widget.unknown", "UNKNOWN")}</h2>
                     </div>
                     <div>
                         <h1>IPv4</h1>
@@ -73,10 +73,10 @@ class Netstat {
                     } else {
                         // No external connection!
                         this.iface = null;
-                        document.getElementById("mod_netstat_iname").innerText = "Interface: (offline)";
+                        document.getElementById("mod_netstat_iname").innerText = window.t("widget.offlineInterface", "Interface: (offline)");
 
                         this.offline = true;
-                        document.querySelector("#mod_netstat_innercontainer > div:first-child > h2").innerHTML = "OFFLINE";
+                        document.querySelector("#mod_netstat_innercontainer > div:first-child > h2").innerHTML = window.t("widget.offline", "OFFLINE");
                         document.querySelector("#mod_netstat_innercontainer > div:nth-child(2) > h2").innerHTML = "--.--.--.--";
                         document.querySelector("#mod_netstat_innercontainer > div:nth-child(3) > h2").innerHTML = "--ms";
                         break;
@@ -88,7 +88,7 @@ class Netstat {
 
             this.iface = net.iface;
             this.internalIPv4 = net.ip4;
-            document.getElementById("mod_netstat_iname").innerText = "Interface: "+net.iface;
+            document.getElementById("mod_netstat_iname").innerText = (label => label ? `${label}: ${net.iface}` : net.iface)(window.t("widget.interface", "Interface"));
 
             if (net.ip4 === "127.0.0.1") {
                 offline = true;
@@ -121,11 +121,11 @@ class Netstat {
 
                 this.offline = offline;
                 if (offline) {
-                    document.querySelector("#mod_netstat_innercontainer > div:first-child > h2").innerHTML = "OFFLINE";
+                    document.querySelector("#mod_netstat_innercontainer > div:first-child > h2").innerHTML = window.t("widget.offline", "OFFLINE");
                     document.querySelector("#mod_netstat_innercontainer > div:nth-child(2) > h2").innerHTML = "--.--.--.--";
                     document.querySelector("#mod_netstat_innercontainer > div:nth-child(3) > h2").innerHTML = "--ms";
                 } else {
-                    document.querySelector("#mod_netstat_innercontainer > div:first-child > h2").innerHTML = "ONLINE";
+                    document.querySelector("#mod_netstat_innercontainer > div:first-child > h2").innerHTML = window.t("widget.online", "ONLINE");
                     document.querySelector("#mod_netstat_innercontainer > div:nth-child(3) > h2").innerHTML = Math.round(p)+"ms";
                 }
             }

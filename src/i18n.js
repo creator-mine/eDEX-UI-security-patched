@@ -18,8 +18,14 @@
     });
 
     window.i18n = { language, dictionaries };
-    window.t = (key, fallback) => {
+    window.t = (key, fallback, vars) => {
         const dictionary = dictionaries[language] || {};
-        return dictionary[key] !== undefined ? dictionary[key] : (fallback !== undefined ? fallback : key);
+        let text = dictionary[key] !== undefined ? dictionary[key] : (fallback !== undefined ? fallback : key);
+        if (vars && typeof vars === "object") {
+            Object.keys(vars).forEach(name => {
+                text = String(text).split("{" + name + "}").join(vars[name]);
+            });
+        }
+        return text;
     };
 })();

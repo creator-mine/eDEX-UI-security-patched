@@ -10,10 +10,10 @@ class LocationGlobe {
         this.parent = document.getElementById(parentId);
         this.parent.innerHTML += `<div id="mod_globe">
             <div id="mod_globe_innercontainer">
-                <h1>WORLD VIEW<i>GLOBAL NETWORK MAP</i></h1>
-                <h2>ENDPOINT LAT/LON<i class="mod_globe_headerInfo">0.0000, 0.0000</i></h2>
+                <h1>${window.t("widget.worldView", "WORLD VIEW")}<i>${window.t("widget.globalNetworkMap", "GLOBAL NETWORK MAP")}</i></h1>
+                <h2>${window.t("widget.endpointLatLon", "ENDPOINT LAT/LON")}<i class="mod_globe_headerInfo">0.0000, 0.0000</i></h2>
                 <div id="mod_globe_canvas_placeholder"></div>
-                <h3>OFFLINE</h3>
+                <h3>${window.t("widget.offline", "OFFLINE")}</h3>
             </div>
         </div>`;
 
@@ -22,11 +22,11 @@ class LocationGlobe {
 
         if (this.mode === "off") {
             const placeholder = document.getElementById("mod_globe_canvas_placeholder");
-            if (placeholder) placeholder.innerHTML = `<div class="globe-disabled">GLOBE OFF</div>`;
+            if (placeholder) placeholder.innerHTML = `<div class="globe-disabled">${window.t("widget.globeOff", "GLOBE OFF")}</div>`;
             const info = document.querySelector(".mod_globe_headerInfo");
-            if (info) info.innerText = "(DISABLED)";
+            if (info) info.innerText = window.t("widget.disabled", "(DISABLED)");
             const status = document.querySelector("#mod_globe_innercontainer > h3");
-            if (status) status.innerText = "GLOBE DISABLED";
+            if (status) status.innerText = window.t("widget.globeDisabled", "GLOBE DISABLED");
             return;
         }
 
@@ -113,13 +113,13 @@ class LocationGlobe {
                         // ignore
                     }
 
-                    document.querySelector(".mod_globe_headerInfo").innerText = "BEAUTY MODE";
-                    document.querySelector("#mod_globe_innercontainer > h3").innerText = "IDLE";
+                    document.querySelector(".mod_globe_headerInfo").innerText = window.t("widget.beautyMode", "BEAUTY MODE");
+                    document.querySelector("#mod_globe_innercontainer > h3").innerText = window.t("widget.idle", "IDLE");
                 } catch (error) {
                     console.warn("Globe bake failed, falling back to low FPS", error);
                     this._baking = false;
                     this._baked = false;
-                    document.querySelector(".mod_globe_headerInfo").innerText = "BEAUTY MODE";
+                    document.querySelector(".mod_globe_headerInfo").innerText = window.t("widget.beautyMode", "BEAUTY MODE");
                     this._animate();
                 }
             };
@@ -262,7 +262,7 @@ class LocationGlobe {
     updateLoc() {
         if (window.mods.netstat.offline) {
             document.querySelector("div#mod_globe").setAttribute("class", "offline");
-            document.querySelector("i.mod_globe_headerInfo").innerText = "(OFFLINE)";
+            document.querySelector("i.mod_globe_headerInfo").innerText = "(" + window.t("widget.offline", "OFFLINE") + ")";
 
             this.removePins();
             this.removeMarkers();
@@ -275,7 +275,7 @@ class LocationGlobe {
             this.updateConOnlineConnection().then(() => {
                 document.querySelector("div#mod_globe").setAttribute("class", "");
             }).catch(() => {
-                document.querySelector("i.mod_globe_headerInfo").innerText = "UNKNOWN";
+                document.querySelector("i.mod_globe_headerInfo").innerText = window.t("widget.unknown", "UNKNOWN");
             })
         }
     }

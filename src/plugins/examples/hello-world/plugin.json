@@ -5,7 +5,14 @@
     "description": "Example plugin: a live clock widget and a terminal command.",
     "author": "eDEX-UI",
     "main": "main.js",
-    "styles": ["style.css"],
-    "permissions": ["systeminfo", "terminal:write"],
-    "apiVersion": 1
+    "styles": [
+        "style.css"
+    ],
+    "permissions": [
+        "systeminfo",
+        "terminal:write"
+    ],
+    "apiVersion": 1,
+    "nameRu": "Hello World",
+    "descriptionRu": "Простой пример плагина eDEX-UI."
 }

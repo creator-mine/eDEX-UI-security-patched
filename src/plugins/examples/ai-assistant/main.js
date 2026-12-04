@@ -138,8 +138,8 @@ registerEdexPlugin(api => {
                 <div class="ai-code-lang">${window._escapeHtml(part.lang)}</div>
                 <pre>${window._escapeHtml(part.code)}</pre>
                 <div class="ai-code-actions">
-                    ${api.terminal ? `<button type="button" data-run="${encoded}">Run</button>` : ""}
-                    <button type="button" data-copy="${encoded}">Copy</button>
+                    ${api.terminal ? `<button type="button" data-run="${encoded}">${window.t("ai.run", "Run")}</button>` : ""}
+                    <button type="button" data-copy="${encoded}">${window.t("ai.copy", "Copy")}</button>
                 </div>
             </div>`;
         }).join("");
@@ -152,8 +152,8 @@ registerEdexPlugin(api => {
             if (message.role === "assistant" && message.tool_calls && message.tool_calls.length > 0 && !message.content) {
                 const names = message.tool_calls.map(call => call.function && call.function.name).filter(Boolean).join(", ");
                 return `<div class="ai-message assistant">
-                    <strong>AI</strong>
-                    <div class="ai-tool">Using ${window._escapeHtml(names)}…</div>
+                    <strong>${window.t("ai.ai", "AI")}</strong>
+                    <div class="ai-tool">${window.t("ai.usingNames", "Using {names}:", { names: window._escapeHtml(names) })}</div>
                 </div>`;
             }
 
@@ -164,7 +164,7 @@ registerEdexPlugin(api => {
                 : `<div class="ai-text">${renderMarkdown(message.content || "")}</div>`;
 
             return `<div class="ai-message ${message.role}">
-                <strong>${message.role === "user" ? "YOU" : "AI"}</strong>
+                <strong>${message.role === "user" ? window.t("ai.you", "YOU") : window.t("ai.ai", "AI")}</strong>
                 ${body}
             </div>`;
         }).join("");
@@ -176,7 +176,7 @@ registerEdexPlugin(api => {
         const base = baseUrl.value.trim().replace(/\/+$/, "");
         if (!base) return;
 
-        status.innerText = "Loading models…";
+        status.innerText = window.t("ai.loadingModels", "Loading models…");
         try {
             const response = await api.net.fetch({
                 url: base + "/models",
@@ -189,9 +189,9 @@ registerEdexPlugin(api => {
             const ids = (data.data || []).map(item => item.id).filter(Boolean);
             datalist.innerHTML = ids.map(id => `<option value="${window._escapeHtml(id)}"></option>`).join("");
             if (!model.value && ids.length > 0) model.value = ids[0];
-            status.innerText = `Found ${ids.length} model(s).`;
+            status.innerText = window.t("ai.foundModels", "Found {count} model(s).", { count: ids.length });
         } catch (error) {
-            status.innerText = "Models error: " + (error.message || error);
+            status.innerText = window.t("ai.modelsError", "Models error: ") + (error.message || error);
         }
     }
 
@@ -206,7 +206,7 @@ registerEdexPlugin(api => {
 
         try {
             if (name === "get_system_info") {
-                if (!api.systeminfo) return "System information access is not available.";
+                if (!api.systeminfo) return window.t("ai.noSystemInfo", "System information access is not available.");
 
                 switch (args.topic) {
                     case "cpu": {
@@ -228,7 +228,7 @@ registerEdexPlugin(api => {
                         });
                     }
                     case "gpu": {
-                        if (!api.gpu) return "GPU access is not available.";
+                        if (!api.gpu) return window.t("ai.noGpu", "GPU access is not available.");
                         return JSON.stringify(await api.gpu.info());
                     }
                     case "disks": {
@@ -250,16 +250,16 @@ registerEdexPlugin(api => {
                         })));
                     }
                     default:
-                        return "Unknown system information topic.";
+                        return window.t("ai.unknownTopic", "Unknown system information topic.");
                 }
             }
 
             if (name === "run_command") {
                 const command = String(args.command || "").trim();
                 if (!command) return "No command provided.";
-                if (!api.terminal) return "Terminal access is not available.";
+                if (!api.terminal) return window.t("ai.noTerminal", "Terminal access is not available.");
 
-                const approved = confirm(`The AI wants to run this command:\n\n${command}\n\nAllow?`);
+                const approved = confirm(window.t("ai.toolConfirm", "The AI wants to run this command:\n\n{command}\n\nAllow?", { command }));
                 if (!approved) return "User declined the command.";
 
                 api.terminal.run(command);
@@ -268,7 +268,7 @@ registerEdexPlugin(api => {
 
             return `Unknown tool: ${name}`;
         } catch (error) {
-            return "Tool error: " + (error.message || error);
+            return window.t("ai.toolError", "Tool error: ") + (error.message || error);
         }
     }
 
@@ -319,7 +319,7 @@ registerEdexPlugin(api => {
             body: JSON.stringify(body)
         };
 
-        status.innerText = "Waiting for the provider…";
+        status.innerText = window.t("ai.waiting", "Waiting for the provider…");
         controls.setBusy(true);
 
         let buffer = "";
@@ -354,7 +354,7 @@ registerEdexPlugin(api => {
                     if (!delta) continue;
 
                     if (delta.content) {
-                        if (!full) status.innerText = "Streaming…";
+                        if (!full) status.innerText = window.t("ai.streaming", "Streaming…");
                         full += delta.content;
                         assistant.content = full;
                         scheduleRender();
@@ -374,7 +374,7 @@ registerEdexPlugin(api => {
                             if (call.function && call.function.name) toolCalls[index].function.name += call.function.name;
                             if (call.function && call.function.arguments) toolCalls[index].function.arguments += call.function.arguments;
                         }
-                        status.innerText = "Using tools…";
+                        status.innerText = window.t("ai.usingTools", "Using tools…");
                     }
                 } catch (error) {
                     // partial SSE line
@@ -403,7 +403,7 @@ registerEdexPlugin(api => {
 
             if (errorMessage) {
                 controls.setBusy(false);
-                status.innerText = errorMessage === "Aborted" ? "Stopped." : "Error: " + errorMessage;
+                status.innerText = errorMessage === "Aborted" ? window.t("ai.stopped", "Stopped.") : window.t("ai.error", "Error: ") + errorMessage;
                 if (!full) {
                     assistant.error = errorMessage;
                     assistant.content = "";
@@ -469,11 +469,11 @@ registerEdexPlugin(api => {
         if (currentModal) return;
 
         if (!api.net) {
-            alert("AI Assistant requires the network permission.");
+            alert(window.t("ai.needNetwork", "AI Assistant requires the network permission."));
             return;
         }
         if (!api.secrets) {
-            alert("AI Assistant requires the secrets permission.");
+            alert(window.t("ai.needSecrets", "AI Assistant requires the secrets permission."));
             return;
         }
 
@@ -492,35 +492,35 @@ registerEdexPlugin(api => {
 
             currentModal = new Modal({
                 type: "custom",
-                title: "AI Assistant",
+                title: window.t("ai.title", "AI Assistant"),
                 html: `<div id="ai-assistant">
                     <div class="ai-settings">
-                        <label>Provider
+                        <label>${window.t("ai.provider", "Provider")}
                             <select id="ai-provider">
                                 <option value="openai" ${settings.provider === "openai" ? "selected" : ""}>OpenAI</option>
                                 <option value="ollama" ${settings.provider === "ollama" ? "selected" : ""}>Ollama</option>
                                 <option value="lmstudio" ${settings.provider === "lmstudio" ? "selected" : ""}>LM Studio</option>
-                                <option value="custom" ${settings.provider === "custom" ? "selected" : ""}>Custom</option>
+                                <option value="custom" ${settings.provider === "custom" ? "selected" : ""}>${window.t("ai.custom", "Custom")}</option>
                             </select>
                         </label>
-                        <label>Base URL <input type="text" id="ai-base-url" value="${window._escapeHtml(settings.baseUrl)}"></label>
-                        <label>Model <input type="text" id="ai-model" list="ai-models" value="${window._escapeHtml(settings.model)}"><datalist id="ai-models"></datalist></label>
-                        <label>API key <input type="password" id="ai-api-key" value="${window._escapeHtml(apiKey)}" placeholder="stored encrypted"></label>
-                        <label>Temperature <input type="number" id="ai-temperature" min="0" max="2" step="0.1" value="${settings.temperature}"></label>
-                        <label class="ai-tools"><input type="checkbox" id="ai-tools" ${settings.tools ? "checked" : ""}> Tools</label>
-                        <button type="button" id="ai-models-btn">Models</button>
+                        <label>${window.t("ai.baseUrl", "Base URL")} <input type="text" id="ai-base-url" value="${window._escapeHtml(settings.baseUrl)}"></label>
+                        <label>${window.t("ai.model", "Model")} <input type="text" id="ai-model" list="ai-models" value="${window._escapeHtml(settings.model)}"><datalist id="ai-models"></datalist></label>
+                        <label>${window.t("ai.apiKey", "API key")} <input type="password" id="ai-api-key" value="${window._escapeHtml(apiKey)}" placeholder="${window.t("ai.storedEncrypted", "stored encrypted")}"></label>
+                        <label>${window.t("ai.temperature", "Temperature")} <input type="number" id="ai-temperature" min="0" max="2" step="0.1" value="${settings.temperature}"></label>
+                        <label class="ai-tools"><input type="checkbox" id="ai-tools" ${settings.tools ? "checked" : ""}> ${window.t("ai.tools", "Tools")}</label>
+                        <button type="button" id="ai-models-btn">${window.t("ai.models", "Models")}</button>
                     </div>
-                    <label class="ai-system">System prompt
+                    <label class="ai-system">${window.t("ai.systemPrompt", "System prompt")}
                         <input type="text" id="ai-system-prompt" value="${window._escapeHtml(settings.systemPrompt)}">
                     </label>
                     <div id="ai-log"></div>
                     <div class="ai-compose">
-                        <textarea id="ai-input" rows="3" placeholder="Ask something… (Enter to send, Shift+Enter for a new line)"></textarea>
+                        <textarea id="ai-input" rows="3" placeholder="${window.t("ai.placeholder", "Ask something… (Enter to send, Shift+Enter for a new line)")}"></textarea>
                         <div class="ai-actions">
-                            <button type="button" id="ai-send">Send</button>
-                            <button type="button" id="ai-stop" disabled>Stop</button>
-                            <button type="button" id="ai-clear">Clear</button>
-                            <button type="button" id="ai-save">Save settings</button>
+                            <button type="button" id="ai-send">${window.t("ai.send", "Send")}</button>
+                            <button type="button" id="ai-stop" disabled>${window.t("ai.stop", "Stop")}</button>
+                            <button type="button" id="ai-clear">${window.t("ai.clear", "Clear")}</button>
+                            <button type="button" id="ai-save">${window.t("ai.saveSettings", "Save settings")}</button>
                         </div>
                     </div>
                     <h6 id="ai-status"></h6>
@@ -568,7 +568,7 @@ registerEdexPlugin(api => {
 
             document.getElementById("ai-save").addEventListener("click", async () => {
                 await saveSettings(collect(), keyInput.value.trim());
-                status.innerText = "Settings saved.";
+                status.innerText = window.t("ai.settingsSaved", "Settings saved.");
             });
 
             document.getElementById("ai-models-btn").addEventListener("click", () => {
@@ -589,7 +589,7 @@ registerEdexPlugin(api => {
             stopButton.addEventListener("click", () => {
                 if (currentRequestId && api.net) {
                     api.net.abort(currentRequestId);
-                    status.innerText = "Stopped.";
+                    status.innerText = window.t("ai.stopped", "Stopped.");
                 }
             });
 
@@ -619,7 +619,7 @@ registerEdexPlugin(api => {
                 const runButton = event.target.closest("[data-run]");
                 if (runButton && api.terminal) {
                     const code = decodeURIComponent(runButton.dataset.run).trim();
-                    if (code && confirm(`Run this command in the active terminal?\n\n${code}`)) {
+                    if (code && confirm(window.t("ai.runCommandConfirm", "Run this command in the active terminal?\n\n{code}", { code }))) {
                         api.terminal.run(code);
                     }
                     return;
@@ -638,14 +638,14 @@ registerEdexPlugin(api => {
 
     api.registerWidget({
         id: "launcher",
-        name: "AI Assistant",
+        name: window.t("ai.title", "AI Assistant"),
         slot: "right",
         order: 70,
         render: container => {
             container.innerHTML = `<div class="ai-widget">
-                <h1>AI ASSISTANT</h1>
-                <p>OpenAI-compatible · Ollama · LM Studio</p>
-                <button type="button">Open chat</button>
+                <h1>${window.t("ai.widgetTitle", "AI ASSISTANT")}</h1>
+                <p>${window.t("ai.widgetSubtitle", "OpenAI-compatible · Ollama · LM Studio")}</p>
+                <button type="button">${window.t("ai.openChat", "Open chat")}</button>
             </div>`;
 
             const button = container.querySelector("button");
@@ -660,7 +660,7 @@ registerEdexPlugin(api => {
 
     api.registerCommand({
         id: "open",
-        name: "Open AI assistant",
+        name: window.t("ai.openChat", "Open AI assistant"),
         run: openChat
     });
 

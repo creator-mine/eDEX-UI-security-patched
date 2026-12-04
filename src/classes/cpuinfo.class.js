@@ -24,32 +24,32 @@ class Cpuinfo {
 
             let innercontainer = document.createElement("div");
             innercontainer.setAttribute("id", "mod_cpuinfo_innercontainer");
-            innercontainer.innerHTML = `<h1>CPU USAGE<i>${cpuName}</i></h1>
+            innercontainer.innerHTML = `<h1>${window.t("widget.cpuUsage", "CPU USAGE")}<i>${cpuName}</i></h1>
                 <div>
                     <h1># <em>1</em> - <em>${divide}</em><br>
-                    <i id="mod_cpuinfo_usagecounter0">Avg. --%</i></h1>
+                    <i id="mod_cpuinfo_usagecounter0">${window.t("widget.avg", "Avg.")} --%</i></h1>
                     <canvas id="mod_cpuinfo_canvas_0" height="60"></canvas>
                 </div>
                 <div>
                     <h1># <em>${divide+1}</em> - <em>${data.cores}</em><br>
-                    <i id="mod_cpuinfo_usagecounter1">Avg. --%</i></h1>
+                    <i id="mod_cpuinfo_usagecounter1">${window.t("widget.avg", "Avg.")} --%</i></h1>
                     <canvas id="mod_cpuinfo_canvas_1" height="60"></canvas>
                 </div>
                 <div>
                     <div>
-                        <h1>${(window.edex.app.platform === "win32") ? "CORES" : "TEMP"}<br>
+                        <h1>${(window.edex.app.platform === "win32") ? window.t("widget.cores", "CORES") : window.t("widget.temp", "TEMP")}<br>
                         <i id="mod_cpuinfo_temp">${(window.edex.app.platform === "win32") ? data.cores : "--°C"}</i></h1>
                     </div>
                     <div>
-                        <h1>SPD<br>
+                        <h1>${window.t("widget.speed", "SPD")}<br>
                         <i id="mod_cpuinfo_speed_min">--GHz</i></h1>
                     </div>
                     <div>
-                        <h1>MAX<br>
+                        <h1>${window.t("widget.max", "MAX")}<br>
                         <i id="mod_cpuinfo_speed_max">--GHz</i></h1>
                     </div>
                     <div>
-                        <h1>TASKS<br>
+                        <h1>${window.t("widget.tasks", "TASKS")}<br>
                         <i id="mod_cpuinfo_tasks">---</i></h1>
                     </div>
                 </div>`;
@@ -141,7 +141,7 @@ class Cpuinfo {
                 average[i] = Math.round(stats.reduce((a, b) => a + b, 0)/stats.length);
 
                 try {
-                    document.getElementById(`mod_cpuinfo_usagecounter${i}`).innerText = `Avg. ${average[i]}%`;
+                    document.getElementById(`mod_cpuinfo_usagecounter${i}`).innerText = `${window.t("widget.avg", "Avg.")} ${average[i]}%`;
                 } catch(e) {
                     // Fail silently, DOM element is probably getting refreshed (new theme, etc)
                 }

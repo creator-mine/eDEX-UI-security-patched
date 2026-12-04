@@ -24,7 +24,7 @@ class Clock {
 
         // 12-hour mode translation
         if (this.twelveHours) {
-            this.ampm = (array[0] >= 12) ? "PM" : "AM";
+            this.ampm = (array[0] >= 12) ? window.t("clock.pm", "PM") : window.t("clock.am", "AM");
             if (array[0] > 12) array[0] = array[0] - 12;
             if (array[0] === 0) array[0] = 12;
         }

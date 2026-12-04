@@ -17,10 +17,10 @@ window.openPlugins = async () => {
         ? `<tr><td colspan="4">${window.t("plugins.empty", "No plugins installed. Use \"Install from folder\" and pick a folder containing plugin.json.")}</td></tr>`
         : plugins.map(plugin => `<tr>
             <td><input type="checkbox" ${plugin.enabled ? "checked" : ""} ${plugin.invalid ? "disabled" : ""} onchange="window.togglePlugin('${plugin.id}', this.checked)"></td>
-            <td><strong>${window._escapeHtml(plugin.name || plugin.id)}</strong><br><small>${window._escapeHtml(plugin.version || "")}${plugin.author ? " · " + window._escapeHtml(plugin.author) : ""}</small></td>
+            <td><strong>${window._escapeHtml((window.i18n.language === "ru" && plugin.nameRu) ? plugin.nameRu : (plugin.name || plugin.id))}</strong><br><small>${window._escapeHtml(plugin.version || "")}${plugin.author ? " · " + window._escapeHtml(plugin.author) : ""}</small></td>
             <td>${plugin.invalid
                 ? `<span style="color:var(--color_red)">${window._escapeHtml(plugin.error || window.t("plugins.invalid", "Invalid plugin"))}</span>`
-                : window._escapeHtml(plugin.description || "")}</td>
+                : window._escapeHtml((window.i18n.language === "ru" && plugin.descriptionRu) ? plugin.descriptionRu : (plugin.description || ""))}</td>
             <td>${(plugin.permissions || []).map(permission => `<code>${window._escapeHtml(permission)}</code>`).join(" ")}</td>
         </tr>`).join("");
 

@@ -383,9 +383,9 @@ async function initUI() {
 
     getDisplayName().then(user => {
         if (user) {
-            greeter.innerHTML += `Welcome back, <em>${user}</em>`;
+            greeter.innerHTML += window.t("boot.welcomeUser", "Welcome back, <em>{user}</em>", { user });
         } else {
-            greeter.innerHTML += "Welcome back";
+            greeter.innerHTML += window.t("boot.welcome", "Welcome back");
         }
     });
 
@@ -471,7 +471,7 @@ async function initUI() {
     let shellContainer = document.getElementById("main_shell");
     shellContainer.innerHTML += `
         <ul id="main_shell_tabs">
-            <li id="shell_tab0" class="active" onclick="window.focusShellTab(0);" ondblclick="window.renameTab(0);"><p>MAIN SHELL</p></li>
+            <li id="shell_tab0" class="active" onclick="window.focusShellTab(0);" ondblclick="window.renameTab(0);"><p>${window.t("term.mainShell", "MAIN SHELL")}</p></li>
             <li id="shell_tab_new" class="tab-new" onclick="window.createTab();" title="New tab">+</li>
         </ul>
         <div id="main_shell_innercontainer">
@@ -479,7 +479,7 @@ async function initUI() {
         </div>`;
 
     window.term = {};
-    window.tabTitles = { 0: "MAIN SHELL" };
+    window.tabTitles = { 0: window.t("term.mainShell", "MAIN SHELL") };
     window.nextTabId = 1;
     window.currentTerm = 0;
     window.term[0] = new Terminal({
@@ -508,7 +508,7 @@ async function initUI() {
         }
     };
 
-    window.term[0].term.writeln("\033[1m"+`Welcome to eDEX-UI v${window.edex.app.version} - Electron v${window.edex.app.versions.electron}`+"\033[0m");
+    window.term[0].term.writeln("\033[1m"+window.t("boot.welcomeTo", "Welcome to eDEX-UI")+` v${window.edex.app.version} - Electron v${window.edex.app.versions.electron}`+"\033[0m");
 
     await _delay(100);
 
@@ -859,19 +859,19 @@ window.openShortcutsHelp = () => {
     if (document.getElementById("settingsEditor")) return;
 
     const shortcutsDefinition = {
-        "COPY": "Copy selected buffer from the terminal.",
-        "PASTE": "Paste system clipboard to the terminal.",
-        "NEXT_TAB": "Switch to the next opened terminal tab (left to right order).",
-        "PREVIOUS_TAB": "Switch to the previous opened terminal tab (right to left order).",
-        "TAB_X": "Switch to terminal tab <strong>X</strong>, or create it if it hasn't been opened yet.",
-        "SETTINGS": "Open the settings editor.",
-        "SHORTCUTS": "List and edit available keyboard shortcuts.",
-        "FUZZY_SEARCH": "Search for entries in the current working directory.",
-        "FS_LIST_VIEW": "Toggle between list and grid view in the file browser.",
-        "FS_DOTFILES": "Toggle hidden files and directories in the file browser.",
-        "KB_PASSMODE": "Toggle the on-screen keyboard's \"Password Mode\", which allows you to safely<br>type sensitive information even if your screen might be recorded (disable visual input feedback).",
-        "DEV_DEBUG": "Open Chromium Dev Tools, for debugging purposes.",
-        "DEV_RELOAD": "Trigger front-end hot reload."
+        "COPY": window.t("shortcuts.copy", "Copy selected buffer from the terminal."),
+        "PASTE": window.t("shortcuts.paste", "Paste system clipboard to the terminal."),
+        "NEXT_TAB": window.t("shortcuts.nextTab", "Switch to the next opened terminal tab (left to right order)."),
+        "PREVIOUS_TAB": window.t("shortcuts.prevTab", "Switch to the previous opened terminal tab (right to left order)."),
+        "TAB_X": window.t("shortcuts.tabX", "Switch to terminal tab <strong>X</strong>, or create it if it hasn't been opened yet."),
+        "SETTINGS": window.t("shortcuts.settings", "Open the settings editor."),
+        "SHORTCUTS": window.t("shortcuts.shortcuts", "List and edit available keyboard shortcuts."),
+        "FUZZY_SEARCH": window.t("shortcuts.fuzzySearch", "Search for entries in the current working directory."),
+        "FS_LIST_VIEW": window.t("shortcuts.fsListView", "Toggle between list and grid view in the file browser."),
+        "FS_DOTFILES": window.t("shortcuts.fsDotfiles", "Toggle hidden files and directories in the file browser."),
+        "KB_PASSMODE": window.t("shortcuts.kbPassmode", "Toggle the on-screen keyboard's \"Password Mode\", which allows you to safely<br>type sensitive information even if your screen might be recorded (disable visual input feedback)."),
+        "DEV_DEBUG": window.t("shortcuts.devDebug", "Open Chromium Dev Tools, for debugging purposes."),
+        "DEV_RELOAD": window.t("shortcuts.devReload", "Trigger front-end hot reload.")
     };
 
     let appList = "";
@@ -879,7 +879,7 @@ window.openShortcutsHelp = () => {
         let action = (cut.action.startsWith("TAB_")) ? "TAB_X" : cut.action;
 
         appList += `<tr>
-                        <td>${(cut.enabled) ? 'YES' : 'NO'}</td>
+                        <td>${(cut.enabled) ? window.t("shortcuts.yes", "YES") : window.t("shortcuts.no", "NO")}</td>
                         <td><input disabled type="text" maxlength=25 value="${cut.trigger}"></td>
                         <td>${shortcutsDefinition[action]}</td>
                     </tr>`;
@@ -888,7 +888,7 @@ window.openShortcutsHelp = () => {
     let customList = "";
     window.shortcuts.filter(e => e.type === "shell").forEach(cut => {
         customList += `<tr>
-                            <td>${(cut.enabled) ? 'YES' : 'NO'}</td>
+                            <td>${(cut.enabled) ? window.t("shortcuts.yes", "YES") : window.t("shortcuts.no", "NO")}</td>
                             <td><input disabled type="text" maxlength=25 value="${cut.trigger}"></td>
                             <td>
                                 <input disabled type="text" placeholder="Run terminal command..." value="${cut.action}">
@@ -901,35 +901,35 @@ window.openShortcutsHelp = () => {
     window.keyboard.detach();
     new Modal({
         type: "custom",
-        title: `Available Keyboard Shortcuts <i>(v${window.edex.app.version})</i>`,
-        html: `<h5>Using either the on-screen or a physical keyboard, you can use the following shortcuts:</h5>
+        title: `${window.t("shortcuts.title", "Available Keyboard Shortcuts")} <i>(v${window.edex.app.version})</i>`,
+        html: `<h5>${window.t("shortcuts.using", "Using either the on-screen or a physical keyboard, you can use the following shortcuts:")}</h5>
                 <details open id="shortcutsHelpAccordeon1">
-                    <summary>Emulator shortcuts</summary>
+                    <summary>${window.t("shortcuts.emulator", "Emulator shortcuts")}</summary>
                     <table class="shortcutsHelp">
                         <tr>
-                            <th>Enabled</th>
-                            <th>Trigger</th>
-                            <th>Action</th>
+                            <th>${window.t("shortcuts.enabled", "Enabled")}</th>
+                            <th>${window.t("shortcuts.trigger", "Trigger")}</th>
+                            <th>${window.t("shortcuts.action", "Action")}</th>
                         </tr>
                         ${appList}
                     </table>
                 </details>
                 <br>
                 <details id="shortcutsHelpAccordeon2">
-                    <summary>Custom command shortcuts</summary>
+                    <summary>${window.t("shortcuts.custom", "Custom command shortcuts")}</summary>
                     <table class="shortcutsHelp">
                         <tr>
-                            <th>Enabled</th>
-                            <th>Trigger</th>
-                            <th>Command</th>
+                            <th>${window.t("shortcuts.enabled", "Enabled")}</th>
+                            <th>${window.t("shortcuts.trigger", "Trigger")}</th>
+                            <th>${window.t("shortcuts.command", "Command")}</th>
                         <tr>
                        ${customList}
                     </table>
                 </details>
                 <br>`,
         buttons: [
-            {label: "Open Shortcuts File", action:`window.edex.shell.openPath('${shortcutsFile}');window.edex.win.minimize();`},
-            {label: "Reload UI", action: "window.location.reload(true);"},
+            {label: window.t("shortcuts.openFile", "Open Shortcuts File"), action:`window.edex.shell.openPath('${shortcutsFile}');window.edex.win.minimize();`},
+            {label: window.t("shortcuts.reloadUI", "Reload UI"), action: "window.location.reload(true);"},
         ]
     }, () => {
         window.keyboard.attach();

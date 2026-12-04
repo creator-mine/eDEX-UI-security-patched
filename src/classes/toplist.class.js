@@ -6,7 +6,7 @@ class Toplist {
         this.parent = document.getElementById(parentId);
         this._element = document.createElement("div");
         this._element.setAttribute("id", "mod_toplist");
-        this._element.innerHTML = `<h1>TOP PROCESSES<i>PID | NAME | CPU | MEM</i></h1><br>
+        this._element.innerHTML = `<h1>${window.t("widget.topProcesses", "TOP PROCESSES")}<i>${window.t("widget.pidNameCpuMem", "PID | NAME | CPU | MEM")}</i></h1><br>
         <table id="mod_toplist_table"></table>`;
         this._element.onclick = this.processList;
 

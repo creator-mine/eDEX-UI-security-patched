@@ -2,6 +2,18 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.8] - 2026-12-04
+
+### Added
+- **Full Russian localization.** Translated the dashboard widgets (CPU, memory, processes, network, globe, GPU, disks, thermals, hardware), the file manager, modal buttons and titles, keyboard-shortcut help, theme editor, plugin manager, update dialog, fuzzy finder, command palette, boot greeting, and the AI assistant (labels, buttons, statuses, tool confirmations).
+- Russian plugin names/descriptions for bundled plugins (`nameRu` / `descriptionRu`).
+- `window.t()` now supports `{placeholder}` interpolation.
+
+### Fixed
+- Shortened long Russian labels to prevent overlap in narrow widgets (uptime, network header, globe, traffic, GPU rows, memory usage).
+- Memory usage is shown as `9 / 16 GiB` in Russian; the network header shows just the interface name.
+- The file manager keeps its CSS type classes while displaying translated type labels.
+
 ## [2.3.7] - 2026-12-04
 
 ### Fixed

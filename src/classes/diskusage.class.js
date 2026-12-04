@@ -4,7 +4,7 @@ class DiskUsage {
 
         this.parent = document.getElementById(parentId);
         this.parent.innerHTML += `<div id="mod_diskusage">
-            <h1>DISKS<i id="mod_diskusage_io"></i></h1>
+            <h1>${window.t("widget.disks", "DISKS")}<i id="mod_diskusage_io"></i></h1>
             <div id="mod_diskusage_list"></div>
         </div>`;
 
@@ -21,7 +21,7 @@ class DiskUsage {
 
             const list = document.getElementById("mod_diskusage_list");
             if (!fsSize || fsSize.length === 0) {
-                list.innerHTML = "<small>No disks detected</small>";
+                list.innerHTML = `<small>${window.t("widget.noDisks", "No disks detected")}</small>`;
                 return;
             }
 

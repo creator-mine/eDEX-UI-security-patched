@@ -4,7 +4,7 @@ class Thermals {
 
         this.parent = document.getElementById(parentId);
         this.parent.innerHTML += `<div id="mod_thermals">
-            <h1>THERMALS</h1>
+            <h1>${window.t("widget.thermals", "THERMALS")}</h1>
             <div class="thermal-row"><span>CPU</span><h2 id="mod_thermals_cpu">--°C</h2></div>
             <div class="thermal-row"><span>GPU</span><h2 id="mod_thermals_gpu">--°C</h2></div>
         </div>`;

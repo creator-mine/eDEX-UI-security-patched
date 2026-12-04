@@ -6,11 +6,11 @@ class Conninfo {
         this.parent = document.getElementById(parentId);
         this.parent.innerHTML += `<div id="mod_conninfo">
             <div id="mod_conninfo_innercontainer">
-                <h1>NETWORK TRAFFIC<i>UP / DOWN, MB/S</i></h1>
-                <h2>TOTAL<i>0B OUT, 0B IN</i></h2>
+                <h1>${window.t("widget.networkTraffic", "NETWORK TRAFFIC")}<i>${window.t("widget.upDownMbs", "UP / DOWN, MB/S")}</i></h1>
+                <h2>${window.t("widget.total", "TOTAL")}<i>${window.t("widget.outIn", "OUT, IN")}</i></h2>
                 <canvas id="mod_conninfo_canvas_top"></canvas>
                 <canvas id="mod_conninfo_canvas_bottom"></canvas>
-                <h3>OFFLINE</h3>
+                <h3>${window.t("widget.offline", "OFFLINE")}</h3>
             </div>
         </div>`;
 
@@ -84,8 +84,8 @@ class Conninfo {
                 this.series[0].append(time, data[0].tx_sec/125000);
                 this.series[1].append(time, -data[0].rx_sec/125000);
 
-                this.total.innerText = `${this._pb(data[0].tx_bytes)} OUT, ${this._pb(data[0].rx_bytes)} IN`.toUpperCase();
-                this.current.innerText = "UP " + parseFloat(data[0].tx_sec/125000).toFixed(2) + " DOWN " + parseFloat(data[0].rx_sec/125000).toFixed(2);
+                this.total.innerText = `${this._pb(data[0].tx_bytes)} ${window.t("widget.out", "OUT")}, ${this._pb(data[0].rx_bytes)} ${window.t("widget.in", "IN")}`.toUpperCase();
+                this.current.innerText = window.t("widget.up", "UP") + " " + parseFloat(data[0].tx_sec/125000).toFixed(2) + " " + window.t("widget.down", "DOWN") + " " + parseFloat(data[0].rx_sec/125000).toFixed(2);
             });
         }
     }

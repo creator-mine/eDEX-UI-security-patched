@@ -9,7 +9,7 @@ class Modal {
         while (typeof window.modals[this.id] !== "undefined") {
             this.id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
         }
-        this.title = options.title || options.type || "Modal window";
+        this.title = options.title || window.t("modal." + (options.type || "modalWindow"), options.type || window.t("modal.modalWindow", "Modal window"));
         this.message = options.message || "Lorem ipsum dolor sit amet.";
         this.onclose = onclose;
         this.classes = "modal_popup";
@@ -24,26 +24,26 @@ class Modal {
             case "error":
                 this.classes += " error";
                 zindex = 1500;
-                buttons.push({label:"PANIC", action:"window.modals['"+this.id+"'].close();"}, {label:"RELOAD", action:"window.location.reload(true);"});
+                buttons.push({label:window.t("modal.panic", "PANIC"), action:"window.modals['"+this.id+"'].close();"}, {label:window.t("modal.reload", "RELOAD"), action:"window.location.reload(true);"});
                 augs.push("tr-clip", "bl-rect", "r-clip");
                 break;
             case "warning":
                 this.classes += " warning";
                 zindex = 1000;
-                buttons.push({label:"OK", action:"window.modals['"+this.id+"'].close();"});
+                buttons.push({label:window.t("modal.ok", "OK"), action:"window.modals['"+this.id+"'].close();"});
                 augs.push("bl-clip", "tr-clip", "r-rect", "b-rect");
                 break;
             case "custom":
                 this.classes += " info custom";
                 zindex = 500;
                 buttons = options.buttons || [];
-                buttons.push({label:"Close", action:"window.modals['"+this.id+"'].close();"});
+                buttons.push({label:window.t("modal.close", "Close"), action:"window.modals['"+this.id+"'].close();"});
                 augs.push("tr-clip", "bl-clip");
                 break;
             default:
                 this.classes += " info";
                 zindex = 500;
-                buttons.push({label:"OK", action:"window.modals['"+this.id+"'].close();"});
+                buttons.push({label:window.t("modal.ok", "OK"), action:"window.modals['"+this.id+"'].close();"});
                 augs.push("tr-clip", "bl-clip");
                 break;
         }

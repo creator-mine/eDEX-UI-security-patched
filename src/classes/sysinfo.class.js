@@ -23,15 +23,15 @@ class Sysinfo {
                 <h2>JAN 1</h2>
             </div>
             <div>
-                <h1>UPTIME</h1>
+                <h1>${window.t("widget.uptime", "UPTIME")}</h1>
                 <h2>0:0:0</h2>
             </div>
             <div>
-                <h1>TYPE</h1>
+                <h1>${window.t("widget.type", "TYPE")}</h1>
                 <h2>${os}</h2>
             </div>
             <div>
-                <h1>POWER</h1>
+                <h1>${window.t("widget.power", "POWER")}</h1>
                 <h2>00%</h2>
             </div>
         </div>`;
@@ -51,45 +51,8 @@ class Sysinfo {
 
         document.querySelector("#mod_sysinfo > div:first-child > h1").innerHTML = time.getFullYear();
 
-        let month = time.getMonth();
-        switch(month) {
-            case 0:
-                month = "JAN";
-                break;
-            case 1:
-                month = "FEB";
-                break;
-            case 2:
-                month = "MAR";
-                break;
-            case 3:
-                month = "APR";
-                break;
-            case 4:
-                month = "MAY";
-                break;
-            case 5:
-                month = "JUN";
-                break;
-            case 6:
-                month = "JUL";
-                break;
-            case 7:
-                month = "AUG";
-                break;
-            case 8:
-                month = "SEP";
-                break;
-            case 9:
-                month = "OCT";
-                break;
-            case 10:
-                month = "NOV";
-                break;
-            case 11:
-                month = "DEC";
-                break;
-        }
+        const locale = (window.i18n && window.i18n.language === "ru") ? "ru-RU" : "en-US";
+        let month = time.toLocaleDateString(locale, { month: "short" }).replace(/\./g, "").toUpperCase();
         document.querySelector("#mod_sysinfo > div:first-child > h2").innerHTML = month+" "+time.getDate();
 
         let timeToNewDay = ((23 - time.getHours()) * 3600000) + ((59 - time.getMinutes()) * 60000);
@@ -114,21 +77,21 @@ class Sysinfo {
         if (uptime.hours.toString().length !== 2) uptime.hours = "0"+uptime.hours;
         if (uptime.minutes.toString().length !== 2) uptime.minutes = "0"+uptime.minutes;
 
-        document.querySelector("#mod_sysinfo > div:nth-child(2) > h2").innerHTML = uptime.days + '<span style="opacity:0.5;">d</span>' + uptime.hours + '<span style="opacity:0.5;">:</span>' + uptime.minutes;
+        document.querySelector("#mod_sysinfo > div:nth-child(2) > h2").innerHTML = uptime.days + '<span style="opacity:0.5;">' + window.t("widget.daysShort", "d") + '</span>' + uptime.hours + '<span style="opacity:0.5;">:</span>' + uptime.minutes;
     }
     updateBattery() {
         window.si.battery().then(bat => {
             let indicator = document.querySelector("#mod_sysinfo > div:last-child > h2");
             if (bat.hasBattery) {
                 if (bat.isCharging) {
-                    indicator.innerHTML = "CHARGE";
+                    indicator.innerHTML = window.t("widget.charge", "CHARGE");
                 } else if (bat.acConnected) {
-                    indicator.innerHTML = "WIRED";
+                    indicator.innerHTML = window.t("widget.wired", "WIRED");
                 } else {
                     indicator.innerHTML = bat.percent+"%";
                 }
             } else {
-                indicator.innerHTML = "ON";
+                indicator.innerHTML = window.t("widget.on", "ON");
             }
         });
     }

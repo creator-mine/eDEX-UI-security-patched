@@ -23,8 +23,8 @@ class UpdateChecker {
             } else {
                 new Modal({
                     type: "info",
-                    title: "New version available",
-                    message: `eDEX-UI <strong>${latest}</strong> is now available.<br/>Head over to <a href="#" onclick="window.edex.shell.openExternal('${result.url}')">github.com</a> to download the latest version.`
+                    title: window.t("update.title", "New version available"),
+                    message: window.t("update.message", "eDEX-UI <strong>{latest}</strong> is now available.<br/>Head over to <a href=\"#\" onclick=\"window.edex.shell.openExternal('{url}')\">github.com</a> to download the latest version.", { latest, url: result.url })
                 });
                 window.edex.log.send("info", `UpdateChecker: New version ${latest} available.`);
             }

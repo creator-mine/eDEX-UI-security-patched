@@ -6,7 +6,7 @@ class RAMwatcher {
         this.parent = document.getElementById(parentId);
         let modExtContainer = document.createElement("div");
         let ramwatcherDOM = `<div id="mod_ramwatcher_inner">
-                <h1>MEMORY<i id="mod_ramwatcher_info"></i></h1>
+                <h1>${window.t("widget.memory", "MEMORY")}<i id="mod_ramwatcher_info"></i></h1>
                 <div id="mod_ramwatcher_pointmap">`;
 
         for (var i = 0; i < 440; i++) {
@@ -15,7 +15,7 @@ class RAMwatcher {
 
         ramwatcherDOM += `</div>
                 <div id="mod_ramwatcher_swapcontainer">
-                    <h1>SWAP</h1>
+                    <h1>${window.t("widget.swap", "SWAP")}</h1>
                     <progress id="mod_ramwatcher_swapbar" max="100" value="0"></progress>
                     <h3 id="mod_ramwatcher_swaptext">0.0 GiB</h3>
                 </div>
@@ -66,7 +66,7 @@ class RAMwatcher {
             // Update info text
             let totalGiB = Math.round((total/1073742000)*10)/10;
             let usedGiB = Math.round(((data.active ?? data.used ?? 0)/1073742000)*10)/10;
-            document.getElementById("mod_ramwatcher_info").innerText = `USING ${usedGiB} OUT OF ${totalGiB} GiB`;
+            document.getElementById("mod_ramwatcher_info").innerText = window.t("widget.memoryUsage", "USING {used} OUT OF {total} GiB", { used: usedGiB, total: totalGiB });
 
             // Update swap indicator
             let usedSwap = data.swaptotal ? Math.round((100*data.swapused)/data.swaptotal) : 0;

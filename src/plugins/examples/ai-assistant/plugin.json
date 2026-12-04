@@ -16,5 +16,7 @@
         "systeminfo",
         "gpu"
     ],
-    "apiVersion": 1
+    "apiVersion": 1,
+    "nameRu": "AI-ассистент",
+    "descriptionRu": "Чат с OpenAI-совместимыми API, Ollama и LM Studio."
 }
