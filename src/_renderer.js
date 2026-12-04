@@ -49,6 +49,7 @@ const shortcutsFile = window.edex.paths.shortcutsFile;
 // Load config
 window.settings = window.edex.settings.load();
 if (window.settings.autoKeyboardLayout === undefined) window.settings.autoKeyboardLayout = true;
+if (window.settings.keyboardFollowsSystem === undefined) window.settings.keyboardFollowsSystem = true;
 window.shortcuts = window.edex.shortcuts.load();
 window.lastWindowState = window.edex.lastWindowState.load();
 
@@ -550,6 +551,77 @@ window.remakeKeyboard = layout => {
     window.edex.keyboards.setOverride(layout);
     window.edexEvents.emit("keyboard:changed", layout);
 };
+
+window.switchKeyboardLayout = (layout, persist = true) => {
+    const available = window.edex.keyboards.list();
+    if (!Array.isArray(available) || !available.includes(layout)) return false;
+    if (window.settings.keyboard === layout) return false;
+
+    window.settings.keyboard = layout;
+    window.remakeKeyboard(layout);
+    if (persist) {
+        window.edex.settings.save(window.settings).catch(() => {});
+    }
+
+    const field = document.getElementById("settingsEditor-keyboard");
+    if (field && Array.from(field.options).some(option => option.value === layout)) {
+        field.value = layout;
+        field.dataset.auto = "true";
+        delete field.dataset.manual;
+    }
+
+    return true;
+};
+
+window.toggleSystemKeyboardLayout = () => {
+    if (window.settings.keyboardFollowsSystem !== true) return false;
+    const current = window.settings.keyboard;
+    if (current === "ru-RU") return window.switchKeyboardLayout("en-US");
+    if (current === "en-US") return window.switchKeyboardLayout("ru-RU");
+    return false;
+};
+
+window.correctKeyboardLayoutForCharacter = character => {
+    if (window.settings.keyboardFollowsSystem !== true) return false;
+    const key = String(character || "");
+    if (key.length !== 1) return false;
+
+    const current = window.settings.keyboard;
+    if (current !== "en-US" && current !== "ru-RU") return false;
+
+    if (/[а-яё]/i.test(key) && current !== "ru-RU") {
+        return window.switchKeyboardLayout("ru-RU");
+    }
+    if (/[a-z]/i.test(key) && current !== "en-US") {
+        return window.switchKeyboardLayout("en-US");
+    }
+    return false;
+};
+
+// The physical keyboard layout is controlled by Windows. Alt+Shift switches
+// it, so mirror the change on the on-screen keyboard; the first typed letter
+// corrects the pair if the system has more than two layouts.
+window.__altShiftChord = false;
+window.addEventListener("keydown", e => {
+    if (window.settings.keyboardFollowsSystem !== true) return;
+
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        if (!window.__altShiftChord) {
+            window.__altShiftChord = true;
+            window.toggleSystemKeyboardLayout();
+        }
+        return;
+    }
+
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    window.correctKeyboardLayoutForCharacter(e.key);
+}, true);
+
+window.addEventListener("keyup", e => {
+    if (e.key === "Alt" || e.key === "Shift") {
+        if (!e.altKey || !e.shiftKey) window.__altShiftChord = false;
+    }
+}, true);
 
 window.focusShellTab = number => {
     if (!window.term[number]) return;

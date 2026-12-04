@@ -204,6 +204,8 @@
     "settings.keyboard.description": "Код раскладки экранной клавиатуры",
     "settings.autoKeyboardLayout.label": "Автосмена раскладки",
     "settings.autoKeyboardLayout.description": "Подставлять стандартную экранную раскладку при смене языка интерфейса (ru-RU для русского, en-US для английского).",
+    "settings.keyboardFollowsSystem.label": "Смена раскладки по Alt+Shift",
+    "settings.keyboardFollowsSystem.description": "Переключать экранную клавиатуру между en-US и ru-RU по Alt+Shift; при нескольких системных раскладках синхронизировать по первой нажатой букве.",
     "settings.autoKeyboardApplied": "Раскладка переключена на {layout}.",
     "common.true": "да",
     "common.false": "нет",

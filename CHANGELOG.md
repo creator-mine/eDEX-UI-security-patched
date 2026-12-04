@@ -2,6 +2,19 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.4.1] - 2026-12-04
+
+### Added
+- **`keyboardFollowsSystem` setting** (default `true`):
+  - pressing **Alt+Shift** instantly switches the on-screen keyboard between `en-US` and `ru-RU`;
+  - the first typed letter corrects the pair if Windows has more than two layouts or the app started out of sync;
+  - the chosen layout is saved to `settings.json`;
+  - custom layouts (`en-GB`, Dvorak, etc.) are left untouched;
+  - setting it to `нет` disables both the hotkey switch and the letter correction.
+
+### Fixed
+- Real Alt+Shift events are detected without intercepting the Windows layout switch.
+
 ## [2.4.0] - 2026-12-04
 
 ### Added

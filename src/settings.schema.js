@@ -7,6 +7,7 @@ window.SETTINGS_SCHEMA = [
     { key: "username", type: "string", label: "username", description: "Custom username to display at boot" },
     { key: "keyboard", type: "keyboard", label: "keyboard", description: "On-screen keyboard layout code" },
     { key: "autoKeyboardLayout", type: "boolean", label: "autoKeyboardLayout", description: "Switch the on-screen keyboard layout when the interface language changes" },
+    { key: "keyboardFollowsSystem", type: "boolean", label: "keyboardFollowsSystem", description: "Switch the on-screen keyboard layout with Alt+Shift and correct it on the first typed letter" },
     { key: "theme", type: "theme", label: "theme", description: "Name of the theme to load" },
     { key: "language", type: "select", label: "language", description: "Interface language", options: ["en", "ru"] },
     { key: "termFontSize", type: "number", label: "termFontSize", description: "Size of the terminal text in pixels" },
