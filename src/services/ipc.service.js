@@ -68,7 +68,14 @@ function register({ userData, appDir }) {
         return true;
     });
     ipcMain.handle("edex:lastWindowState:save", async (event, obj) => {
-        await fsp.writeFile(lastWindowStateFile, JSON.stringify(obj, null, 4), "utf-8");
+        let existing = {};
+        try {
+            existing = JSON.parse(await fsp.readFile(lastWindowStateFile, "utf-8"));
+        } catch (e) {
+            existing = {};
+        }
+        const next = { ...existing, ...(obj && typeof obj === "object" ? obj : {}) };
+        await fsp.writeFile(lastWindowStateFile, JSON.stringify(next, null, 4), "utf-8");
         return true;
     });
 
@@ -165,6 +172,20 @@ function register({ userData, appDir }) {
     });
     ipcMain.on("edex:win:setSize", (event, width, height) => {
         winOf(event)?.setSize(Number(width), Number(height));
+    });
+    ipcMain.on("edex:win:getBounds", event => {
+        event.returnValue = winOf(event)?.getBounds() || { x: 0, y: 0, width: 0, height: 0 };
+    });
+    ipcMain.on("edex:win:setBounds", (event, bounds) => {
+        const win = winOf(event);
+        if (!win || !bounds || typeof bounds !== "object") return;
+        const current = win.getBounds();
+        win.setBounds({
+            x: Number.isFinite(bounds.x) ? bounds.x : current.x,
+            y: Number.isFinite(bounds.y) ? bounds.y : current.y,
+            width: Number.isFinite(bounds.width) && bounds.width > 0 ? bounds.width : current.width,
+            height: Number.isFinite(bounds.height) && bounds.height > 0 ? bounds.height : current.height
+        });
     });
     ipcMain.on("edex:win:toggleDevTools", event => winOf(event)?.webContents.toggleDevTools());
 
@@ -345,20 +366,99 @@ function register({ userData, appDir }) {
     });
 }
 
-function attachWindowEvents(win) {
+function attachWindowEvents(win, lastWindowStateFile) {
     const send = (event, ...args) => {
         if (!win.isDestroyed()) {
             win.webContents.send("edex:win:event:" + event, ...args);
         }
     };
 
-    win.on("resize", () => send("resize", win.getSize()));
-    win.on("maximize", () => send("maximize"));
-    win.on("unmaximize", () => send("unmaximize"));
-    win.on("enter-full-screen", () => send("enter-full-screen"));
-    win.on("leave-full-screen", () => send("leave-full-screen"));
+    const readState = () => {
+        if (!lastWindowStateFile) return {};
+        try {
+            return JSON.parse(fs.readFileSync(lastWindowStateFile, "utf-8"));
+        } catch (e) {
+            return {};
+        }
+    };
+    const writeState = state => {
+        if (!lastWindowStateFile) return;
+        try {
+            fs.writeFileSync(lastWindowStateFile, JSON.stringify(state, null, 4), "utf-8");
+        } catch (e) {
+            // Window state persistence is best-effort.
+        }
+    };
+    const currentDisplayId = () => {
+        try {
+            return String(screen.getDisplayMatching(win.getBounds()).id);
+        } catch (e) {
+            return null;
+        }
+    };
+    const intersects = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+    let saveTimer = null;
+    const persist = () => {
+        if (win.isDestroyed()) return;
+        const state = readState();
+        const fullscreen = win.isFullScreen();
+        state.useFullscreen = fullscreen;
+        state.displayId = currentDisplayId();
+        state.isMaximized = win.isMaximized();
+        if (!fullscreen) {
+            const bounds = win.getBounds();
+            state.bounds = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+        }
+        writeState(state);
+    };
+    const schedulePersist = () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(persist, 350);
+    };
+
+    win.on("resize", () => {
+        send("resize", win.getSize());
+        schedulePersist();
+    });
+    win.on("move", () => schedulePersist());
+    win.on("maximize", () => {
+        send("maximize");
+        schedulePersist();
+    });
+    win.on("unmaximize", () => {
+        send("unmaximize");
+        schedulePersist();
+    });
+    win.on("enter-full-screen", () => {
+        send("enter-full-screen");
+        persist();
+    });
+    win.on("leave-full-screen", () => {
+        const state = readState();
+        const saved = state.bounds;
+        try {
+            if (saved && saved.width > 0 && saved.height > 0 && intersects(saved, screen.getDisplayMatching(saved).bounds)) {
+                win.setBounds(saved);
+            } else {
+                win.setSize(960, 540);
+            }
+        } catch (e) {
+            // Keep the Electron default bounds.
+        }
+        send("leave-full-screen");
+        schedulePersist();
+    });
     win.on("focus", () => send("focus"));
     win.on("blur", () => send("blur"));
+    win.on("close", () => {
+        clearTimeout(saveTimer);
+        persist();
+    });
+    win.on("closed", () => clearTimeout(saveTimer));
+
+    // Record the resolved startup state (display, fullscreen, bounds).
+    setTimeout(persist, 1500);
 }
 
 module.exports = {

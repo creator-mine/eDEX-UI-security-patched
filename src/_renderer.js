@@ -1133,7 +1133,3 @@ window.edex.win.on("resize", () => {
         }
     }, 100);
 });
-
-window.edex.win.on("leave-full-screen", () => {
-    window.edex.win.setSize(960, 540);
-});

@@ -2,6 +2,18 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.6] - 2026-12-03
+
+### Added
+- **Window state persistence.** Fullscreen, maximized state, window bounds, and the monitor (`displayId`) are saved and restored across restarts.
+- `getBounds()` / `setBounds()` in the preload window bridge.
+
+### Fixed
+- Fullscreen is now actually restored on startup. Previously `useFullscreen` was read but the window was created windowed and never switched.
+- The app returns to the same monitor. If that monitor is disconnected, it falls back to `settings.monitor` and then to the primary display.
+- Leaving fullscreen restores the previous windowed bounds instead of always forcing 960×540.
+- `lastWindowState` saves are merged, so the renderer's fullscreen toggle no longer overwrites the saved bounds/displayId.
+
 ## [2.3.5] - 2026-12-03
 
 ### Fixed

@@ -180,24 +180,42 @@ fs.writeFileSync(versionHistoryPath, JSON.stringify(versionHistory, 0, 2), {enco
 function createWindow(settings) {
     signale.info("Creating window...");
 
-    let display;
-    if (!isNaN(settings.monitor)) {
-        display = electron.screen.getAllDisplays()[settings.monitor] || electron.screen.getPrimaryDisplay();
-    } else {
-        display = electron.screen.getPrimaryDisplay();
+    let lastWindowState = {};
+    try {
+        lastWindowState = JSON.parse(fs.readFileSync(lastWindowStateFile, "utf-8"));
+    } catch (e) {
+        lastWindowState = {};
     }
-    let {x, y, width, height} = display.bounds;
-    width++; height++;
+
+    const displays = electron.screen.getAllDisplays();
+    let display = null;
+    if (lastWindowState.displayId !== undefined && lastWindowState.displayId !== null) {
+        display = displays.find(d => String(d.id) === String(lastWindowState.displayId)) || null;
+    }
+    if (!display && !isNaN(settings.monitor)) {
+        display = displays[settings.monitor] || null;
+    }
+    if (!display) display = electron.screen.getPrimaryDisplay();
+
+    const allowWindowed = settings.allowWindowed === true;
+    const wantFullscreen = settings.forceFullscreen === true || !allowWindowed || lastWindowState.useFullscreen !== false;
+
+    const intersects = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+    const savedBounds = lastWindowState.bounds;
+    const bounds = (!wantFullscreen && savedBounds && savedBounds.width > 0 && savedBounds.height > 0 && intersects(savedBounds, display.bounds))
+        ? savedBounds
+        : display.bounds;
+
     win = new BrowserWindow({
         title: "eDEX-UI",
-        x,
-        y,
-        width,
-        height,
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width + (wantFullscreen ? 1 : 0),
+        height: bounds.height + (wantFullscreen ? 1 : 0),
         show: false,
         resizable: true,
         movable: settings.allowWindowed || false,
-        fullscreen: settings.forceFullscreen || false,
+        fullscreen: wantFullscreen,
         autoHideMenuBar: true,
         frame: settings.allowWindowed || false,
         backgroundColor: '#000000',
@@ -221,7 +239,7 @@ function createWindow(settings) {
         slashes: true
     }));
 
-    ipcService.attachWindowEvents(win);
+    ipcService.attachWindowEvents(win, lastWindowStateFile);
 
     // Renderer diagnostics
     win.webContents.on("did-fail-load", (event, code, description, validatedURL) => {
@@ -241,8 +259,14 @@ function createWindow(settings) {
     win.show();
     if (!settings.allowWindowed) {
         win.setResizable(false);
-    } else if (!require(lastWindowStateFile)["useFullscreen"]) {
+    }
+    if (wantFullscreen && !win.isFullScreen()) {
+        win.setFullScreen(true);
+    } else if (!wantFullscreen && win.isFullScreen()) {
         win.setFullScreen(false);
+    }
+    if (!wantFullscreen && lastWindowState.isMaximized) {
+        win.maximize();
     }
 
     signale.watch("Waiting for frontend connection...");

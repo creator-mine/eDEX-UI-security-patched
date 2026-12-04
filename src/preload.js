@@ -196,6 +196,8 @@ const winApi = {
     unmaximize: () => ipcRenderer.send("edex:win:unmaximize"),
     getSize: () => ipcRenderer.sendSync("edex:win:getSize"),
     setSize: (width, height) => ipcRenderer.send("edex:win:setSize", width, height),
+    getBounds: () => ipcRenderer.sendSync("edex:win:getBounds"),
+    setBounds: bounds => ipcRenderer.send("edex:win:setBounds", bounds),
     toggleDevTools: () => ipcRenderer.send("edex:win:toggleDevTools"),
     setVisualZoomLevelLimits: (min, max) => {
         try {
