@@ -2,6 +2,16 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.3.9] - 2026-12-04
+
+### Added
+- **Russian on-screen keyboard layout `ru-RU`** (ЙЦУКЕН):
+  - Cyrillic letters with Shift/CapsLock uppercase;
+  - `ё/Ё`, `х/Х`, `ъ/Ъ`, `ж/Ж`, `э/Э`, `б/Б`, `ю/Ю`;
+  - Russian number-row shift symbols (`"`, `№`, `;`, `%`, `:`, `?`, `*`, `(`, `)`);
+  - preserved Ctrl/Alt/Fn mappings and function keys.
+- The layout appears in **Settings → keyboard** and can be saved and restored across restarts.
+
 ## [2.3.8] - 2026-12-04
 
 ### Added
