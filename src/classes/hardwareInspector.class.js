@@ -29,20 +29,28 @@ class HardwareInspector {
         }, window.edexPoll(20000));
     }
     updateInfo() {
-        window.si.system().then(d => {
-            window.si.chassis().then(e => {
-                document.getElementById("mod_hardwareInspector_manufacturer").innerText = this._trimDataString(d.manufacturer);
-                document.getElementById("mod_hardwareInspector_model").innerText = this._trimDataString(d.model, d.manufacturer, e.type);
-                document.getElementById("mod_hardwareInspector_chassis").innerText = e.type;
-            });
-        });
+        window.edex.system.info().then(info => {
+            if (!info) return;
+            const d = info.system || {};
+            const e = info.chassis || {};
+            const manufacturer = document.getElementById("mod_hardwareInspector_manufacturer");
+            const model = document.getElementById("mod_hardwareInspector_model");
+            const chassis = document.getElementById("mod_hardwareInspector_chassis");
+            if (!manufacturer || !model || !chassis) return;
+            manufacturer.innerText = this._trimDataString(d.manufacturer || "");
+            model.innerText = this._trimDataString(d.model || "", d.manufacturer, e.type);
+            chassis.innerText = e.type || "Unknown";
+        }).catch(() => {});
     }
     _trimDataString(str, ...filters) {
-        return str.trim().split(" ").filter(word => {
+        return String(str || "").trim().split(" ").filter(word => {
             if (typeof filters !== "object") return true;
 
             return !filters.includes(word);
         }).slice(0, 2).join(" ");
+    }
+    destroy() {
+        clearInterval(this.infoUpdater);
     }
 }
 

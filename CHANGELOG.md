@@ -2,6 +2,33 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [3.0.0] - 2026-12-15
+
+### Added
+- **Rust backend daemon (`backend/`, `edexd.exe`)** as a sidecar owned by the window shell: authenticated loopback WebSocket (`127.0.0.1:<ephemeral>`, 256-bit per-launch token), JSON-RPC + server push, `\0`-prefixed JSON control frames on terminal sockets, parent-process watchdog. Sources: `backend/crates/edexd` (rpc, telemetry, term, config, fsops, plugins, secrets, net, gpu, win) and `backend/crates/edex-protocol`.
+- **Push-based telemetry**: one sampler (`cpu`, `mem`, `processes`, `disks`, `net`, `connections`, `gpu`, `thermals`, `battery`) with per-topic cadences, sampled only while subscribed; `performanceMode` multiplies cadences by 3; `telemetry.subscribe` / `telemetry.snapshot` client API.
+- **Domain renderer client** (`src/backend/client.js`): fetches a fresh `config.bootstrap` on every page load, exposes `window.edex` (`telemetry`, `system`, `gpu`, `netstat`, `net`, `fs`, `terminal`, `settings`, `themes`, `keyboards`, `plugins`, `secrets`, `update`, `log`, `backend`) merged with `window.edexShell` primitives, then loads `i18n.js` and `_renderer.js`.
+- **ConPTY sessions in Rust** (`portable-pty`): one session per tab, primary session reused across UI reloads, per-session backlog replayed on attach (fixes missed ConPTY `ESC[6n` handshake), exit events over the terminal WebSocket.
+- **DPAPI secrets** (`CryptProtectData`) in `edexd`; **HTTP proxy + streaming**, external IP, TCP ping, GitHub update check, GPU (`nvidia-smi --loop=2` + fallbacks), battery (`GetSystemPowerStatus`), plugin storage/installation in Rust.
+- **Docs**: rewritten `docs/ARCHITECTURE.md`, `docs/PLUGINS.md` API 3.0 and migration notes, `docs/PERFORMANCE.md` 3.0 section, `docs/RELEASE_NOTES_3.0.0.md`, new `media/screenshot_v3.png` and refreshed EVA screenshots.
+
+### Changed
+- **Electron is now only a window shell**: `src/_boot.js` spawns `edexd`, reads the ready handshake and creates the window; `src/preload.js` exposes `window.edexShell` (window, screen, global shortcuts, clipboard, `shell.open*`, folder dialog, last window state, bundled assets, path helpers); `src/services/ipc.service.js` is shell-only.
+- **Widgets render from pushed snapshots** (`cpuinfo`, `ramwatcher`, `sysinfo`, `diskusage`, `thermals`, `gpuinfo`, `hardwareInspector`, `conninfo`, `netstat`, `toplist`, `evaHud`, `locationGlobe`).
+- **Plugin API 3.0**: `api.systeminfo` replaced by `api.telemetry.subscribe/snapshot` + `api.system.info()`; `api.netstat` has no `geoIP`. Example AI assistant migrated.
+- `settings.save` is owned by `edexd`: defaults merged, duplicate layout ids removed, pre-3.0 settings migrated (`settingsVersion: 3`).
+- Network interfaces are ranked so physical adapters are chosen before VPN/virtual adapters in Netstat.
+- Installer is lighter (≈100 MB vs ≈127 MB): Node `node-pty`, `systeminformation`, `maxmind`, `geolite2-redist`, `shell-env`, `username`, `which`, `tail`, `addon-attach` removed; `edexd.exe` (≈4.7 MB) shipped in `resources/edexd/`.
+
+### Removed
+- `window.si` proxy, `src/_multithread.js`, `src/services/{net,plugins,gpu,secrets}.service.js`, Node terminal server (`ws` on fixed ports 3000+n), `systeminformation` and `node-pty` dependencies.
+- **GeoIP disabled**: no GeoLite2 download, no `netstat.geoIP` RPC/client method, no `geoIPcache`.
+
+### Fixed
+- Panels no longer mount twice when `settings.layout` contains duplicate ids (deduplicated in the registry and on save/migration).
+- `conninfo` / `cpuinfo` stale DOM references after sibling `parent.innerHTML += ...` re-renders.
+- Fresh installs and pre-3.0 settings now start with the **network globe off by default** (`globeMode: "off"`, `globe` removed from the default layout).
+
 ## [2.6.0] - 2026-12-15
 
 ### Changed

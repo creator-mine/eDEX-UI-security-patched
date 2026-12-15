@@ -206,20 +206,22 @@ registerEdexPlugin(api => {
 
         try {
             if (name === "get_system_info") {
-                if (!api.systeminfo) return window.t("ai.noSystemInfo", "System information access is not available.");
+                if (!api.telemetry || !api.system) return window.t("ai.noSystemInfo", "System information access is not available.");
 
                 switch (args.topic) {
                     case "cpu": {
-                        const [load, cpu] = await Promise.all([api.systeminfo.currentLoad(), api.systeminfo.cpu()]);
+                        const [snapshot, info] = await Promise.all([api.telemetry.snapshot(["cpu"]), api.system.info()]);
+                        const load = (snapshot && snapshot.cpu) || {};
                         return JSON.stringify({
-                            currentLoad: Math.round(load.currentLoad),
-                            cores: cpu.cores,
-                            brand: cpu.brand,
-                            speed: cpu.speed
+                            currentLoad: Math.round(load.load || 0),
+                            cores: info.cpu.cores,
+                            brand: info.cpu.brand,
+                            speed: load.speedGhz
                         });
                     }
                     case "memory": {
-                        const mem = await api.systeminfo.mem();
+                        const snapshot = await api.telemetry.snapshot(["mem"]);
+                        const mem = (snapshot && snapshot.mem) || {};
                         return JSON.stringify({
                             total: mem.total,
                             used: mem.used,
@@ -232,7 +234,8 @@ registerEdexPlugin(api => {
                         return JSON.stringify(await api.gpu.info());
                     }
                     case "disks": {
-                        const disks = await api.systeminfo.fsSize();
+                        const snapshot = await api.telemetry.snapshot(["disks"]);
+                        const disks = (snapshot && snapshot.disks && snapshot.disks.fsSize) || [];
                         return JSON.stringify(disks.map(disk => ({
                             mount: disk.mount,
                             size: disk.size,
@@ -241,12 +244,13 @@ registerEdexPlugin(api => {
                         })));
                     }
                     case "network": {
-                        const nets = await api.systeminfo.networkInterfaces();
+                        const info = await api.system.info();
+                        const nets = info.networkInterfaces || [];
                         return JSON.stringify(nets.map(net => ({
                             iface: net.iface,
                             ip4: net.ip4,
-                            operstate: net.operstate,
-                            speed: net.speed
+                            operstate: net.ip4 ? "up" : "down",
+                            speed: 0
                         })));
                     }
                     default:

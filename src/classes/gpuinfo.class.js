@@ -10,17 +10,18 @@ class GpuInfo {
             <div class="gpu-row"><span>${window.t("widget.temp", "TEMP")}</span><h2 id="mod_gpuinfo_temp">--°C</h2></div>
         </div>`;
 
-        this.update();
-        this.updater = setInterval(() => this.update(), window.edexPoll(2000));
+        // Push subscription for the `gpu` telemetry topic.
+        this.unsubscribe = window.edex.telemetry.subscribe(["gpu"], snapshot => {
+            if (snapshot.gpu) this.update(snapshot.gpu.gpus || []);
+        });
     }
 
-    async update() {
+    update(gpus) {
         try {
-            const gpus = await window.edex.gpu.info();
             const gpu = gpus && gpus[0];
             if (!gpu) return;
 
-            document.getElementById("mod_gpuinfo_name").innerText = gpu.name ? ` · ${gpu.name}` : "";
+            document.getElementById("mod_gpuinfo_name").innerText = gpu.name ? ` • ${gpu.name}` : "";
 
             const load = gpu.utilization == null ? 0 : gpu.utilization;
             document.getElementById("mod_gpuinfo_load").value = load;
@@ -47,7 +48,7 @@ class GpuInfo {
     }
 
     destroy() {
-        clearInterval(this.updater);
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

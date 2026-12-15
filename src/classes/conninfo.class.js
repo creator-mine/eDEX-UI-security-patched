@@ -14,8 +14,10 @@ class Conninfo {
             </div>
         </div>`;
 
-        this.current = document.querySelector("#mod_conninfo_innercontainer > h1 > i");
-        this.total = document.querySelector("#mod_conninfo_innercontainer > h2 > i");
+        // Elements are looked up on every update: later sibling modules may re-create
+        // the column DOM with `parent.innerHTML += ...`, invalidating cached nodes.
+        this.current = () => document.querySelector("#mod_conninfo_innercontainer > h1 > i");
+        this.total = () => document.querySelector("#mod_conninfo_innercontainer > h2 > i");
         this._pb = window.prettyBytes;
 
         // Init Smoothie
@@ -41,7 +43,7 @@ class Conninfo {
                 precision: 2
             }
         }];
-        chartOptions.push(Object.assign({}, chartOptions[0]));  // Deep copy object, see http://jsben.ch/bWfk9
+        chartOptions.push(Object.assign({}, chartOptions[0]));
         chartOptions[0].minValue = 0;
         chartOptions[1].maxValue = 0;
 
@@ -55,39 +57,47 @@ class Conninfo {
         this.charts[0].streamTo(document.getElementById("mod_conninfo_canvas_top"), 1000);
         this.charts[1].streamTo(document.getElementById("mod_conninfo_canvas_bottom"), 1000);
 
-        // Init updater
-        this.updateInfo();
-        this.infoUpdater = setInterval(() => {
-            this.updateInfo();
-        }, window.edexPoll(1000));
+        // Push subscription for the `net` telemetry topic (interfaces + per-interface rates).
+        this.unsubscribe = window.edex.telemetry.subscribe(["net"], snapshot => {
+            if (snapshot.net) this.updateInfo(snapshot.net);
+        });
     }
-    updateInfo() {
+    updateInfo(net) {
         let time = new Date().getTime();
 
-        if (window.mods.netstat.offline || window.mods.netstat.iface === null) {
+        if (!window.mods.netstat || window.mods.netstat.offline || window.mods.netstat.iface === null) {
             this.series[0].append(time, 0);
             this.series[1].append(time, 0);
             document.querySelector("div#mod_conninfo").setAttribute("class", "offline");
             return;
         } else {
             document.querySelector("div#mod_conninfo").setAttribute("class", "");
-            window.si.networkStats(window.mods.netstat.iface).then(data => {
+            const data = net && net.stats ? net.stats[window.mods.netstat.iface] : null;
+            if (!data) {
+                this.series[0].append(time, 0);
+                this.series[1].append(time, 0);
+                return;
+            }
 
-                let max0 = this.series[0].maxValue;
-                let max1 = -this.series[1].minValue;
-                if (max0 > max1) {
-                    this.series[1].minValue = -max0;
-                } else if (max1 > max0) {
-                    this.series[0].maxValue = max1;
-                }
+            let max0 = this.series[0].maxValue;
+            let max1 = -this.series[1].minValue;
+            if (max0 > max1) {
+                this.series[1].minValue = -max0;
+            } else if (max1 > max0) {
+                this.series[0].maxValue = max1;
+            }
 
-                this.series[0].append(time, data[0].tx_sec/125000);
-                this.series[1].append(time, -data[0].rx_sec/125000);
+            this.series[0].append(time, data.tx_sec/125000);
+            this.series[1].append(time, -data.rx_sec/125000);
 
-                this.total.innerText = `${this._pb(data[0].tx_bytes)} ${window.t("widget.out", "OUT")}, ${this._pb(data[0].rx_bytes)} ${window.t("widget.in", "IN")}`.toUpperCase();
-                this.current.innerText = window.t("widget.up", "UP") + " " + parseFloat(data[0].tx_sec/125000).toFixed(2) + " " + window.t("widget.down", "DOWN") + " " + parseFloat(data[0].rx_sec/125000).toFixed(2);
-            });
+            const totalEl = this.total();
+            const currentEl = this.current();
+            if (totalEl) totalEl.innerText = `${this._pb(data.tx_bytes)} ${window.t("widget.out", "OUT")}, ${this._pb(data.rx_bytes)} ${window.t("widget.in", "IN")}`.toUpperCase();
+            if (currentEl) currentEl.innerText = window.t("widget.up", "UP") + " " + parseFloat(data.tx_sec/125000).toFixed(2) + " " + window.t("widget.down", "DOWN") + " " + parseFloat(data.rx_sec/125000).toFixed(2);
         }
+    }
+    destroy() {
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

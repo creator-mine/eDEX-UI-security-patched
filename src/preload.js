@@ -1,53 +1,17 @@
-// eDEX-UI preload bridge
-// Exposes a curated, context-isolated API to the renderer.
-// The renderer never gets direct access to Node, Electron internals or ipcRenderer.
+// eDEX-UI preload — shell bridge only.
+// Exposes the native window-shell primitives (window, screen, global shortcuts,
+// clipboard, shell.open*, last window state, bundled read-only assets and the
+// daemon bootstrap) as `window.edexShell`. The renderer's `window.edex` domain
+// client (backend/client.js) merges these with the WebSocket API of edexd.
 
 const { contextBridge, ipcRenderer, clipboard, webFrame } = require("electron");
 const fs = require("fs");
 const path = require("path");
-const crypto = require("crypto");
+const os = require("os");
 
-const userData = ipcRenderer.sendSync("edex:app:getPathSync", "userData");
-const appVersion = ipcRenderer.sendSync("edex:app:getVersionSync");
-const appArgv = ipcRenderer.sendSync("edex:app:getArgvSync");
-
-const paths = {
-    userData,
-    themes: path.join(userData, "themes"),
-    keyboards: path.join(userData, "keyboards"),
-    fonts: path.join(userData, "fonts"),
-    settingsFile: path.join(userData, "settings.json"),
-    shortcutsFile: path.join(userData, "shortcuts.json"),
-    lastWindowStateFile: path.join(userData, "lastWindowState.json")
-};
-
+const bootstrap = ipcRenderer.sendSync("edex:shell:bootstrap");
+const paths = bootstrap.paths;
 const assetsRoot = path.join(__dirname, "assets");
-
-function readJSON(file, fallback) {
-    try {
-        return JSON.parse(fs.readFileSync(file, "utf-8"));
-    } catch (e) {
-        return fallback;
-    }
-}
-
-function validName(name) {
-    return typeof name === "string" && name.length > 0 &&
-        !name.includes("..") && !name.includes("/") && !name.includes("\\");
-}
-
-function userFile(dir, name, ext) {
-    if (!validName(name)) throw new Error("Invalid resource name");
-    return path.join(dir, name + (ext || ""));
-}
-
-function listJSON(dir) {
-    try {
-        return fs.readdirSync(dir).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5));
-    } catch (e) {
-        return [];
-    }
-}
 
 // --- subscriptions ---------------------------------------------------------
 let subSeq = 0;
@@ -68,50 +32,19 @@ function unsubscribe(id) {
     subs.delete(id);
 }
 
-// --- synchronous values ----------------------------------------------------
 const settings = {
-    load: () => readJSON(paths.settingsFile, {}),
-    save: obj => ipcRenderer.invoke("edex:settings:save", obj)
-};
-
-const shortcuts = {
-    load: () => readJSON(paths.shortcutsFile, []),
-    save: list => ipcRenderer.invoke("edex:shortcuts:save", list),
-    register: list => ipcRenderer.invoke("edex:shortcuts:register", list),
-    unregisterAll: () => ipcRenderer.invoke("edex:shortcuts:unregisterAll"),
-    onTrigger: cb => subscribe("edex:shortcuts:trigger", cb),
-    offTrigger: unsubscribe
+    load: () => JSON.parse(JSON.stringify(bootstrap.settings || {}))
 };
 
 const lastWindowState = {
-    load: () => readJSON(paths.lastWindowStateFile, { useFullscreen: true }),
-    save: obj => ipcRenderer.invoke("edex:lastWindowState:save", obj)
-};
-
-const themes = {
-    list: () => listJSON(paths.themes),
-    read: name => readJSON(userFile(paths.themes, name, ".json"), null),
-    save: (name, data) => ipcRenderer.invoke("edex:themes:save", name, data),
-    remove: name => ipcRenderer.invoke("edex:themes:remove", name)
-};
-
-const keyboards = {
-    list: () => listJSON(paths.keyboards),
-    read: name => readJSON(userFile(paths.keyboards, name, ".json"), null),
-    getOverride: () => ipcRenderer.invoke("edex:keyboard:getOverride"),
-    setOverride: name => ipcRenderer.invoke("edex:keyboard:setOverride", name)
+    load: () => ipcRenderer.sendSync("edex:shell:lastWindowState:load"),
+    save: obj => ipcRenderer.invoke("edex:shell:lastWindowState:save", obj)
 };
 
 const fonts = {
-    path: fileName => path.join(paths.fonts, fileName),
     url: fileName => "file:///" + path.join(paths.fonts, fileName).replace(/\\/g, "/"),
-    list: () => {
-        try {
-            return fs.readdirSync(paths.fonts);
-        } catch (e) {
-            return [];
-        }
-    }
+    path: fileName => path.join(paths.fonts, fileName),
+    list: () => (bootstrap.fonts || []).slice()
 };
 
 const assets = {
@@ -121,71 +54,18 @@ const assets = {
     url: rel => "assets/" + rel.replace(/\\/g, "/")
 };
 
-// --- filesystem ------------------------------------------------------------
-const fsApi = {
-    readFile: (p, encoding) => ipcRenderer.invoke("edex:fs:readFile", p, encoding),
-    writeFile: (p, data, encoding) => ipcRenderer.invoke("edex:fs:writeFile", p, data, encoding),
-    readFileSync: (p, encoding) => fs.readFileSync(p, encoding || "utf-8"),
-    writeFileSync: (p, data, encoding) => fs.writeFileSync(p, data, encoding || "utf-8"),
-    readdirSync: p => fs.readdirSync(p),
-    existsSync: p => fs.existsSync(p),
-    readdir: p => ipcRenderer.invoke("edex:fs:readdir", p),
-    lstat: p => ipcRenderer.invoke("edex:fs:lstat", p),
-    stat: p => ipcRenderer.invoke("edex:fs:stat", p),
-    exists: p => {
-        try {
-            return fs.existsSync(p);
-        } catch (e) {
-            return false;
-        }
-    },
-    watch: (p, cb) => {
-        const id = crypto.randomUUID();
-        ipcRenderer.on("edex:fs:watch-event-" + id, (event, ev, fileName) => cb(ev, fileName));
-        ipcRenderer.send("edex:fs:watch", id, p);
-        return id;
-    },
-    unwatch: id => {
-        ipcRenderer.send("edex:fs:unwatch", id);
-        ipcRenderer.removeAllListeners("edex:fs:watch-event-" + id);
-    }
-};
-
-const pathApi = {
-    join: (...parts) => path.join(...parts),
-    resolve: (...parts) => path.resolve(...parts),
-    basename: (p, ext) => path.basename(p, ext),
-    dirname: p => path.dirname(p),
-    extname: p => path.extname(p),
-    normalize: p => path.normalize(p),
-    isAbsolute: p => path.isAbsolute(p),
-    sep: path.sep
-};
-
-// --- application / window --------------------------------------------------
 const appApi = {
-    version: appVersion,
-    argv: appArgv,
-    platform: process.platform,
-    versions: {
-        electron: process.versions.electron,
-        chrome: process.versions.chrome,
-        node: process.versions.node
-    },
+    version: bootstrap.version,
+    argv: bootstrap.argv,
+    platform: bootstrap.platform,
+    versions: bootstrap.versions,
     focus: () => ipcRenderer.send("edex:app:focus"),
     quit: () => ipcRenderer.send("edex:app:quit"),
     relaunch: () => ipcRenderer.send("edex:app:relaunch"),
-    username: () => ipcRenderer.invoke("edex:app:username"),
-    isArchUser: () => ipcRenderer.invoke("edex:app:isArchUser"),
-    isArchUserSync: () => {
-        try {
-            return process.platform === "linux" &&
-                fs.readFileSync("/etc/os-release", "utf-8").toLowerCase().includes("arch");
-        } catch (e) {
-            return false;
-        }
-    },
-    uptime: () => require("os").uptime()
+    username: () => Promise.resolve(bootstrap.username || null),
+    isArchUser: () => Promise.resolve(false),
+    isArchUserSync: () => false,
+    uptime: () => os.uptime()
 };
 
 const winApi = {
@@ -211,7 +91,7 @@ const winApi = {
 };
 
 const screenApi = {
-    getAllDisplays: () => ipcRenderer.sendSync("edex:screen:getAllDisplays")
+    getAllDisplays: () => ipcRenderer.sendSync("edex:shell:screen:getAllDisplays")
 };
 
 const clipboardApi = {
@@ -224,126 +104,61 @@ const shellApi = {
     openExternal: url => ipcRenderer.invoke("edex:shell:openExternal", url)
 };
 
-// --- system information ----------------------------------------------------
-const si = {
-    call: (prop, ...args) => new Promise(resolve => {
-        const id = crypto.randomUUID();
-        ipcRenderer.once("systeminformation-reply-" + id, (event, result) => resolve(result));
-        ipcRenderer.send("systeminformation-call", prop, id, ...args);
-    })
+const shortcutsApi = {
+    register: list => ipcRenderer.invoke("edex:shell:shortcuts:register", list),
+    unregisterAll: () => ipcRenderer.invoke("edex:shell:shortcuts:unregisterAll"),
+    onTrigger: cb => subscribe("edex:shortcuts:trigger", cb),
+    offTrigger: unsubscribe
 };
 
-// --- terminal --------------------------------------------------------------
-const terminal = {
-    spawn: () => new Promise(resolve => {
-        ipcRenderer.once("ttyspawn-reply", (event, reply) => resolve(reply));
-        ipcRenderer.send("ttyspawn", "true");
-    }),
-    close: port => ipcRenderer.invoke("edex:terminal:close", port),
-    send: (port, ...args) => ipcRenderer.send("terminal_channel-" + port, ...args),
-    on: (port, cb) => subscribe("terminal_channel-" + port, cb),
-    off: unsubscribe
+const dialogApi = {
+    pickFolder: title => ipcRenderer.invoke("edex:shell:dialog:pickFolder", title)
 };
 
-const themeApi = {
-    getOverride: () => ipcRenderer.invoke("edex:theme:getOverride"),
-    setOverride: name => ipcRenderer.invoke("edex:theme:setOverride", name)
-};
-
-const updateApi = {
-    check: () => ipcRenderer.invoke("edex:update:check")
-};
-
-const netstatApi = {
-    externalIP: localAddress => ipcRenderer.invoke("edex:netstat:externalIP", localAddress),
-    geoIP: ip => ipcRenderer.invoke("edex:netstat:geoIP", ip),
-    ping: (addr, port, localAddress) => ipcRenderer.invoke("edex:netstat:ping", addr, port, localAddress)
-};
-
-const pluginsApi = {
-    list: () => ipcRenderer.invoke("edex:plugins:list"),
-    setEnabled: (id, enabled) => ipcRenderer.invoke("edex:plugins:setEnabled", id, enabled),
-    openFolder: id => ipcRenderer.invoke("edex:plugins:openFolder", id),
-    installFromFolder: () => ipcRenderer.invoke("edex:plugins:installFromFolder"),
-    installBundled: name => ipcRenderer.invoke("edex:plugins:installBundled", name),
-    getSettings: id => ipcRenderer.invoke("edex:plugins:getSettings", id),
-    setSettings: (id, data) => ipcRenderer.invoke("edex:plugins:setSettings", id, data),
-    getData: id => ipcRenderer.invoke("edex:plugins:getData", id),
-    setData: (id, data) => ipcRenderer.invoke("edex:plugins:setData", id, data)
-};
-
-const gpuApi = {
-    info: () => ipcRenderer.invoke("edex:gpu:info")
-};
-
-const netApi = {
-    fetch: request => ipcRenderer.invoke("edex:net:fetch", request),
-    stream: (request, handlers) => {
-        const id = crypto.randomUUID();
-        const cleanup = () => {
-            ipcRenderer.removeAllListeners(`edex:net:stream-chunk-${id}`);
-            ipcRenderer.removeAllListeners(`edex:net:stream-end-${id}`);
-            ipcRenderer.removeAllListeners(`edex:net:stream-error-${id}`);
-        };
-
-        ipcRenderer.on(`edex:net:stream-chunk-${id}`, (event, chunk) => {
-            if (handlers && handlers.onChunk) handlers.onChunk(chunk);
-        });
-        ipcRenderer.on(`edex:net:stream-end-${id}`, () => {
-            cleanup();
-            if (handlers && handlers.onEnd) handlers.onEnd();
-        });
-        ipcRenderer.on(`edex:net:stream-error-${id}`, (event, message) => {
-            cleanup();
-            if (handlers && handlers.onError) handlers.onError(message);
-        });
-
-        ipcRenderer.send("edex:net:stream", id, request);
-        return id;
-    },
-    abort: id => ipcRenderer.send("edex:net:stream-abort", id)
-};
-
-const secretsApi = {
-    get: (scope, key) => ipcRenderer.invoke("edex:secrets:get", scope, key),
-    set: (scope, key, value) => ipcRenderer.invoke("edex:secrets:set", scope, key, value),
-    delete: (scope, key) => ipcRenderer.invoke("edex:secrets:delete", scope, key)
-};
-
-const logApi = {
-    send: (type, content) => ipcRenderer.send("log", type, content)
+const pathApi = {
+    join: (...parts) => path.join(...parts),
+    resolve: (...parts) => path.resolve(...parts),
+    basename: (p, ext) => path.basename(p, ext),
+    dirname: p => path.dirname(p),
+    extname: p => path.extname(p),
+    normalize: p => path.normalize(p),
+    isAbsolute: p => path.isAbsolute(p),
+    sep: path.sep
 };
 
 const api = {
+    bootstrap: {
+        wsUrl: bootstrap.wsUrl,
+        version: bootstrap.version,
+        argv: bootstrap.argv,
+        platform: bootstrap.platform,
+        versions: bootstrap.versions,
+        paths,
+        settings: bootstrap.settings,
+        shortcuts: bootstrap.shortcuts,
+        themes: bootstrap.themes,
+        keyboards: bootstrap.keyboards,
+        fonts: bootstrap.fonts,
+        overrides: bootstrap.overrides,
+        username: bootstrap.username
+    },
     paths,
     settings,
-    shortcuts,
     lastWindowState,
-    themes,
-    keyboards,
     fonts,
     assets,
-    fs: fsApi,
     path: pathApi,
     app: appApi,
     win: winApi,
     screen: screenApi,
     clipboard: clipboardApi,
     shell: shellApi,
-    si,
-    terminal,
-    theme: themeApi,
-    update: updateApi,
-    netstat: netstatApi,
-    plugins: pluginsApi,
-    gpu: gpuApi,
-    net: netApi,
-    secrets: secretsApi,
-    log: logApi
+    shortcuts: shortcutsApi,
+    dialog: dialogApi
 };
 
 if (process.contextIsolated) {
-    contextBridge.exposeInMainWorld("edex", api);
+    contextBridge.exposeInMainWorld("edexShell", api);
 } else {
-    window.edex = api;
+    window.edexShell = api;
 }

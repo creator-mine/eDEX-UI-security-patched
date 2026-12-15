@@ -12,48 +12,46 @@ class Toplist {
 
         this.parent.append(this._element);
 
-        this.currentlyUpdating = false;
-
-        this.updateList();
-        this.listUpdater = setInterval(() => {
-            this.updateList();
-        }, window.edexPoll(2000));
+        // Push subscription for the `processes` telemetry topic.
+        this.unsubscribe = window.edex.telemetry.subscribe(["processes"], snapshot => {
+            if (snapshot.processes) this.updateList(snapshot.processes);
+        });
     }
-    updateList() {
-        if (this.currentlyUpdating) return;
 
-        this.currentlyUpdating = true;
-        window.si.processes().then(data => {
-            if (window.settings.excludeThreadsFromToplist === true) {
-                data.list = data.list.sort((a, b) => {
-                    return (a.pid-b.pid);
-                }).filter((e, index, a) => {
-                    let i = a.findIndex(x => x.name === e.name);
-                    if (i !== -1 && i !== index) {
-                        a[i].cpu = a[i].cpu+e.cpu;
-                        a[i].mem = a[i].mem+e.mem;
-                        return false;
-                    }
-                    return true;
-                });
-            }
-
-            let list = data.list.sort((a, b) => {
-                return ((b.cpu-a.cpu)*100 + b.mem-a.mem);
-            }).splice(0, 5);
-
-            document.querySelectorAll("#mod_toplist_table > tr").forEach(el => {
-                el.remove();
+    _prepareList(data) {
+        let list = (data.list || []).map(proc => ({ ...proc }));
+        if (window.settings.excludeThreadsFromToplist === true) {
+            list.sort((a, b) => a.pid - b.pid);
+            list = list.filter((e, index, a) => {
+                let i = a.findIndex(x => x.name === e.name);
+                if (i !== -1 && i !== index) {
+                    a[i].cpu = a[i].cpu + e.cpu;
+                    a[i].mem = a[i].mem + e.mem;
+                    return false;
+                }
+                return true;
             });
-            list.forEach(proc => {
-                let el = document.createElement("tr");
-                el.innerHTML = `<td>${proc.pid}</td>
-                                <td><strong>${proc.name}</strong></td>
-                                <td>${Math.round(proc.cpu*10)/10}%</td>
-                                <td>${Math.round(proc.mem*10)/10}%</td>`;
-                document.getElementById("mod_toplist_table").append(el);
-            });
-            this.currentlyUpdating = false;
+        }
+        return list;
+    }
+
+    updateList(data) {
+        const list = this._prepareList(data).sort((a, b) => {
+            return ((b.cpu-a.cpu)*100 + b.mem-a.mem);
+        }).splice(0, 5);
+
+        const table = document.getElementById("mod_toplist_table");
+        if (!table) return;
+        document.querySelectorAll("#mod_toplist_table > tr").forEach(el => {
+            el.remove();
+        });
+        list.forEach(proc => {
+            let el = document.createElement("tr");
+            el.innerHTML = `<td>${proc.pid}</td>
+                            <td><strong>${window._escapeHtml(String(proc.name))}</strong></td>
+                            <td>${Math.round(proc.cpu*10)/10}%</td>
+                            <td>${Math.round(proc.mem*10)/10}%</td>`;
+            table.append(el);
         });
     }
 
@@ -61,7 +59,7 @@ class Toplist {
         let sortKey;
         let ascending = false;
         let removed = false;
-        let currentlyUpdating = false;
+        let unsubscribe = null;
 
         function setSortKey(fieldName){
             if (sortKey === fieldName){
@@ -97,97 +95,78 @@ class Toplist {
             return `${days < 10 ? "0" : ""}${days}:${hours < 10 ? "0" : ""}${hours}:${minutes < 10 ? "0" : ""}${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
         }
 
-        function updateProcessList() {
-            if (currentlyUpdating) return;
-            currentlyUpdating = true;
-            window.si.processes().then(data => {
-                if (window.settings.excludeThreadsFromToplist === true) {
-                    data.list = data.list.sort((a, b) => {
-                        return (a.pid - b.pid);
-                    }).filter((e, index, a) => {
-                        let i = a.findIndex(x => x.name === e.name);
-                        if (i !== -1 && i !== index) {
-                            a[i].cpu = a[i].cpu + e.cpu;
-                            a[i].mem = a[i].mem + e.mem;
-                            return false;
-                        }
-                        return true;
-                    });
-                }
+        function renderProcessList(data) {
+            if (removed) return;
+            const now = Date.now();
+            const list = window.mods.toplist._prepareList(data);
+            list.forEach(proc => {
+                proc.runtimeMs = proc.runtimeMs || 0;
+                proc.startedMs = now - proc.runtimeMs;
+            });
 
-                data.list.forEach(proc => {
-                    proc.runtime = new Date(Date.now() - Date.parse(proc.started));
-                });
-
-                currentlyUpdating = false;
-                let list = data.list.sort((a, b) => {
-                    switch (sortKey) {
-                        case "PID":
-                            if (ascending) return a.pid - b.pid;
-                            else return b.pid - a.pid;
-                        case "Name":
-                            if (ascending) {
-                                if (a.name > b.name) return -1;
-                                if (a.name < b.name) return 1;
-                                return 0;
-                            }
-                            else {
-                                if (a.name < b.name) return -1;
-                                if (a.name > b.name) return 1;
-                                return 0;
-                            }
-                        case "User":
-                            if (ascending) {
-                                if (a.user > b.user) return -1;
-                                if (a.user < b.user) return 1;
-                                return 0;
-                            }
-                            else {
-                                if (a.user < b.user) return -1;
-                                if (a.user > b.user) return 1;
-                                return 0;
-                            }
-                        case "CPU":
-                            if (ascending) return a.cpu - b.cpu;
-                            else return b.cpu - a.cpu;
-                        case "Memory":
-                            if (ascending) return a.mem - b.mem;
-                            else return b.mem - a.mem;
-                        case "State":
-                            if (a.state < b.state) return -1;
-                            if (a.state > b.state) return 1;
+            list.sort((a, b) => {
+                switch (sortKey) {
+                    case "PID":
+                        if (ascending) return a.pid - b.pid;
+                        else return b.pid - a.pid;
+                    case "Name":
+                        if (ascending) {
+                            if (a.name > b.name) return -1;
+                            if (a.name < b.name) return 1;
                             return 0;
-                        case "Started":
-                            if (ascending) return Date.parse(a.started) - Date.parse(b.started);
-                            else return Date.parse(b.started) - Date.parse(a.started);
-                        case "Runtime":
-                            if (ascending) return a.runtime - b.runtime;
-                            else return b.runtime - a.runtime;
-                        default:
-                            // default to the same sorting as the toplist
-                            return ((b.cpu - a.cpu) * 100 + b.mem - a.mem);
-                    }
-                });
-
-                if (removed) clearInterval(updateInterval);
-                else {
-                    document.querySelectorAll("#processList > tr").forEach(el => {
-                        el.remove();
-                    });
-
-                    list.forEach(proc => {
-                        let el = document.createElement("tr");
-                        el.innerHTML = `<td class="pid">${proc.pid}</td>
-                            <td class="name">${proc.name}</td>
-                            <td class="user">${proc.user}</td>
-                            <td class="cpu">${Math.round(proc.cpu * 10) / 10}%</td>
-                            <td class="mem">${Math.round(proc.mem * 10) / 10}%</td>
-                            <td class="state">${proc.state}</td>
-                            <td class="started">${proc.started}</td>
-                            <td class="runtime">${formatRuntime(proc.runtime)}</td>`;
-                        document.getElementById("processList").append(el);
-                    });
+                        }
+                        else {
+                            if (a.name < b.name) return -1;
+                            if (a.name > b.name) return 1;
+                            return 0;
+                        }
+                    case "User":
+                        if (ascending) {
+                            if (a.user > b.user) return -1;
+                            if (a.user < b.user) return 1;
+                            return 0;
+                        }
+                        else {
+                            if (a.user < b.user) return -1;
+                            if (a.user > b.user) return 1;
+                            return 0;
+                        }
+                    case "CPU":
+                        if (ascending) return a.cpu - b.cpu;
+                        else return b.cpu - a.cpu;
+                    case "Memory":
+                        if (ascending) return a.mem - b.mem;
+                        else return b.mem - a.mem;
+                    case "State":
+                        if (a.state < b.state) return -1;
+                        if (a.state > b.state) return 1;
+                        return 0;
+                    case "Started":
+                        if (ascending) return a.startedMs - b.startedMs;
+                        else return b.startedMs - a.startedMs;
+                    case "Runtime":
+                        if (ascending) return a.runtimeMs - b.runtimeMs;
+                        else return b.runtimeMs - a.runtimeMs;
+                    default:
+                        // default to the same sorting as the toplist
+                        return ((b.cpu - a.cpu) * 100 + b.mem - a.mem);
                 }
+            });
+
+            const body = document.getElementById("processList");
+            if (!body) return;
+            body.innerHTML = "";
+            list.forEach(proc => {
+                let el = document.createElement("tr");
+                el.innerHTML = `<td class="pid">${proc.pid}</td>
+                    <td class="name">${window._escapeHtml(String(proc.name))}</td>
+                    <td class="user">${window._escapeHtml(String(proc.user || ""))}</td>
+                    <td class="cpu">${Math.round(proc.cpu * 10) / 10}%</td>
+                    <td class="mem">${Math.round(proc.mem * 10) / 10}%</td>
+                    <td class="state">${window._escapeHtml(String(proc.state || ""))}</td>
+                    <td class="started">${new Date(proc.startedMs).toLocaleString()}</td>
+                    <td class="runtime">${formatRuntime(proc.runtimeMs)}</td>`;
+                body.append(el);
             });
         }
 
@@ -216,7 +195,7 @@ class Toplist {
             },
             () => {
                 removed = true;
-                //clearInterval(updateInterval);
+                if (unsubscribe) unsubscribe();
             }
         );
 
@@ -234,10 +213,15 @@ class Toplist {
             });
         }
 
-        updateProcessList();
+        unsubscribe = window.edex.telemetry.subscribe(["processes"], snapshot => {
+            if (snapshot.processes) renderProcessList(snapshot.processes);
+        });
         window.keyboard.attach();
         window.term[window.currentTerm].term.focus();
-        var updateInterval = setInterval(updateProcessList, window.edexPoll(1000));
+    }
+
+    destroy() {
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

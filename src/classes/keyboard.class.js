@@ -2,7 +2,8 @@ class Keyboard {
     constructor(opts) {
         if ((!opts.layout && !opts.layoutData) || !opts.container) throw "Missing options";
 
-        const layout = opts.layoutData || JSON.parse(window.edex.fs.readFileSync(opts.layout, "utf-8"));
+        const layout = opts.layoutData;
+        if (!layout) throw "Missing layout data";
         this.ctrlseq = ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""];
         this.container = document.getElementById(opts.container);
 

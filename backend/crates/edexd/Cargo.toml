@@ -1,0 +1,25 @@
+[package]
+name = "edexd"
+version = "3.0.0"
+edition = "2021"
+license = "GPL-3.0"
+description = "eDEX-UI backend daemon: telemetry, terminals, filesystem, configuration, network and secrets"
+
+[[bin]]
+name = "edexd"
+path = "src/main.rs"
+
+[dependencies]
+edex-protocol = { path = "../edex-protocol" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "process", "fs", "io-util", "signal"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.33"
+portable-pty = "0.9"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+notify = "6"
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]

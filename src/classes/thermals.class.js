@@ -9,17 +9,15 @@ class Thermals {
             <div class="thermal-row"><span>GPU</span><h2 id="mod_thermals_gpu">--°C</h2></div>
         </div>`;
 
-        this.update();
-        this.updater = setInterval(() => this.update(), window.edexPoll(3000));
+        // Push subscription for the `thermals` telemetry topic.
+        this.unsubscribe = window.edex.telemetry.subscribe(["thermals"], snapshot => {
+            if (snapshot.thermals) this.update(snapshot.thermals);
+        });
     }
 
-    async update() {
+    update(data) {
         try {
-            const [cpu, gpus] = await Promise.all([
-                window.si.cpuTemperature().catch(() => null),
-                window.edex.gpu.info().catch(() => null)
-            ]);
-
+            const cpu = data.cpu;
             const cpuTemp = cpu
                 ? (cpu.main ?? (Array.isArray(cpu.cores) && cpu.cores.length ? Math.max(...cpu.cores) : null))
                 : null;
@@ -27,7 +25,7 @@ class Thermals {
                 ? "N/A"
                 : `${Math.round(cpuTemp)}°C`;
 
-            const gpuTemp = gpus && gpus[0] ? gpus[0].temperature : null;
+            const gpuTemp = data.gpuTemp;
             document.getElementById("mod_thermals_gpu").innerText = gpuTemp == null
                 ? "N/A"
                 : `${Math.round(gpuTemp)}°C`;
@@ -37,7 +35,7 @@ class Thermals {
     }
 
     destroy() {
-        clearInterval(this.updater);
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

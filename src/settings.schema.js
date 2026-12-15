@@ -29,5 +29,5 @@ window.SETTINGS_SCHEMA = [
     { key: "experimentalGlobeFeatures", type: "boolean", label: "experimentalGlobeFeatures", description: "Toggle experimental features for the network globe" },
     { key: "experimentalFeatures", type: "boolean", label: "experimentalFeatures", description: "Toggle Chrome's experimental web features (DANGEROUS)" },
     { key: "performanceMode", type: "boolean", label: "performanceMode", description: "Reduce system polling and animation rates (reload to apply)" },
-    { key: "globeMode", type: "select", label: "globeMode", description: "Globe: live data, beauty (baked low-FPS rotation) or off", options: ["live", "beauty", "off"] }
+    { key: "globeMode", type: "select", label: "globeMode", description: "Globe: live data, beauty (baked low-FPS rotation) or off. Off by default in 3.0 (opt-in; GeoIP is disabled)", options: ["live", "beauty", "off"] }
 ];

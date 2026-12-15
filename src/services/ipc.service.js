@@ -1,40 +1,34 @@
-// Main-process IPC services backing the context-isolated preload bridge.
+// Shell-only IPC: everything here belongs to the thin window shell (Electron now,
+// Tauri later). Business logic lives in the Rust `edexd` daemon and is reached
+// directly from the renderer through `window.edex` (see backend/client.js).
 
-const { app, BrowserWindow, screen, shell, globalShortcut, ipcMain } = require("electron");
+const { app, BrowserWindow, screen, shell, globalShortcut, ipcMain, dialog } = require("electron");
 const fs = require("fs");
-const fsp = require("fs/promises");
 const path = require("path");
-const net = require("net");
-const https = require("https");
 
 function winOf(event) {
     return BrowserWindow.fromWebContents(event.sender);
 }
 
-function validName(name) {
-    return typeof name === "string" && name.length > 0 &&
-        !name.includes("..") && !name.includes("/") && !name.includes("\\");
-}
+function register({ bootstrap, lastWindowStateFile }) {
+    const readState = () => {
+        try {
+            return JSON.parse(fs.readFileSync(lastWindowStateFile, "utf-8"));
+        } catch (e) {
+            return {};
+        }
+    };
+    const writeState = state => {
+        try {
+            fs.writeFileSync(lastWindowStateFile, JSON.stringify(state, null, 4), "utf-8");
+        } catch (e) {
+            // Window state persistence is best-effort.
+        }
+    };
 
-function register({ userData, appDir }) {
-    const settingsFile = path.join(userData, "settings.json");
-    const shortcutsFile = path.join(userData, "shortcuts.json");
-    const lastWindowStateFile = path.join(userData, "lastWindowState.json");
-    const themesDir = path.join(userData, "themes");
-    const keyboardsDir = path.join(userData, "keyboards");
-
-    let themeOverride = null;
-    let kbOverride = null;
-
-    // --- app ---------------------------------------------------------------
-    ipcMain.on("edex:app:getPathSync", (event, name) => {
-        event.returnValue = app.getPath(name);
-    });
-    ipcMain.on("edex:app:getVersionSync", event => {
-        event.returnValue = app.getVersion();
-    });
-    ipcMain.on("edex:app:getArgvSync", event => {
-        event.returnValue = process.argv;
+    // --- bootstrap / app -----------------------------------------------------
+    ipcMain.on("edex:shell:bootstrap", event => {
+        event.returnValue = bootstrap;
     });
     ipcMain.on("edex:app:focus", () => app.focus({ steal: true }));
     ipcMain.on("edex:app:quit", () => app.quit());
@@ -42,115 +36,27 @@ function register({ userData, appDir }) {
         app.relaunch();
         app.quit();
     });
-    ipcMain.handle("edex:app:username", async () => {
-        try {
-            return await require("username")();
-        } catch (e) {
-            return null;
-        }
-    });
-    ipcMain.handle("edex:app:isArchUser", async () => {
-        try {
-            if (process.platform !== "linux") return false;
-            return fs.readFileSync("/etc/os-release", "utf-8").toLowerCase().includes("arch");
-        } catch (e) {
-            return false;
-        }
-    });
 
-    // --- settings ----------------------------------------------------------
-    ipcMain.handle("edex:settings:save", async (event, obj) => {
-        await fsp.writeFile(settingsFile, JSON.stringify(obj, null, 4), "utf-8");
-        return true;
+    // --- last window state ---------------------------------------------------
+    ipcMain.on("edex:shell:lastWindowState:load", event => {
+        event.returnValue = readState();
     });
-    ipcMain.handle("edex:shortcuts:save", async (event, list) => {
-        await fsp.writeFile(shortcutsFile, JSON.stringify(list, null, 4), "utf-8");
-        return true;
-    });
-    ipcMain.handle("edex:lastWindowState:save", async (event, obj) => {
-        let existing = {};
-        try {
-            existing = JSON.parse(await fsp.readFile(lastWindowStateFile, "utf-8"));
-        } catch (e) {
-            existing = {};
-        }
+    ipcMain.handle("edex:shell:lastWindowState:save", async (event, obj) => {
+        const existing = readState();
         const next = { ...existing, ...(obj && typeof obj === "object" ? obj : {}) };
-        await fsp.writeFile(lastWindowStateFile, JSON.stringify(next, null, 4), "utf-8");
+        writeState(next);
         return true;
     });
 
-    // --- themes / keyboards -------------------------------------------------
-    ipcMain.handle("edex:themes:save", async (event, name, data) => {
-        if (!validName(name)) throw new Error("Invalid theme name");
-        await fsp.writeFile(path.join(themesDir, name + ".json"), JSON.stringify(data, null, 4), "utf-8");
-        return true;
-    });
-    ipcMain.handle("edex:themes:remove", async (event, name) => {
-        if (!validName(name)) throw new Error("Invalid theme name");
-        await fsp.unlink(path.join(themesDir, name + ".json"));
-        return true;
-    });
-    ipcMain.handle("edex:keyboard:getOverride", () => kbOverride);
-    ipcMain.handle("edex:keyboard:setOverride", (event, name) => {
-        kbOverride = name;
-        return true;
-    });
-    ipcMain.handle("edex:theme:getOverride", () => themeOverride);
-    ipcMain.handle("edex:theme:setOverride", (event, name) => {
-        themeOverride = name;
-        return true;
-    });
-
-    // --- filesystem ---------------------------------------------------------
-    ipcMain.handle("edex:fs:readFile", (event, p, encoding) => fsp.readFile(p, encoding || "utf-8"));
-    ipcMain.handle("edex:fs:writeFile", (event, p, data, encoding) => fsp.writeFile(p, data, encoding || "utf-8"));
-    ipcMain.handle("edex:fs:readdir", (event, p) => fsp.readdir(p));
-    ipcMain.handle("edex:fs:stat", async (event, p) => {
-        const s = await fsp.stat(p);
-        return {
-            size: s.size,
-            mtime: s.mtimeMs,
-            atime: s.atimeMs,
-            mode: s.mode,
-            isDirectory: s.isDirectory(),
-            isFile: s.isFile(),
-            isSymbolicLink: s.isSymbolicLink()
-        };
-    });
-    ipcMain.handle("edex:fs:lstat", async (event, p) => {
-        const s = await fsp.lstat(p);
-        return {
-            size: s.size,
-            mtime: s.mtimeMs,
-            atime: s.atimeMs,
-            mode: s.mode,
-            isDirectory: s.isDirectory(),
-            isFile: s.isFile(),
-            isSymbolicLink: s.isSymbolicLink()
-        };
-    });
-
-    const watchers = new Map();
-    ipcMain.on("edex:fs:watch", (event, id, p) => {
-        try {
-            const watcher = fs.watch(p, (ev, fileName) => {
-                if (!event.sender.isDestroyed()) {
-                    event.sender.send("edex:fs:watch-event-" + id, ev, fileName);
-                }
-            });
-            watchers.set(id, watcher);
-        } catch (e) {
-            if (!event.sender.isDestroyed()) {
-                event.sender.send("edex:fs:watch-event-" + id, "error", String(e));
-            }
-        }
-    });
-    ipcMain.on("edex:fs:unwatch", (event, id) => {
-        const watcher = watchers.get(id);
-        if (watcher) {
-            watcher.close();
-            watchers.delete(id);
-        }
+    // --- filesystem dialog (plugins) ----------------------------------------
+    ipcMain.handle("edex:shell:dialog:pickFolder", async (event, title) => {
+        const window = winOf(event);
+        const result = await dialog.showOpenDialog(window, {
+            title: typeof title === "string" && title ? title : "Select a folder",
+            properties: ["openDirectory"]
+        });
+        if (result.canceled || !result.filePaths[0]) return null;
+        return result.filePaths[0];
     });
 
     // --- shell --------------------------------------------------------------
@@ -190,7 +96,7 @@ function register({ userData, appDir }) {
     ipcMain.on("edex:win:toggleDevTools", event => winOf(event)?.webContents.toggleDevTools());
 
     // --- screen -------------------------------------------------------------
-    ipcMain.on("edex:screen:getAllDisplays", event => {
+    ipcMain.on("edex:shell:screen:getAllDisplays", event => {
         event.returnValue = screen.getAllDisplays().map(d => ({
             id: d.id,
             bounds: d.bounds,
@@ -202,7 +108,7 @@ function register({ userData, appDir }) {
     });
 
     // --- global shortcuts ---------------------------------------------------
-    ipcMain.handle("edex:shortcuts:register", (event, list) => {
+    ipcMain.handle("edex:shell:shortcuts:register", (event, list) => {
         globalShortcut.unregisterAll();
         if (!Array.isArray(list)) return false;
 
@@ -234,135 +140,9 @@ function register({ userData, appDir }) {
 
         return true;
     });
-    ipcMain.handle("edex:shortcuts:unregisterAll", () => {
+    ipcMain.handle("edex:shell:shortcuts:unregisterAll", () => {
         globalShortcut.unregisterAll();
         return true;
-    });
-
-    // --- update checker -----------------------------------------------------
-    ipcMain.handle("edex:update:check", async () => {
-        const current = app.getVersion();
-        const repo = "creator-mine/eDEX-UI-security-patched";
-        try {
-            const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-                headers: { "User-Agent": "eDEX-UI" }
-            });
-            if (!response.ok) {
-                return { current, error: response.status === 404 ? "no-releases" : `HTTP ${response.status}` };
-            }
-            const release = await response.json();
-            return {
-                current,
-                latest: release.tag_name,
-                name: release.name,
-                url: release.html_url,
-                body: release.body,
-                publishedAt: release.published_at
-            };
-        } catch (e) {
-            return { current, error: String(e) };
-        }
-    });
-
-    // --- netstat ------------------------------------------------------------
-    ipcMain.handle("edex:netstat:externalIP", (event, localAddress) => {
-        return new Promise(resolve => {
-            const options = {
-                host: "myexternalip.com",
-                port: 443,
-                path: "/json",
-                method: "GET"
-            };
-            if (localAddress) options.localAddress = localAddress;
-
-            const req = https.get(options, res => {
-                let body = "";
-                res.on("data", chunk => { body += chunk; });
-                res.on("end", () => {
-                    try {
-                        resolve(JSON.parse(body).ip || null);
-                    } catch (e) {
-                        resolve(null);
-                    }
-                });
-            });
-            req.on("error", () => resolve(null));
-            req.setTimeout(5000, () => {
-                req.destroy();
-                resolve(null);
-            });
-        });
-    });
-
-    ipcMain.handle("edex:netstat:ping", (event, addr, port, localAddress) => {
-        return new Promise(resolve => {
-            const started = Date.now();
-            const socket = new net.Socket();
-            let done = false;
-
-            const finish = result => {
-                if (done) return;
-                done = true;
-                socket.destroy();
-                resolve(result);
-            };
-
-            socket.setTimeout(2000);
-            socket.once("connect", () => finish(Date.now() - started));
-            socket.once("timeout", () => finish(null));
-            socket.once("error", () => finish(null));
-
-            try {
-                socket.connect({
-                    host: addr,
-                    port: port || 80,
-                    localAddress: localAddress || undefined
-                });
-            } catch (e) {
-                finish(null);
-            }
-        });
-    });
-
-    // GeoIP is loaded lazily in the main process so the renderer never touches
-    // maxmind/geolite2 native-ish code.
-    let geoLookup = null;
-    let geoLoading = null;
-    const geoCacheDir = path.join(userData, "geoIPcache");
-
-    async function getGeoLookup() {
-        if (geoLookup) return geoLookup;
-        if (!geoLoading) {
-            geoLoading = (async () => {
-                try {
-                    const geolite2 = require("geolite2-redist");
-                    const maxmind = require("maxmind");
-                    await geolite2.downloadDbs(geoCacheDir);
-                    geoLookup = await geolite2.open("GeoLite2-City", dbPath => maxmind.open(dbPath));
-                    return geoLookup;
-                } catch (e) {
-                    geoLoading = null;
-                    throw e;
-                }
-            })();
-        }
-        return geoLoading;
-    }
-
-    ipcMain.handle("edex:netstat:geoIP", async (event, ip) => {
-        try {
-            const lookup = await getGeoLookup();
-            const result = lookup.get(ip);
-            if (!result) return null;
-            return {
-                country: result.country?.names?.en || null,
-                city: result.city?.names?.en || null,
-                latitude: result.location?.latitude ?? null,
-                longitude: result.location?.longitude ?? null
-            };
-        } catch (e) {
-            return null;
-        }
     });
 }
 

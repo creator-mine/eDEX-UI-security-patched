@@ -301,7 +301,8 @@ class LocationGlobe {
     }
     updateConns() {
         if (!window.mods.globe.globe || window.mods.netstat.offline) return false;
-        window.si.networkConnections().then(conns => {
+        window.edex.telemetry.snapshot(["connections"]).then(snapshot => {
+            const conns = (snapshot && snapshot.connections && snapshot.connections.list) || [];
             let newconns = [];
             conns.forEach(conn => {
                 let ip = conn.peeraddress;

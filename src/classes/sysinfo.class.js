@@ -41,10 +41,10 @@ class Sysinfo {
         this.uptimeUpdater = setInterval(() => {
             this.updateUptime();
         }, 60000);
-        this.updateBattery();
-        this.batteryUpdater = setInterval(() => {
-            this.updateBattery();
-        }, window.edexPoll(3000));
+        // Battery state is pushed by the `battery` telemetry topic.
+        this.unsubscribe = window.edex.telemetry.subscribe(["battery"], snapshot => {
+            if (snapshot.battery) this.updateBattery(snapshot.battery);
+        });
     }
     updateDate() {
         let time = new Date();
@@ -79,21 +79,23 @@ class Sysinfo {
 
         document.querySelector("#mod_sysinfo > div:nth-child(2) > h2").innerHTML = uptime.days + '<span style="opacity:0.5;">' + window.t("widget.daysShort", "d") + '</span>' + uptime.hours + '<span style="opacity:0.5;">:</span>' + uptime.minutes;
     }
-    updateBattery() {
-        window.si.battery().then(bat => {
-            let indicator = document.querySelector("#mod_sysinfo > div:last-child > h2");
-            if (bat.hasBattery) {
-                if (bat.isCharging) {
-                    indicator.innerHTML = window.t("widget.charge", "CHARGE");
-                } else if (bat.acConnected) {
-                    indicator.innerHTML = window.t("widget.wired", "WIRED");
-                } else {
-                    indicator.innerHTML = bat.percent+"%";
-                }
+    updateBattery(bat) {
+        let indicator = document.querySelector("#mod_sysinfo > div:last-child > h2");
+        if (bat.hasBattery) {
+            if (bat.isCharging) {
+                indicator.innerHTML = window.t("widget.charge", "CHARGE");
+            } else if (bat.acConnected) {
+                indicator.innerHTML = window.t("widget.wired", "WIRED");
             } else {
-                indicator.innerHTML = window.t("widget.on", "ON");
+                indicator.innerHTML = bat.percent+"%";
             }
-        });
+        } else {
+            indicator.innerHTML = window.t("widget.on", "ON");
+        }
+    }
+    destroy() {
+        clearInterval(this.uptimeUpdater);
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

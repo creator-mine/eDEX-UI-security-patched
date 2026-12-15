@@ -250,7 +250,7 @@
     "settings.performanceMode.label": "Режим производительности",
     "settings.performanceMode.description": "Реже опрашивать систему и медленнее анимировать (после перезагрузки UI)",
     "settings.globeMode.label": "Режим глобуса",
-    "settings.globeMode.description": "Глобус: live (данные), beauty (запечённое вращение) или off",
+    "settings.globeMode.description": "Глобус: live (данные), beauty (запечённое вращение) или off (по умолчанию; GeoIP отключён)",
     "settings.language.label": "Язык",
     "settings.language.description": "Язык интерфейса",
     "plugins.title": "Плагины",

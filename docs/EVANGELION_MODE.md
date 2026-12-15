@@ -68,7 +68,7 @@ at the top of the right column (it can be hidden or reordered in
 **Settings → Panel layout**; when returning to other themes it simply is not
 mounted).
 
-It shows real `systeminformation` telemetry through components rewritten from
+It shows real telemetry pushed by the Rust `edexd` backend (`cpu` + `mem` topics) through components rewritten from
 EVA-UI:
 
 | Component (upstream) | Vanilla port | In the HUD |

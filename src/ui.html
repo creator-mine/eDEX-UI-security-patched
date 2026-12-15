@@ -1,8 +1,8 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
     <head>
         <meta charset="utf-8" />
-        <meta http-equiv="Content-Security-Policy" content="default-src file: 'unsafe-inline'; img-src file: data:; media-src file:; connect-src ws: file:">
+        <meta http-equiv="Content-Security-Policy" content="default-src file: 'unsafe-inline'; img-src file: data:; media-src file:; connect-src ws://127.0.0.1:* file:">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>eDEX-UI</title>
 
@@ -41,7 +41,6 @@
         <!-- Load dependency js -->
         <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
         <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
-        <script src="node_modules/@xterm/addon-attach/lib/addon-attach.js"></script>
         <script src="node_modules/@xterm/addon-ligatures/lib/addon-ligatures.js"></script>
         <script src="node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
         <script src="node_modules/smoothie/smoothie.js"></script>
@@ -95,12 +94,14 @@
         <script src="classes/evaHud.class.js"></script>
         <script src="modules/manifest.js"></script>
         <script src="settings.schema.js"></script>
-        <script src="i18n.js"></script>
+        <!-- backend/client.js connects to edexd, fetches a fresh config snapshot and
+             then loads i18n.js + _renderer.js once window.edex is ready. -->
+        <script src="backend/client.js"></script>
     </head>
     <body class="solidBackground">
         <section id="boot_screen">
         </section>
 
-        <script src="_renderer.js"></script>
     </body>
 </html>
+

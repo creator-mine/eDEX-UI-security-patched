@@ -14,31 +14,40 @@ class Cpuinfo {
 
         this.series = [];
         this.charts = [];
-        window.si.cpu().then(data => {
-            let divide = Math.floor(data.cores/2);
+        this.unsubscribe = null;
+        this.unsubscribeThermals = null;
+
+        window.edex.system.info().then(info => {
+            if (!info || !info.cpu) return;
+            // Later sibling modules may have re-created the column DOM (innerHTML +=)
+            // while we were waiting for the backend; always use the live container.
+            this.container = document.getElementById("mod_cpuinfo");
+            if (!this.container) return;
+            const cpu = info.cpu;
+            let cores = cpu.cores || 1;
+            let divide = Math.max(1, Math.floor(cores / 2));
             this.divide = divide;
 
-            let cpuName = data.manufacturer+data.brand;
+            let cpuName = ((cpu.manufacturer || "") + " " + (cpu.brand || "")).replace(/\s+/g, " ").trim();
             cpuName = cpuName.substr(0, 30);
-            cpuName.substr(0, Math.min(cpuName.length, cpuName.lastIndexOf(" ")));
 
             let innercontainer = document.createElement("div");
             innercontainer.setAttribute("id", "mod_cpuinfo_innercontainer");
-            innercontainer.innerHTML = `<h1>${window.t("widget.cpuUsage", "CPU USAGE")}<i>${cpuName}</i></h1>
+            innercontainer.innerHTML = `<h1>${window.t("widget.cpuUsage", "CPU USAGE")}<i>${window._escapeHtml(cpuName)}</i></h1>
                 <div>
                     <h1># <em>1</em> - <em>${divide}</em><br>
                     <i id="mod_cpuinfo_usagecounter0">${window.t("widget.avg", "Avg.")} --%</i></h1>
                     <canvas id="mod_cpuinfo_canvas_0" height="60"></canvas>
                 </div>
                 <div>
-                    <h1># <em>${divide+1}</em> - <em>${data.cores}</em><br>
+                    <h1># <em>${divide+1}</em> - <em>${cores}</em><br>
                     <i id="mod_cpuinfo_usagecounter1">${window.t("widget.avg", "Avg.")} --%</i></h1>
                     <canvas id="mod_cpuinfo_canvas_1" height="60"></canvas>
                 </div>
                 <div>
                     <div>
                         <h1>${(window.edex.app.platform === "win32") ? window.t("widget.cores", "CORES") : window.t("widget.temp", "TEMP")}<br>
-                        <i id="mod_cpuinfo_temp">${(window.edex.app.platform === "win32") ? data.cores : "--°C"}</i></h1>
+                        <i id="mod_cpuinfo_temp">${(window.edex.app.platform === "win32") ? cores : "--°C"}</i></h1>
                     </div>
                     <div>
                         <h1>${window.t("widget.speed", "SPD")}<br>
@@ -75,7 +84,7 @@ class Cpuinfo {
                 }));
             }
 
-            for (var i = 0; i < data.cores; i++) {
+            for (var i = 0; i < cores; i++) {
                 // Create TimeSeries
                 this.series.push(new TimeSeries());
 
@@ -96,92 +105,64 @@ class Cpuinfo {
                 this.charts[i].streamTo(document.getElementById(`mod_cpuinfo_canvas_${i}`), 500);
             }
 
-            // Init updater
-            this.updatingCPUload = false;
-            this.updateCPUload();
-            if (window.edex.app.platform !== "win32") {this.updateCPUtemp();}
-            this.updatingCPUspeed = false;
-            this.updateCPUspeed();
-            this.updatingCPUtasks = false;
-            this.updateCPUtasks();
-            this.loadUpdater = setInterval(() => {
-                this.updateCPUload();
-            }, window.edexPoll(500));
+            // Push subscription: per-core loads, speed and task count come in one snapshot.
+            this.unsubscribe = window.edex.telemetry.subscribe(["cpu"], snapshot => {
+                if (snapshot.cpu) this.onCpu(snapshot.cpu);
+            });
             if (window.edex.app.platform !== "win32") {
-                this.tempUpdater = setInterval(() => {
-                    this.updateCPUtemp();
-                }, window.edexPoll(2000));
+                this.unsubscribeThermals = window.edex.telemetry.subscribe(["thermals"], snapshot => {
+                    if (snapshot.thermals) this.onThermals(snapshot.thermals);
+                });
             }
-            this.speedUpdater = setInterval(() => {
-                this.updateCPUspeed();
-            }, window.edexPoll(1000));
-            this.tasksUpdater = setInterval(() => {
-                this.updateCPUtasks();
-            }, window.edexPoll(5000));
+        }).catch(e => {
+            console.warn("CPU widget error", e);
         });
     }
-    updateCPUload() {
-        if (this.updatingCPUload) return;
-        this.updatingCPUload = true;
-        window.si.currentLoad().then(data => {
-            let average = [[], []];
 
-            if (!data.cpus) return; // Prevent memleak in rare case where systeminformation takes extra time to retrieve CPU info (see github issue #216)
+    onCpu(data) {
+        if (!data.cpus) return;
+        let average = [[], []];
 
-            data.cpus.forEach((e, i) => {
-                this.series[i].append(new Date().getTime(), e.load);
+        data.cpus.forEach((e, i) => {
+            if (this.series[i]) this.series[i].append(new Date().getTime(), e.load);
 
-                if (i < this.divide) {
-                    average[0].push(e.load);
-                } else {
-                    average[1].push(e.load);
-                }
-            });
-            average.forEach((stats, i) => {
-                average[i] = Math.round(stats.reduce((a, b) => a + b, 0)/stats.length);
-
-                try {
-                    document.getElementById(`mod_cpuinfo_usagecounter${i}`).innerText = `${window.t("widget.avg", "Avg.")} ${average[i]}%`;
-                } catch(e) {
-                    // Fail silently, DOM element is probably getting refreshed (new theme, etc)
-                }
-            });
-            this.updatingCPUload = false;
+            if (i < this.divide) {
+                average[0].push(e.load);
+            } else {
+                average[1].push(e.load);
+            }
         });
-    }
-    updateCPUtemp() {
-        window.si.cpuTemperature().then(data => {
+        average.forEach((stats, i) => {
+            const avg = stats.length ? Math.round(stats.reduce((a, b) => a + b, 0) / stats.length) : 0;
+
             try {
-                document.getElementById("mod_cpuinfo_temp").innerText = `${data.max}°C`;
-            } catch(e) {
-                // See above notice
+                document.getElementById(`mod_cpuinfo_usagecounter${i}`).innerText = `${window.t("widget.avg", "Avg.")} ${avg}%`;
+            } catch (e) {
+                // Fail silently, DOM element is probably getting refreshed (new theme, etc)
             }
         });
+        try {
+            document.getElementById("mod_cpuinfo_speed_min").innerText = `${data.speedGhz}GHz`;
+            document.getElementById("mod_cpuinfo_speed_max").innerText = `${data.speedMaxGhz}GHz`;
+            document.getElementById("mod_cpuinfo_tasks").innerText = `${data.processCount}`;
+        } catch (e) {
+            // See above notice
+        }
     }
-    updateCPUspeed() {
-        if (this.updatingCPUspeed) return;
-        this.updatingCPUspeed = true
-        window.si.cpu().then(data => {
-            try {
-                document.getElementById("mod_cpuinfo_speed_min").innerText = `${data.speed}GHz`;
-                document.getElementById("mod_cpuinfo_speed_max").innerText = `${data.speedMax}GHz`;
-            } catch(e) {
-                // See above notice
-            }
-            this.updatingCPUspeed = false;
-        });
+
+    onThermals(data) {
+        try {
+            const cpu = data.cpu;
+            const temp = cpu ? (cpu.main ?? cpu.max) : null;
+            document.getElementById("mod_cpuinfo_temp").innerText = temp == null ? "--°C" : `${Math.round(temp)}°C`;
+        } catch (e) {
+            // See above notice
+        }
     }
-    updateCPUtasks() {
-        if (this.updatingCPUtasks) return;
-        this.updatingCPUtasks = true;
-        window.si.processes().then(data => {
-            try {
-                document.getElementById("mod_cpuinfo_tasks").innerText = `${data.all}`;
-            } catch(e) {
-                // See above notice
-            }
-            this.updatingCPUtasks = false;
-        });
+
+    destroy() {
+        if (this.unsubscribe) this.unsubscribe();
+        if (this.unsubscribeThermals) this.unsubscribeThermals();
     }
 }
 

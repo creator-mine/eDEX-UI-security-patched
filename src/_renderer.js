@@ -258,24 +258,6 @@ function waitForFonts() {
     });
 }
 
-// A proxy function used to add multithreading to systeminformation calls - see backend process manager @ _multithread.js
-function initSystemInformationProxy() {
-    window.si = new Proxy({}, {
-        apply: () => {throw new Error("Cannot use sysinfo proxy directly as a function")},
-        set: () => {throw new Error("Cannot set a property on the sysinfo proxy")},
-        get: (target, prop, receiver) => {
-            return function(...args) {
-                let callback = (typeof args[args.length - 1] === "function") ? args.pop() : null;
-
-                return window.edex.si.call(prop, ...args).then(res => {
-                    if (callback) callback(res);
-                    return res;
-                });
-            };
-        }
-    });
-}
-
 // Init audio
 window.audioManager = new AudioManager();
 
@@ -285,7 +267,6 @@ window.edex.app.focus();
 let i = 0;
 if (window.settings.nointro || window.settings.nointroOverride) {
     initGraphicalErrorHandling();
-    initSystemInformationProxy();
     document.getElementById("boot_screen").remove();
     document.body.setAttribute("class", "");
     waitForFonts().then(initUI);
@@ -394,7 +375,6 @@ async function displayTitleScreen() {
         return true;
     }
     initGraphicalErrorHandling();
-    initSystemInformationProxy();
     waitForFonts().then(() => {
         bootScreen.remove();
         initUI();
@@ -500,6 +480,13 @@ async function initUI() {
         layout: window.settings.layout,
         events: window.edexEvents
     };
+    // The network globe is opt-in: when globeMode is "off" (the 3.0 default) it is not
+    // mounted even if an older layout still lists it. Re-enable with globeMode "live" /
+    // "beauty" and add the globe module in Settings -> Panel layout.
+    if (mountContext.layout && (window.settings.globeMode || "off") === "off") {
+        const withoutGlobe = slot => (mountContext.layout[slot] || []).filter(id => id !== "globe");
+        mountContext.layout = { ...mountContext.layout, left: withoutGlobe("left"), right: withoutGlobe("right") };
+    }
     if (evaActive && mountContext.layout && !mountContext.layout.right) mountContext.layout.right = [];
     if (evaActive && mountContext.layout && !mountContext.layout.right.includes("evaHud")) {
         mountContext.layout = { ...mountContext.layout, right: ["evaHud", ...mountContext.layout.right] };
@@ -519,10 +506,10 @@ async function initUI() {
         console.error("[plugins] loadAll failed", error);
     });
 
-    window.si.networkInterfaces().then(nets => {
+    window.edex.system.info().then(info => {
         window._settingsIfacesCache = {
             time: Date.now(),
-            ifaces: nets.map(net => net.iface)
+            ifaces: (info.networkInterfaces || []).map(net => net.iface)
         };
     }).catch(() => {});
 
@@ -569,8 +556,9 @@ async function initUI() {
     window.term[0] = new Terminal({
         role: "client",
         parentId: "terminal0",
-        port: window.settings.port || 3000
+        primary: true
     });
+    window.term[0].onclose = () => window.edex.app.quit();
     debugLog("[init] terminal created");
 
     window.updateTabTitle = id => {
@@ -750,24 +738,23 @@ window.createTab = async () => {
     window.tabTitles[id] = `TAB ${id}`;
     window.term[id] = null;
 
-    const reply = await window.edex.terminal.spawn().catch(() => null);
+    const spec = await window.edex.terminal.create({ cols: 80, rows: 24 }).catch(() => null);
     if (!document.getElementById(`shell_tab${id}`)) {
-        if (reply && reply.startsWith("SUCCESS")) {
-            window.edex.terminal.close(Number(reply.substr(9))).catch(() => {});
+        if (spec && spec.id) {
+            window.edex.terminal.close(spec.id).catch(() => {});
         }
         return;
     }
 
-    if (!reply || reply.startsWith("ERROR")) {
+    if (!spec || !spec.id) {
         tab.querySelector("p").innerText = "ERROR";
         return;
     }
 
-    const port = Number(reply.substr(9));
     const term = new Terminal({
         role: "client",
         parentId: `terminal${id}`,
-        port
+        session: spec
     });
     window.term[id] = term;
 
@@ -792,7 +779,7 @@ window.closeTab = (id, fromPty) => {
             // ignore
         }
         if (!fromPty) {
-            window.edex.terminal.close(term.port).catch(() => {});
+            window.edex.terminal.close(term.sessionId || term.port).catch(() => {});
         }
         delete window.term[id];
     }
@@ -918,10 +905,10 @@ async function buildSettingsHTML() {
     try {
         const now = Date.now();
         if (!window._settingsIfacesCache || now - window._settingsIfacesCache.time > 30000) {
-            const nets = await window.si.networkInterfaces();
+            const info = await window.edex.system.info();
             window._settingsIfacesCache = {
                 time: now,
-                ifaces: nets.map(net => net.iface)
+                ifaces: (info.networkInterfaces || []).map(net => net.iface)
             };
         }
         context.ifaces = window._settingsIfacesCache.ifaces.filter(iface => iface !== window.mods?.netstat?.iface);

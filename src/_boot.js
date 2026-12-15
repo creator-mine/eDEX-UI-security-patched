@@ -1,25 +1,43 @@
-const signale = require("signale");
-const {app, BrowserWindow, dialog, shell} = require("electron");
+// eDEX-UI — thin Electron shell.
+// The window, monitor selection, window state persistence, global shortcuts,
+// clipboard, dialogs and shell.open* live here. Everything else (telemetry,
+// terminals, filesystem, config, plugins, secrets, network) is owned by the
+// Rust daemon `edexd`, which the renderer talks to directly over an
+// authenticated loopback WebSocket. The same daemon is the core for a future
+// Tauri/WebView2 shell.
 
-process.on("uncaughtException", e => {
-    signale.fatal(e);
-    dialog.showErrorBox("eDEX-UI crashed", e.message || "Cannot retrieve error message.");
-    if (tty) {
-        tty.close();
+const signale = require("signale");
+const { app, BrowserWindow, dialog } = require("electron");
+const path = require("path");
+const url = require("url");
+const fs = require("fs");
+const crypto = require("crypto");
+const { spawn } = require("child_process");
+const readline = require("readline");
+const WebSocket = require("ws");
+const ipcService = require("./services/ipc.service.js");
+
+let win = null;
+let daemon = null;
+let quitting = false;
+
+function crash(message) {
+    signale.fatal(message);
+    try {
+        dialog.showErrorBox("eDEX-UI crashed", String(message));
+    } catch (e) {
+        // dialog may be unavailable before app ready
     }
-    if (extraTtys) {
-        Object.keys(extraTtys).forEach(key => {
-            if (extraTtys[key] !== null) {
-                extraTtys[key].close();
-            }
-        });
+    if (daemon && daemon.child && !daemon.child.killed) {
+        try { daemon.child.kill(); } catch (e) {}
     }
     process.exit(1);
-});
+}
+
+process.on("uncaughtException", e => crash(e && e.stack ? e.stack : e));
 
 signale.start(`Starting eDEX-UI v${app.getVersion()}`);
-signale.info(`With Node ${process.versions.node} and Electron ${process.versions.electron}`);
-signale.info(`Renderer is Chrome ${process.versions.chrome}`);
+signale.info(`With Electron ${process.versions.electron} and Chrome ${process.versions.chrome}`);
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -29,176 +47,143 @@ if (!gotLock) {
 
 signale.time("Startup");
 
-const electron = require("electron");
-const ipc = electron.ipcMain;
-const path = require("path");
-const url = require("url");
-const fs = require("fs");
-const which = require("which");
-const Terminal = require("./classes/terminal.class.js").Terminal;
-const ipcService = require("./services/ipc.service.js");
-const pluginsService = require("./services/plugins.service.js");
-const gpuService = require("./services/gpu.service.js");
-const netService = require("./services/net.service.js");
-const secretsService = require("./services/secrets.service.js");
-
-ipc.on("log", (e, type, content) => {
-    signale[type](content);
-});
-
-var win, tty, extraTtys;
-const settingsFile = path.join(electron.app.getPath("userData"), "settings.json");
-const shortcutsFile = path.join(electron.app.getPath("userData"), "shortcuts.json");
-const lastWindowStateFile = path.join(electron.app.getPath("userData"), "lastWindowState.json");
-const themesDir = path.join(electron.app.getPath("userData"), "themes");
-const innerThemesDir = path.join(__dirname, "assets/themes");
-const kblayoutsDir = path.join(electron.app.getPath("userData"), "keyboards");
-const innerKblayoutsDir = path.join(__dirname, "assets/kb_layouts");
-const fontsDir = path.join(electron.app.getPath("userData"), "fonts");
-const innerFontsDir = path.join(__dirname, "assets/fonts");
+const userData = app.getPath("userData");
+const lastWindowStateFile = path.join(userData, "lastWindowState.json");
 
 // Unset proxy env variables to avoid connection problems on the internal websockets
-// See #222
 if (process.env.http_proxy) delete process.env.http_proxy;
 if (process.env.https_proxy) delete process.env.https_proxy;
 
-// Bypass GPU acceleration blocklist, trading a bit of stability for a great deal of performance, mostly on Linux
+// Bypass GPU acceleration blocklist, trading a bit of stability for a great deal of performance
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("enable-gpu-rasterization");
 app.commandLine.appendSwitch("enable-video-decode");
 
-// Fix userData folder not setup on Windows
 try {
-    fs.mkdirSync(electron.app.getPath("userData"));
-    signale.info(`Created config dir at ${electron.app.getPath("userData")}`);
-} catch(e) {
-    signale.info(`Base config dir is ${electron.app.getPath("userData")}`);
-}
-// Create default settings file
-if (!fs.existsSync(settingsFile)) {
-    fs.writeFileSync(settingsFile, JSON.stringify({
-        shell: (process.platform === "win32") ? "powershell.exe" : "bash",
-        shellArgs: '',
-        cwd: electron.app.getPath("userData"),
-        keyboard: "en-US",
-        autoKeyboardLayout: true,
-        keyboardFollowsSystem: true,
-        theme: "tron",
-        language: "en",
-        termFontSize: 15,
-        audio: true,
-        audioVolume: 1.0,
-        disableFeedbackAudio: false,
-        clockHours: 24,
-        pingAddr: "1.1.1.1",
-        port: 3000,
-        nointro: false,
-        nocursor: false,
-        forceFullscreen: true,
-        allowWindowed: false,
-        excludeThreadsFromToplist: true,
-        hideDotfiles: false,
-        fsListView: false,
-        layout: {
-            left: ["clock", "sysinfo", "hardwareInspector", "cpuinfo", "ramwatcher", "toplist"],
-            right: ["netstat", "globe", "conninfo", "gpuinfo", "diskusage", "thermals"]
-        },
-        experimentalGlobeFeatures: false,
-        experimentalFeatures: false,
-        performanceMode: false,
-        globeMode: "live"
-    }, "", 4));
-    signale.info(`Default settings written to ${settingsFile}`);
-}
-// Create default shortcuts file
-if (!fs.existsSync(shortcutsFile)) {
-    fs.writeFileSync(shortcutsFile, JSON.stringify([
-        { type: "app", trigger: "Ctrl+Shift+C", action: "COPY", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+V", action: "PASTE", enabled: true },
-        { type: "app", trigger: "Ctrl+Tab", action: "NEXT_TAB", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+Tab", action: "PREVIOUS_TAB", enabled: true },
-        { type: "app", trigger: "Ctrl+X", action: "TAB_X", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+S", action: "SETTINGS", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+K", action: "SHORTCUTS", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+F", action: "FUZZY_SEARCH", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+L", action: "FS_LIST_VIEW", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+H", action: "FS_DOTFILES", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+P", action: "KB_PASSMODE", enabled: true },
-        { type: "app", trigger: "Ctrl+Shift+I", action: "DEV_DEBUG", enabled: false },
-        { type: "app", trigger: "Ctrl+Shift+F5", action: "DEV_RELOAD", enabled: true },
-        { type: "shell", trigger: "Ctrl+Shift+Alt+Space", action: "neofetch", linebreak: true, enabled: false }
-    ], "", 4));
-    signale.info(`Default keymap written to ${shortcutsFile}`);
-}
-//Create default window state file
-if(!fs.existsSync(lastWindowStateFile)) {
-    fs.writeFileSync(lastWindowStateFile, JSON.stringify({
-        useFullscreen: true
-    }, "", 4));
-    signale.info(`Default last window state written to ${lastWindowStateFile}`);
+    fs.mkdirSync(userData);
+    signale.info(`Created config dir at ${userData}`);
+} catch (e) {
+    signale.info(`Base config dir is ${userData}`);
 }
 
-// Copy default themes & keyboard layouts & fonts
-signale.pending("Mirroring internal assets...");
-try {
-    fs.mkdirSync(themesDir);
-} catch(e) {
-    // Folder already exists
-}
-fs.readdirSync(innerThemesDir).forEach(e => {
-    fs.writeFileSync(path.join(themesDir, e), fs.readFileSync(path.join(innerThemesDir, e), {encoding:"utf-8"}));
-});
-try {
-    fs.mkdirSync(kblayoutsDir);
-} catch(e) {
-    // Folder already exists
-}
-fs.readdirSync(innerKblayoutsDir).forEach(e => {
-    fs.writeFileSync(path.join(kblayoutsDir, e), fs.readFileSync(path.join(innerKblayoutsDir, e), {encoding:"utf-8"}));
-});
-try {
-    fs.mkdirSync(fontsDir);
-} catch(e) {
-    // Folder already exists
-}
-fs.readdirSync(innerFontsDir).forEach(e => {
-    const source = path.join(innerFontsDir, e);
-    // Fonts may be grouped in subfolders (e.g. fonts/eva for the Evangelion mode):
-    // mirror them recursively. The renderer loads the EVA fonts straight from the
-    // app assets, so a missing mirror never breaks the visual mode.
-    const target = path.join(fontsDir, e);
-    if (fs.statSync(source).isDirectory()) {
-        try {
-            fs.mkdirSync(target, { recursive: true });
-            fs.readdirSync(source).forEach(child => {
-                const childSource = path.join(source, child);
-                if (fs.statSync(childSource).isFile()) {
-                    fs.writeFileSync(path.join(target, child), fs.readFileSync(childSource));
-                }
-            });
-        } catch (e) {
-            signale.warn(`Could not mirror font folder ${e}: ${e.message}`);
-        }
-        return;
+function daemonPath() {
+    const exe = process.platform === "win32" ? "edexd.exe" : "edexd";
+    if (app.isPackaged) {
+        return path.join(process.resourcesPath, "edexd", exe);
     }
-    fs.writeFileSync(target, fs.readFileSync(source));
-});
-
-// Version history logging
-const versionHistoryPath = path.join(electron.app.getPath("userData"), "versions_log.json");
-var versionHistory = fs.existsSync(versionHistoryPath) ? require(versionHistoryPath) : {};
-var version = app.getVersion();
-if (typeof versionHistory[version] === "undefined") {
-	versionHistory[version] = {
-		firstSeen: Date.now(),
-		lastSeen: Date.now()
-	};
-} else {
-	versionHistory[version].lastSeen = Date.now();
+    return path.join(__dirname, "..", "backend", "target", "release", exe);
 }
-fs.writeFileSync(versionHistoryPath, JSON.stringify(versionHistory, 0, 2), {encoding:"utf-8"});
 
-function createWindow(settings) {
+function examplesDir() {
+    if (app.isPackaged) {
+        return path.join(process.resourcesPath, "app.asar.unpacked", "plugins", "examples");
+    }
+    return path.join(__dirname, "plugins", "examples");
+}
+
+// Starts the Rust backend and resolves with the handshake { port, token }.
+function startDaemon() {
+    return new Promise((resolve, reject) => {
+        const token = crypto.randomBytes(32).toString("hex");
+        const exe = daemonPath();
+        const args = [
+            "--port", "0",
+            "--token", token,
+            "--data-dir", userData,
+            "--assets-dir", path.join(__dirname, "assets"),
+            "--version", app.getVersion(),
+            "--parent-pid", String(process.pid)
+        ];
+        const examples = examplesDir();
+        if (fs.existsSync(examples)) args.push("--examples-dir", examples);
+
+        signale.pending("Starting edexd backend...");
+        let child;
+        try {
+            child = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+        } catch (e) {
+            return reject(new Error(`Could not start backend (${exe}): ${e.message}`));
+        }
+
+        let settled = false;
+        const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            try { child.kill(); } catch (e) {}
+            reject(new Error("The eDEX-UI backend did not start in time."));
+        }, 15000);
+
+        const rl = readline.createInterface({ input: child.stdout });
+        rl.on("line", line => {
+            if (!settled) {
+                try {
+                    const msg = JSON.parse(line);
+                    if (msg && msg.event === "ready" && msg.port) {
+                        settled = true;
+                        clearTimeout(timer);
+                        resolve({ child, port: msg.port, token, exe });
+                        return;
+                    }
+                } catch (e) {
+                    // not the handshake line
+                }
+            }
+            signale.info(`[edexd] ${line}`);
+        });
+        child.stderr.on("data", chunk => {
+            String(chunk).split(/\r?\n/).filter(Boolean).forEach(line => signale.info(line));
+        });
+        child.on("error", err => {
+            if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                reject(new Error(`Could not start backend (${exe}): ${err.message}`));
+            }
+        });
+        child.on("exit", (code, signal) => {
+            signale.error(`Backend exited (code ${code}, signal ${signal})`);
+            if (quitting) return;
+            if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                reject(new Error(`The eDEX-UI backend exited during startup (code ${code}).`));
+                return;
+            }
+            daemon = null;
+            app.quit();
+        });
+    });
+}
+
+// One-shot RPC to the daemon before the window exists (currently the window-local
+// copy of the renderer creates its own WebSocket through backend/client.js).
+function rpcOnce(port, token, method, params) {
+    return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`);
+        const timer = setTimeout(() => {
+            try { ws.terminate(); } catch (e) {}
+            reject(new Error(`Backend request timed out: ${method}`));
+        }, 8000);
+        ws.on("open", () => {
+            ws.send(JSON.stringify({ id: 1, method, params: params || {} }));
+        });
+        ws.on("message", raw => {
+            let msg;
+            try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+            if (msg.id !== 1) return;
+            clearTimeout(timer);
+            ws.close();
+            if (msg.error) reject(new Error(`Backend error: ${msg.error}`));
+            else resolve(msg.result);
+        });
+        ws.on("error", err => {
+            clearTimeout(timer);
+            reject(new Error(`Backend connection failed: ${err.message}`));
+        });
+    });
+}
+
+function createWindow(settings, bootstrap) {
     signale.info("Creating window...");
 
     let lastWindowState = {};
@@ -208,7 +193,7 @@ function createWindow(settings) {
         lastWindowState = {};
     }
 
-    const displays = electron.screen.getAllDisplays();
+    const displays = require("electron").screen.getAllDisplays();
     const sameBounds = (a, b) => a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
     let display = null;
     if (lastWindowState.displayId !== undefined && lastWindowState.displayId !== null) {
@@ -223,12 +208,12 @@ function createWindow(settings) {
         display = displays[settings.monitor] || null;
     }
     if (!display && lastWindowState.displayBounds) {
-        display = electron.screen.getDisplayNearestPoint({
+        display = require("electron").screen.getDisplayNearestPoint({
             x: lastWindowState.displayBounds.x + Math.round(lastWindowState.displayBounds.width / 2),
             y: lastWindowState.displayBounds.y + Math.round(lastWindowState.displayBounds.height / 2)
         }) || null;
     }
-    if (!display) display = electron.screen.getPrimaryDisplay();
+    if (!display) display = require("electron").screen.getPrimaryDisplay();
 
     const allowWindowed = settings.allowWindowed === true;
     const wantFullscreen = settings.forceFullscreen === true || !allowWindowed || lastWindowState.useFullscreen !== false;
@@ -251,7 +236,7 @@ function createWindow(settings) {
         fullscreen: wantFullscreen,
         autoHideMenuBar: true,
         frame: settings.allowWindowed || false,
-        backgroundColor: '#000000',
+        backgroundColor: "#000000",
         webPreferences: {
             devTools: true,
             preload: path.join(__dirname, "preload.js"),
@@ -267,14 +252,13 @@ function createWindow(settings) {
     });
 
     win.loadURL(url.format({
-        pathname: path.join(__dirname, 'ui.html'),
-        protocol: 'file:',
+        pathname: path.join(__dirname, "ui.html"),
+        protocol: "file:",
         slashes: true
     }));
 
     ipcService.attachWindowEvents(win, lastWindowStateFile);
 
-    // Renderer diagnostics
     win.webContents.on("did-fail-load", (event, code, description, validatedURL) => {
         signale.error(`[renderer] did-fail-load ${code} ${description} ${validatedURL}`);
     });
@@ -301,179 +285,52 @@ function createWindow(settings) {
     if (!wantFullscreen && lastWindowState.isMaximized) {
         win.maximize();
     }
-
-    signale.watch("Waiting for frontend connection...");
 }
 
-app.on('ready', async () => {
-    signale.pending(`Loading settings file...`);
-    let settings = require(settingsFile);
-    signale.pending(`Resolving shell path...`);
-    settings.shell = await which(settings.shell).catch(e => { throw(e) });
-    signale.info(`Shell found at ${settings.shell}`);
-    signale.success(`Settings loaded!`);
-
-    if (!require("fs").existsSync(settings.cwd)) throw new Error("Configured cwd path does not exist.");
-
-    // See #366
-    let cleanEnv = await require("shell-env")(settings.shell).catch(e => { throw e; });
-
-    Object.assign(cleanEnv, {
-        TERM: "xterm-256color",
-        COLORTERM: "truecolor",
-        TERM_PROGRAM: "eDEX-UI",
-        TERM_PROGRAM_VERSION: app.getVersion()
-    }, settings.env);
-
-    signale.pending(`Creating new terminal process on port ${settings.port || '3000'}`);
-    tty = new Terminal({
-        role: "server",
-        shell: settings.shell,
-        params: settings.shellArgs || '',
-        cwd: settings.cwd,
-        env: cleanEnv,
-        port: settings.port || 3000
-    });
-    signale.success(`Terminal back-end initialized!`);
-    tty.onclosed = (code, signal) => {
-        tty.ondisconnected = () => {};
-        signale.complete("Terminal exited", code, signal);
-        app.quit();
-    };
-    tty.onopened = () => {
-        signale.success("Connected to frontend!");
+app.on("ready", async () => {
+    try {
+        const started = await startDaemon();
+        daemon = { child: started.child };
+        const wsUrl = `ws://127.0.0.1:${started.port}/?token=${started.token}`;
+        signale.success("Backend daemon is ready");
+        const configBootstrap = await rpcOnce(started.port, started.token, "config.bootstrap");
+        const settings = configBootstrap.settings || {};
+        const bootstrap = {
+            wsUrl,
+            version: app.getVersion(),
+            argv: process.argv,
+            platform: process.platform,
+            versions: {
+                electron: process.versions.electron,
+                chrome: process.versions.chrome,
+                node: process.versions.node
+            },
+            paths: configBootstrap.paths,
+            settings,
+            shortcuts: configBootstrap.shortcuts || [],
+            themes: configBootstrap.themes || {},
+            keyboards: configBootstrap.keyboards || {},
+            fonts: configBootstrap.fonts || [],
+            overrides: configBootstrap.overrides || {},
+            username: (() => { try { return require("os").userInfo().username; } catch (e) { return null; } })()
+        };
+        signale.success("Settings loaded from edexd");
+        ipcService.register({ bootstrap, lastWindowStateFile });
+        createWindow(settings, bootstrap);
         signale.timeEnd("Startup");
-    };
-    tty.onresized = (cols, rows) => {
-        signale.info("Resized TTY to ", cols, rows);
-    };
-    tty.ondisconnected = () => {
-        signale.error("Lost connection to frontend");
-        signale.watch("Waiting for frontend connection...");
-    };
-
-    // Support for multithreaded systeminformation calls
-    process.env.EDEX_PERFORMANCE = settings.performanceMode === true ? "1" : "0";
-    signale.pending("Starting multithreaded calls controller...");
-    require("./_multithread.js");
-
-    ipcService.register({
-        userData: electron.app.getPath("userData"),
-        appDir: __dirname
-    });
-
-    pluginsService.register({
-        ipcMain: ipc,
-        userData: electron.app.getPath("userData"),
-        appDir: __dirname
-    });
-
-    gpuService.register({ ipcMain: ipc });
-    netService.register({ ipcMain: ipc });
-    secretsService.register({
-        ipcMain: ipc,
-        userData: electron.app.getPath("userData")
-    });
-
-    createWindow(settings);
-
-    // Dynamic TTY allocation: tabs are no longer limited to four extra shells.
-    extraTtys = {};
-    const basePort = Number(settings.port || 3000) + 2;
-
-    function allocatePort() {
-        let port = basePort;
-        while (extraTtys[port]) port++;
-        return port;
+    } catch (e) {
+        crash(e && e.message ? e.message : e);
     }
-
-    ipc.on("ttyspawn", (e, arg) => {
-        const port = allocatePort();
-        signale.pending(`Creating new TTY process on port ${port}`);
-
-        let term;
-        try {
-            term = new Terminal({
-                role: "server",
-                shell: settings.shell,
-                params: settings.shellArgs || '',
-                cwd: tty.tty._cwd || settings.cwd,
-                env: cleanEnv,
-                port: port
-            });
-        } catch (error) {
-            signale.error(`Failed to create TTY on port ${port}`, error);
-            e.sender.send("ttyspawn-reply", "ERROR: " + (error.message || error));
-            return;
-        }
-        signale.success(`New terminal back-end initialized at ${port}`);
-
-        term.onclosed = (code, signal) => {
-            term.ondisconnected = () => {};
-            term.wss.close();
-            signale.complete(`TTY exited at ${port}`, code, signal);
-            extraTtys[term.port] = null;
-            term = null;
-        };
-        term.onopened = pid => {
-            signale.success(`TTY ${port} connected to frontend (process PID ${pid})`);
-        };
-        term.onresized = () => {};
-        term.ondisconnected = () => {
-            term.onclosed = () => {};
-            term.close();
-            term.wss.close();
-            extraTtys[term.port] = null;
-            term = null;
-        };
-
-        extraTtys[port] = term;
-        e.sender.send("ttyspawn-reply", "SUCCESS: " + port);
-    });
-
-    ipc.handle("edex:terminal:close", (e, port) => {
-        const term = extraTtys[port];
-        if (!term) return false;
-
-        try {
-            term.onclosed = () => {};
-            term.close();
-            term.wss.close();
-        } catch (error) {
-            signale.error(`Failed to close TTY at ${port}`, error);
-        }
-
-        extraTtys[port] = null;
-        return true;
-    });
-
-    // Backend support for theme and keyboard hotswitch lives in services/ipc.service.js.
 });
 
-app.on('web-contents-created', (e, contents) => {
-    // Prevent creating more than one window
-    contents.on('new-window', (e, url) => {
-        e.preventDefault();
-        shell.openExternal(url);
-    });
-
-    // Prevent loading something else than the UI
-    contents.on('will-navigate', (e, url) => {
-        if (url !== contents.getURL()) e.preventDefault();
-    });
+app.on("will-quit", () => {
+    quitting = true;
+    if (daemon && daemon.child && !daemon.child.killed) {
+        try { daemon.child.kill(); } catch (e) {}
+    }
+    daemon = null;
 });
 
-app.on('window-all-closed', () => {
-    signale.info("All windows closed");
+app.on("window-all-closed", () => {
     app.quit();
-});
-
-app.on('before-quit', () => {
-    tty.close();
-    Object.keys(extraTtys).forEach(key => {
-        if (extraTtys[key] !== null) {
-            extraTtys[key].close();
-        }
-    });
-    signale.complete("Shutting down...");
 });

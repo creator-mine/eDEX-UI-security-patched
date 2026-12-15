@@ -2,7 +2,6 @@ class FilesystemDisplay {
     constructor(opts) {
         if (!opts.parentId) throw "Missing options";
 
-        const fs = window.edex.fs;
         const path = window.edex.path;
         this.cwd = [];
         this.cwd_path = null;
@@ -289,25 +288,24 @@ class FilesystemDisplay {
         this.readDevices = async () => {
             if (this.failed === true) return false;
 
-            let blocks = await window.si.blockDevices();
+            const info = await window.edex.system.info();
+            let blocks = (info && info.disks) || [];
             let devices = [];
             blocks.forEach(block => {
-                if (fs.existsSync(block.mount)) {
-                    let type = (block.type === "rom") ? "rom" : "disk";
-                    if (block.removable && block.type !== "rom") {
-                        type = "usb";
-                    }
-
-                    // Windows volume labels can arrive with replacement characters
-                    // when the OEM codepage can't be decoded; fall back to the drive.
-                    const label = (block.label || "").includes("\uFFFD") ? "" : block.label;
-
-                    devices.push({
-                        name: (label !== "") ? `${label} (${block.name})` : `${block.mount} (${block.name})`,
-                        type,
-                        path: block.mount
-                    });
+                let type = (block.type === "rom") ? "rom" : "disk";
+                if (block.removable && block.type !== "rom") {
+                    type = "usb";
                 }
+
+                // Windows volume labels can arrive with replacement characters
+                // when the OEM codepage can't be decoded; fall back to the drive.
+                const label = (block.label || "").includes("\uFFFD") ? "" : (block.label || "");
+
+                devices.push({
+                    name: (label !== "") ? `${label} (${block.name})` : `${block.mount} (${block.name})`,
+                    type,
+                    path: block.mount
+                });
             });
 
             this.render(devices, true);
@@ -530,16 +528,17 @@ class FilesystemDisplay {
             this.space_bar.text.innerHTML = "Calculating available space...";
             this.space_bar.bar.removeAttribute("value");
 
-            window.si.fsSize().catch(() => {
-                this.space_bar.text.innerHTML = "Could not calculate mountpoint usage.";
-                this.space_bar.bar.value = 100;
-            }).then(d => {
+            window.edex.telemetry.snapshot(["disks"]).then(snapshot => {
+                const d = (snapshot && snapshot.disks && snapshot.disks.fsSize) || [];
                 d.forEach(fsBlock => {
                     if (path.startsWith(fsBlock.mount)) {
                         this.fsBlock = fsBlock;
                     }
                 });
                 this.renderDiskUsage(this.fsBlock);
+            }).catch(() => {
+                this.space_bar.text.innerHTML = "Could not calculate mountpoint usage.";
+                this.space_bar.bar.value = 100;
             });
         };
 

@@ -110,7 +110,15 @@ class PluginHost {
             registerCommand: definition => this.registerCommand(plugin, definition),
             getSettings: () => window.edex.plugins.getSettings(plugin.id),
             setSettings: data => window.edex.plugins.setSettings(plugin.id, data),
-            systeminfo: permissions.has("systeminfo") ? window.edex.si : undefined,
+            // Domain API 3.0: plugins no longer poll systeminformation directly.
+            // They subscribe to telemetry topics and fetch static system info.
+            telemetry: permissions.has("systeminfo") ? {
+                snapshot: topics => window.edex.telemetry.snapshot(topics),
+                subscribe: (topics, callback) => window.edex.telemetry.subscribe(topics, callback)
+            } : undefined,
+            system: permissions.has("systeminfo") ? {
+                info: () => window.edex.system.info()
+            } : undefined,
             netstat: permissions.has("network") ? window.edex.netstat : undefined,
             net: permissions.has("network") ? {
                 fetch: request => window.edex.net.fetch(request),

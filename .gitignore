@@ -42,3 +42,6 @@ jspm_packages
 dist
 prebuild-src
 src/node_modules
+
+# Rust backend build output
+backend/target

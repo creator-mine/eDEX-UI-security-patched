@@ -8,18 +8,19 @@ class DiskUsage {
             <div id="mod_diskusage_list"></div>
         </div>`;
 
-        this.update();
-        this.updater = setInterval(() => this.update(), window.edexPoll(5000));
+        // Push subscription for the `disks` telemetry topic.
+        this.unsubscribe = window.edex.telemetry.subscribe(["disks"], snapshot => {
+            if (snapshot.disks) this.update(snapshot.disks);
+        });
     }
 
-    async update() {
+    update(data) {
         try {
-            const [fsSize, fsStats] = await Promise.all([
-                window.si.fsSize(),
-                window.si.fsStats().catch(() => null)
-            ]);
+            const fsSize = data.fsSize;
+            const fsStats = data.fsStats;
 
             const list = document.getElementById("mod_diskusage_list");
+            if (!list) return;
             if (!fsSize || fsSize.length === 0) {
                 list.innerHTML = `<small>${window.t("widget.noDisks", "No disks detected")}</small>`;
                 return;
@@ -40,7 +41,7 @@ class DiskUsage {
             const io = document.getElementById("mod_diskusage_io");
             if (io) {
                 if (fsStats && (fsStats.rx_sec != null || fsStats.wx_sec != null)) {
-                    io.innerText = ` · R ${window.prettyBytes(fsStats.rx_sec || 0)}/s W ${window.prettyBytes(fsStats.wx_sec || 0)}/s`;
+                    io.innerText = ` • R ${window.prettyBytes(fsStats.rx_sec || 0)}/s W ${window.prettyBytes(fsStats.wx_sec || 0)}/s`;
                 } else {
                     io.innerText = "";
                 }
@@ -51,7 +52,7 @@ class DiskUsage {
     }
 
     destroy() {
-        clearInterval(this.updater);
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

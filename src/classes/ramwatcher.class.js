@@ -28,17 +28,13 @@ class RAMwatcher {
         this.points = Array.from(document.querySelectorAll("div.mod_ramwatcher_point"));
         this.shuffleArray(this.points);
 
-        // Init updaters
-        this.currentlyUpdating = false;
-        this.updateInfo();
-        this.infoUpdater = setInterval(() => {
-            this.updateInfo();
-        }, window.edexPoll(1500));
+        // Push subscription for the `mem` telemetry topic.
+        this.unsubscribe = window.edex.telemetry.subscribe(["mem"], snapshot => {
+            if (snapshot.mem) this.updateInfo(snapshot.mem);
+        });
     }
-    updateInfo() {
-        if (this.currentlyUpdating) return;
-        this.currentlyUpdating = true;
-        window.si.mem().then(data => {
+    updateInfo(data) {
+        try {
             const total = data.total || 0;
             if (!total) throw new Error("RAM Watcher Error: Bad memory values");
 
@@ -74,17 +70,18 @@ class RAMwatcher {
 
             let usedSwapGiB = Math.round(((data.swapused || 0)/1073742000)*10)/10;
             document.getElementById("mod_ramwatcher_swaptext").innerText = `${usedSwapGiB} GiB`;
-        }).catch(e => {
+        } catch (e) {
             console.warn(e);
-        }).finally(() => {
-            this.currentlyUpdating = false;
-        });
+        }
     }
     shuffleArray(array) {
         for (let i = array.length - 1; i > 0; i--) {
             let j = Math.floor(Math.random() * (i + 1));
             [array[i], array[j]] = [array[j], array[i]];
         }
+    }
+    destroy() {
+        if (this.unsubscribe) this.unsubscribe();
     }
 }
 

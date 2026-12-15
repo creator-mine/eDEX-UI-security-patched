@@ -1,5 +1,5 @@
 // EVA HUD: a "synchronization monitor" module for the Evangelion visual mode.
-// Telemetry is real (systeminformation, same shared cache as the other widgets);
+// Telemetry is real (pushed cpu + mem snapshots from edexd);
 // the presentation is the vanilla port of EVA-UI's Sync Block parts in EvaUI.
 class EvaHud {
     constructor(parentId) {
@@ -17,11 +17,14 @@ class EvaHud {
 
         this.render();
 
+        this.last = { cpu: null, mem: null };
         this.refreshCpuInfo();
-        // Give the systeminformation workers a moment after startup, then poll.
-        this.startupTimer = setTimeout(() => this.update(), 1500);
-        this.timer = setInterval(() => this.update(), window.edexPoll(1000));
-        this.update();
+        // Push subscription: cpu + mem snapshots update the HUD (no polling).
+        this.unsubscribe = window.edex.telemetry.subscribe(["cpu", "mem"], snapshot => {
+            if (snapshot.cpu) this.last.cpu = snapshot.cpu;
+            if (snapshot.mem) this.last.mem = snapshot.mem;
+            if (this.last.cpu && this.last.mem) this.update();
+        });
     }
 
     // eDEX-UI modules append themselves with `parent.innerHTML += ...`; every
@@ -113,12 +116,12 @@ class EvaHud {
         if (this.state) this.apply(this.state);
     }
 
-    // si.cpu() can be slow on first start; never block the live readouts on it.
+    // Static CPU info can be slow on first start; never block the live readouts on it.
     refreshCpuInfo() {
         if (this.cpuInfo) return Promise.resolve(this.cpuInfo);
         if (!this.cpuInfoPromise) {
-            this.cpuInfoPromise = window.si.cpu().then(info => {
-                this.cpuInfo = { cores: info && info.cores ? info.cores : 0 };
+            this.cpuInfoPromise = window.edex.system.info().then(info => {
+                this.cpuInfo = { cores: info && info.cpu && info.cpu.cores ? info.cpu.cores : 0 };
                 return this.cpuInfo;
             }).catch(() => {
                 this.cpuInfoPromise = null;
@@ -150,7 +153,7 @@ class EvaHud {
         this.scope.setState({ load: state.loadValue, state: state.phase });
     }
 
-    async update() {
+    update() {
         // A later sibling module may have re-created the column DOM (innerHTML +=).
         if (!this.container || !this.container.isConnected) this.render();
 
@@ -158,18 +161,16 @@ class EvaHud {
 
         try {
             this.refreshCpuInfo();
-            const [load, mem] = await Promise.all([
-                window.si.currentLoad(),
-                window.si.mem()
-            ]);
+            const load = this.last.cpu;
+            const mem = this.last.mem;
 
-            if (!load || typeof load.currentLoad !== "number") return;
+            if (!load || typeof load.load !== "number") return;
 
             // The column could have been re-rendered while we were waiting.
             if (!this.container || !this.container.isConnected) this.render();
 
             const cores = this.cpuInfo ? this.cpuInfo.cores : 0;
-            const loadValue = Math.min(100, Math.max(0, load.currentLoad));
+            const loadValue = Math.min(100, Math.max(0, load.load));
             const syncValue = Math.max(0, 100 - loadValue);
             const tone = loadValue > this.alertLoad ? "alert" : loadValue > this.warnLoad ? "warn" : "ok";
             const phase = tone === "alert" ? "out" : tone === "warn" ? "drift" : "lock";
@@ -215,8 +216,7 @@ class EvaHud {
     }
 
     destroy() {
-        clearTimeout(this.startupTimer);
-        clearInterval(this.timer);
+        if (this.unsubscribe) this.unsubscribe();
         if (this.container && this.container.parentNode) this.container.parentNode.removeChild(this.container);
     }
 }

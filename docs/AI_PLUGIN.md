@@ -21,7 +21,7 @@ Click **Open chat** in the widget, or run **Open AI assistant** from the command
 | OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
 | Custom | any OpenAI-compatible `/v1` endpoint | provider-specific |
 
-- **API key** is only needed for remote providers. It is stored with Electron `safeStorage` (DPAPI on Windows) and never written in plain text.
+- **API key** is only needed for remote providers. It is encrypted by `edexd` with Windows DPAPI and never written in plain text.
 - **System prompt** and **temperature** are saved per plugin.
 - Click **Save settings** after changing the configuration.
 - **Models** loads the provider's model list (when the provider is running) and fills the model datalist.
@@ -46,8 +46,8 @@ Start the local server in LM Studio, select **LM Studio**, keep `http://localhos
 
 ## How it works
 
-- The plugin uses `api.net.fetch()` — an HTTP proxy in the main process. The renderer CSP does not need to allow external connections.
-- API keys use `api.secrets`, backed by Electron `safeStorage`.
+- The plugin uses `api.net.fetch()` — an HTTP proxy in the edexd backend. The renderer CSP does not need to allow external connections.
+- API keys use `api.secrets`, encrypted by `edexd` with Windows DPAPI.
 - Chat history is kept in memory for the current UI session.
 
 ## Permissions
