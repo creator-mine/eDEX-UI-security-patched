@@ -320,5 +320,19 @@
     "palette.listview": "Вид списка файлов",
     "palette.noCommands": "Нет команд",
     "palette.themePrefix": "Тема",
-    "widget.memoryUsage": "{used} / {total} GiB"
+    "widget.memoryUsage": "{used} / {total} GiB",
+    "widget.evaHud.title": "СИНХРОНИЗАЦИЯ",
+    "widget.evaHud.sync": "СИНХРО",
+    "widget.evaHud.load": "ЗАГРУЗКА",
+    "widget.evaHud.mem": "ПАМЯТЬ",
+    "widget.evaHud.cores": "ЯДРА",
+    "widget.evaHud.coresCount": "{count} ЯДЕР",
+    "widget.evaHud.threshold": "ПОРОГ {value}%",
+    "widget.evaHud.scope": "ОСЦИЛЛОСКОП CPU",
+    "widget.evaHud.scopeAria": "Осциллограф загрузки CPU",
+    "widget.evaHud.nominal": "НОРМА",
+    "widget.evaHud.warn": "ВНИМАНИЕ",
+    "widget.evaHud.alert": "КРИТИЧНО",
+    "widget.evaHud.standby": "ОЖИДАНИЕ",
+    "widget.evaHud.overload": "ПЕРЕГРУЗКА"
 }

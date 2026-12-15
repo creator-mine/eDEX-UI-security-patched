@@ -1,0 +1,1057 @@
+/* ============================================================================
+ * EVANGELION VISUAL MODE for eDEX-UI
+ *
+ * A native, React-free restyle of eDEX-UI after EVA-UI
+ * (https://www.ff.bio/ui/evangelion, MIT License, by spaces_sc):
+ * amber/vermilion/cel-mint on a warm black ground, condensed telop caps with
+ * kanji tags, 2px instrument frames, hazard stripes, halation, stepped blinks.
+ *
+ * Activated by theme JSON files that carry "eva": "original" | "modern" | "mono"
+ * and "css": ["evangelion.css", "eva_hud.css"] (see assets/themes/evangelion*.json).
+ * The theme JSON supplies the palette to the rest of eDEX-UI (terminal, globe,
+ * xterm colors); this file overrides the tokens and the shell chrome.
+ *
+ * Only loaded while Eva mode is active, so other themes are untouched.
+ * ========================================================================== */
+
+/* ---- bundled OFL fonts (latin subsets for display/condensed/mono, latin +
+       cyrillic for the Geist family used by Modern and Mono) ---------------- */
+@font-face {
+    font-family: "Barlow Condensed";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/eva/eva-barlow-condensed-500.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Barlow Condensed";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/eva/eva-barlow-condensed-700.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Share Tech Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/eva/eva-share-tech-mono-400.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "League Gothic";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/eva/eva-league-gothic-400.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Geist";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/eva/eva-geist-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Geist";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/eva/eva-geist-cyrillic.woff2") format("woff2");
+    unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+    font-family: "Geist Mono";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/eva/eva-geist-mono-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Geist Mono";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/eva/eva-geist-mono-cyrillic.woff2") format("woff2");
+    unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* ============================================================================
+ * 1 - TOKENS
+ * Original (amber) is the default. Modern and Mono mirror the three EVA-UI
+ * themes: same geometry, different colour/type/finish.
+ * ========================================================================== */
+html.eva-mode {
+    --eu-bg: #060405;
+    --eu-surface: #0b0607;
+    --eu-surface-2: #12090a;
+    --eu-accent: #f08724;
+    --eu-accent-ink: #060405;
+    --eu-border: rgba(240, 135, 36, 0.5);
+    --eu-border-soft: rgba(240, 135, 36, 0.24);
+    --eu-ink: #f4e8dc;
+    --eu-muted: rgba(244, 232, 220, 0.62);
+    --eu-mint: #5ee39b;
+    --eu-alert: #e31c18;
+    --eu-alert-lift: #4a0700;
+    --eu-blue: #4c96ff;
+    --eu-glow: 0 0 12px rgba(240, 135, 36, 0.42);
+    --eu-alert-glow: 0 0 14px rgba(227, 28, 24, 0.55);
+    --eu-text-glow: 0 0 10px rgba(240, 135, 36, 0.5);
+    --eu-tint: rgba(240, 135, 36, 0.1);
+    --eu-grid: rgba(240, 135, 36, 0.2);
+    --eu-grid-strong: rgba(240, 135, 36, 0.45);
+    --eu-seg-off: #1b0d08;
+    --eu-ok: #5ee39b;
+    --eu-lock: #f3d76a;
+    --eu-drift: #f08724;
+    --eu-beat: 500ms;
+    --eu-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    --eva-telop: "Barlow Condensed", "United Sans Medium", "Arial Narrow", sans-serif;
+    --eva-mono: "Share Tech Mono", "Fira Mono", Consolas, monospace;
+    --eva-display: "League Gothic", "Barlow Condensed", "United Sans Medium", sans-serif;
+    --eva-jp: "Yu Mincho", "Yu Gothic", "MS Gothic", "SimSun", serif;
+
+    /* eDEX-UI variables: Latin uses the EVA-UI faces, Cyrillic falls back to
+       the bundled United Sans, so Russian text stays readable and condensed. */
+    --font_main: "Barlow Condensed", "United Sans Medium", "Arial Narrow", sans-serif;
+    --font_main_light: "Barlow Condensed", "United Sans Light", "United Sans Medium", sans-serif;
+    --font_mono: "Share Tech Mono", "Fira Mono", Consolas, monospace;
+    --color_black: #060405;
+    --color_light_black: #0b0607;
+    --color_grey: #12090a;
+}
+
+html.eva-mode[data-eva="modern"] {
+    --eu-bg: #09090b;
+    --eu-surface: #0f0f12;
+    --eu-surface-2: #18181b;
+    --eu-accent: #d5b465;
+    --eu-accent-ink: #09090b;
+    --eu-border: rgba(255, 255, 255, 0.15);
+    --eu-border-soft: rgba(255, 255, 255, 0.1);
+    --eu-ink: #fafafa;
+    --eu-muted: #9f9fa9;
+    --eu-mint: #9f9fa9;
+    --eu-alert: #e0361c;
+    --eu-alert-lift: #09090b;
+    --eu-blue: #5a69c4;
+    --eu-glow: none;
+    --eu-alert-glow: none;
+    --eu-text-glow: none;
+    --eu-tint: rgba(213, 180, 101, 0.07);
+    --eu-grid: rgba(255, 255, 255, 0.08);
+    --eu-grid-strong: rgba(255, 255, 255, 0.2);
+    --eu-seg-off: #27272a;
+    --eu-ok: #d5b465;
+    --eu-lock: #8a733f;
+    --eu-drift: #d5b465;
+
+    --eva-telop: "Geist", "United Sans Medium", "Segoe UI", sans-serif;
+    --eva-mono: "Geist Mono", "Fira Mono", Consolas, monospace;
+    --eva-display: "Geist", "United Sans Medium", "Segoe UI", sans-serif;
+    --font_main: "Geist", "United Sans Medium", "Segoe UI", sans-serif;
+    --font_main_light: "Geist", "United Sans Light", "Segoe UI", sans-serif;
+    --font_mono: "Geist Mono", "Fira Mono", Consolas, monospace;
+    --color_light_black: #0f0f12;
+    --color_grey: #18181b;
+}
+
+html.eva-mode[data-eva="mono"] {
+    --eu-bg: #0a0a0a;
+    --eu-surface: #0e0e0e;
+    --eu-surface-2: #171717;
+    --eu-accent: #e9e9e9;
+    --eu-accent-ink: #0a0a0a;
+    --eu-border: rgba(255, 255, 255, 0.16);
+    --eu-border-soft: rgba(255, 255, 255, 0.1);
+    --eu-ink: #ffffff;
+    --eu-muted: #a1a1a1;
+    --eu-mint: #a1a1a1;
+    --eu-alert: #ffffff;
+    --eu-alert-lift: #0a0a0a;
+    --eu-blue: #b4b4b4;
+    --eu-glow: none;
+    --eu-alert-glow: none;
+    --eu-text-glow: none;
+    --eu-tint: rgba(255, 255, 255, 0.05);
+    --eu-grid: rgba(255, 255, 255, 0.07);
+    --eu-grid-strong: rgba(255, 255, 255, 0.18);
+    --eu-seg-off: #262626;
+    --eu-ok: #c8c8c8;
+    --eu-lock: #b4b4b4;
+    --eu-drift: #e9e9e9;
+
+    --eva-telop: "Geist", "United Sans Medium", "Segoe UI", sans-serif;
+    --eva-mono: "Geist Mono", "Fira Mono", Consolas, monospace;
+    --eva-display: "Geist", "United Sans Medium", "Segoe UI", sans-serif;
+    --font_main: "Geist", "United Sans Medium", "Segoe UI", sans-serif;
+    --font_main_light: "Geist", "United Sans Light", "Segoe UI", sans-serif;
+    --font_mono: "Geist Mono", "Fira Mono", Consolas, monospace;
+    --color_light_black: #0e0e0e;
+    --color_grey: #171717;
+}
+
+/* ============================================================================
+ * 2 - GROUND: warm black, HUD grid, scanlines, vignette, hazard edge
+ * ========================================================================== */
+html.eva-mode,
+html.eva-mode body {
+    background-color: var(--eu-bg);
+}
+
+html.eva-mode ::selection {
+    background-color: var(--eu-accent);
+    color: var(--eu-accent-ink);
+    text-shadow: none;
+}
+
+html.eva-mode body.solidBackground {
+    background-color: var(--eu-bg);
+    background-image:
+        radial-gradient(ellipse at 50% 42%, transparent 46%, rgba(0, 0, 0, 0.62) 100%),
+        linear-gradient(rgba(var(--color_r), var(--color_g), var(--color_b), 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--color_r), var(--color_g), var(--color_b), 0.045) 1px, transparent 1px),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px);
+    background-size: 100% 100%, 4.6vh 4.6vh, 4.6vh 4.6vh, 100% 3px;
+    background-position: center, center, center, center;
+    background-attachment: fixed;
+}
+
+/* hazard tape along the top edge of the screen */
+html.eva-mode body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0.28vh;
+    z-index: 50;
+    pointer-events: none;
+    background: repeating-linear-gradient(-45deg, var(--eu-accent) 0 0.7vh, transparent 0.7vh 1.4vh);
+    opacity: 0.85;
+}
+
+html.eva-mode ::-webkit-scrollbar {
+    width: 0.5vh;
+}
+
+html.eva-mode ::-webkit-scrollbar-track {
+    background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.08);
+    border: 0;
+}
+
+html.eva-mode ::-webkit-scrollbar-thumb {
+    background: var(--eu-accent);
+    box-shadow: var(--eu-glow);
+}
+
+/* ============================================================================
+ * 3 - SECTION TITLE STRIPS
+ * ========================================================================== */
+html.eva-mode section > h3.title:first-child {
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    font-size: 1vh;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--eu-accent);
+    border-bottom: 1px solid var(--eu-border);
+    padding: 0 1.2vh;
+    text-shadow: var(--eu-text-glow);
+    white-space: nowrap;
+}
+
+html.eva-mode section > h3.title:first-child > p:first-child {
+    color: var(--eu-accent);
+}
+
+html.eva-mode section > h3.title:first-child > p:last-child {
+    color: var(--eu-muted);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+}
+
+html.eva-mode section > h3.title:first-child > p:first-child::after {
+    font-family: var(--eva-jp);
+    font-weight: 800;
+    letter-spacing: 0;
+    opacity: 0.8;
+}
+
+html.eva-mode section#mod_column_left > h3.title > p:first-child::after { content: " 系統"; }
+html.eva-mode section#mod_column_right > h3.title > p:first-child::after { content: " 通信"; }
+html.eva-mode section#main_shell > h3.title > p:first-child::after { content: " 主殻"; }
+
+html.eva-mode section > h3.title:first-child::before {
+    content: "";
+    display: inline-block;
+    width: 0.5vh;
+    height: 0.5vh;
+    border: 0;
+    background: var(--eu-accent);
+    box-shadow: var(--eu-glow);
+    position: relative;
+    left: -0.55vh;
+    bottom: 0.14vh;
+}
+
+html.eva-mode section > h3.title:first-child::after {
+    border-right: 1px solid var(--eu-border);
+    right: -1.05vh;
+    bottom: -0.3vh;
+    height: 0.5vh;
+}
+
+/* ============================================================================
+ * 4 - SIDE COLUMN MODULES: instrument plates
+ * ========================================================================== */
+html.eva-mode section.mod_column > div {
+    position: relative;
+    box-sizing: border-box;
+    border-top: 1px solid var(--eu-border) !important;
+    border-left: 2px solid var(--eu-accent) !important;
+    margin: 0 0 0.3vh 0;
+    padding-left: 0.8vh;
+    padding-right: 0.7vh;
+    background-color: var(--eu-surface);
+    background-image:
+        linear-gradient(var(--eu-accent), var(--eu-accent)),
+        linear-gradient(var(--eu-accent), var(--eu-accent)),
+        linear-gradient(90deg, var(--eu-tint), transparent 60%);
+    background-size: 0.75vh 0.16vh, 0.16vh 0.75vh, 100% 100%;
+    background-position: right top, right top, left top;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 2vh rgba(var(--color_r), var(--color_g), var(--color_b), 0.05);
+}
+
+/* the legacy corner ticks were absolutely unreliable once modules got padding */
+html.eva-mode section.mod_column > div::before,
+html.eva-mode section.mod_column > div::after {
+    display: none !important;
+}
+
+html.eva-mode section.mod_column > div#mod_evaHud {
+    border-left: 0 !important;
+    border-top: 0 !important;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    margin-bottom: 0.45vh;
+    /* the column's staggered fade-in would leave a re-rendered HUD at opacity 0 */
+    opacity: 1 !important;
+    animation: none !important;
+}
+
+/* module headers: kana plate + tracked uppercase */
+html.eva-mode div#mod_cpuinfo_innercontainer > h1:first-child,
+html.eva-mode div#mod_ramwatcher_inner > h1:first-child,
+html.eva-mode div#mod_netstat_inner > h1:first-child,
+html.eva-mode div#mod_conninfo h1:first-child,
+html.eva-mode div#mod_globe h1:first-child,
+html.eva-mode div#mod_toplist h1:first-child,
+html.eva-mode div#mod_gpuinfo > h1,
+html.eva-mode div#mod_diskusage > h1:first-child,
+html.eva-mode div#mod_thermals > h1:first-child {
+    box-sizing: border-box;
+    padding-left: 0.5vh;
+    border-left: 0.45vh solid var(--eu-accent);
+    color: var(--eu-accent);
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-shadow: var(--eu-text-glow);
+}
+
+html.eva-mode div#mod_gpuinfo > h1 {
+    padding-left: 0.45vh;
+}
+
+/* keep inline header neighbors where the original layout expects them */
+html.eva-mode div#mod_cpuinfo_innercontainer > h1:first-child > i,
+html.eva-mode div#mod_ramwatcher_inner > h1:first-child > i,
+html.eva-mode div#mod_netstat_inner > h1:first-child > i,
+html.eva-mode div#mod_conninfo h1 > i,
+html.eva-mode div#mod_globe h1 > i,
+html.eva-mode div#mod_toplist h1 > i,
+html.eva-mode div#mod_toplist h1 > small,
+html.eva-mode div#mod_conninfo i,
+html.eva-mode div#mod_globe i {
+    font-family: var(--eva-mono);
+    letter-spacing: 0.02em;
+    text-shadow: none;
+    opacity: 0.55;
+}
+
+/* generic value/label tone inside modules */
+html.eva-mode section.mod_column > div h2 {
+    font-family: var(--font_main);
+    letter-spacing: 0.06em;
+}
+
+/* --- clock: big display numerals in amber ------------------------------- */
+html.eva-mode div#mod_clock h1 {
+    font-family: var(--eva-display);
+    font-weight: 400;
+    font-size: 5vh;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    color: var(--eu-accent);
+    text-shadow: var(--eu-text-glow);
+}
+
+html.eva-mode div#mod_clock span {
+    width: 2.15vh;
+    margin: 0 0.1vh;
+}
+
+html.eva-mode div#mod_clock em {
+    width: 1.25vh;
+    margin: 0 0.12vh;
+    opacity: 0.55;
+}
+
+html.eva-mode[data-eva="modern"] div#mod_clock h1,
+html.eva-mode[data-eva="mono"] div#mod_clock h1 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+html.eva-mode[data-eva="modern"] div#mod_clock span,
+html.eva-mode[data-eva="mono"] div#mod_clock span {
+    width: 2.45vh;
+}
+
+/* --- sysinfo / hardware inspector ---------------------------------------- */
+html.eva-mode div#mod_sysinfo {
+    border-top-color: var(--eu-border) !important;
+}
+
+html.eva-mode div#mod_sysinfo h1 {
+    font-family: var(--eva-telop);
+    letter-spacing: 0.12em;
+}
+
+html.eva-mode div#mod_hardwareInspector_inner > div > h1 {
+    color: var(--eu-muted);
+    font-family: var(--eva-telop);
+    letter-spacing: 0.1em;
+    font-size: 1.15vh;
+    opacity: 1;
+}
+
+html.eva-mode div#mod_hardwareInspector_inner > div > h2 {
+    font-family: var(--eva-mono);
+    font-size: 1.15vh;
+    opacity: 0.85;
+}
+
+/* --- cpu charts: dashed rails become instrument grid --------------------- */
+html.eva-mode div#mod_cpuinfo canvas,
+html.eva-mode div#mod_conninfo canvas {
+    border-top: 1px dashed var(--eu-border-soft);
+    border-bottom: 1px dashed var(--eu-border-soft);
+}
+
+html.eva-mode div#mod_cpuinfo canvas {
+    box-shadow: inset 0 0 12px rgba(var(--color_r), var(--color_g), var(--color_b), 0.08);
+}
+
+html.eva-mode div#mod_conninfo canvas#mod_conninfo_canvas_top {
+    border-bottom: none;
+    border-top: 1px dashed var(--eu-border-soft);
+}
+
+html.eva-mode div#mod_conninfo canvas#mod_conninfo_canvas_bottom {
+    border-top: 1px solid var(--eu-border);
+    margin-top: -1px;
+}
+
+/* --- keep the left column clear of the filesystem header ------------------ */
+html.eva-mode div#mod_ramwatcher {
+    padding-top: 0.45vh;
+}
+
+html.eva-mode div#mod_ramwatcher_pointmap {
+    padding-top: 0.35vh;
+    margin-bottom: 0.5vh;
+}
+
+html.eva-mode div#mod_toplist {
+    padding-top: 0.45vh;
+    padding-bottom: 0.25vh;
+}
+
+html.eva-mode table#mod_toplist_table {
+    margin-top: -0.25vh;
+}
+
+html.eva-mode table#mod_toplist_table td {
+    font-size: 1.32vh;
+    line-height: 1.12;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Geist is wider than the condensed faces: keep the column captions clear of the title */
+html.eva-mode[data-eva="modern"] div#mod_toplist h1,
+html.eva-mode[data-eva="mono"] div#mod_toplist h1 {
+    letter-spacing: 0.03em;
+}
+
+html.eva-mode[data-eva="modern"] div#mod_toplist h1 > i,
+html.eva-mode[data-eva="mono"] div#mod_toplist h1 > i {
+    font-size: 1.05vh;
+    letter-spacing: 0;
+    opacity: 0.7;
+}
+
+html.eva-mode[data-eva="modern"] table#mod_toplist_table td,
+html.eva-mode[data-eva="mono"] table#mod_toplist_table td {
+    font-size: 1.2vh;
+    line-height: 1.15;
+}
+
+/* --- memory point map ----------------------------------------------------- */
+html.eva-mode div.mod_ramwatcher_point.active {
+    box-shadow: 0 0 0.45vh rgba(var(--color_r), var(--color_g), var(--color_b), 0.75);
+}
+
+html.eva-mode div.mod_ramwatcher_point.available { opacity: 0.34; }
+html.eva-mode div.mod_ramwatcher_point.free { opacity: 0.1; }
+
+/* --- segmented progress bars (EVA-UI level cells) ------------------------ */
+html.eva-mode .gpu-row progress,
+html.eva-mode .disk-row progress,
+html.eva-mode progress#mod_ramwatcher_swapbar,
+html.eva-mode div#fs_space_bar > progress {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    border-right: 0;
+    box-shadow: none;
+}
+
+html.eva-mode .gpu-row progress,
+html.eva-mode .disk-row progress {
+    height: 0.75vh;
+}
+
+html.eva-mode .gpu-row progress::-webkit-progress-bar,
+html.eva-mode .disk-row progress::-webkit-progress-bar,
+html.eva-mode progress#mod_ramwatcher_swapbar::-webkit-progress-bar,
+html.eva-mode div#fs_space_bar > progress::-webkit-progress-bar {
+    background: repeating-linear-gradient(90deg, rgba(var(--color_r), var(--color_g), var(--color_b), 0.18) 0 0.5vh, transparent 0.5vh 0.75vh);
+    height: 0.72vh;
+    position: relative;
+    top: 0;
+    border: 0;
+}
+
+html.eva-mode .gpu-row progress::-webkit-progress-value,
+html.eva-mode .disk-row progress::-webkit-progress-value,
+html.eva-mode progress#mod_ramwatcher_swapbar::-webkit-progress-value,
+html.eva-mode div#fs_space_bar > progress::-webkit-progress-value {
+    background: repeating-linear-gradient(90deg, var(--eu-accent) 0 0.5vh, transparent 0.5vh 0.75vh);
+    height: 0.72vh;
+    position: relative;
+    top: 0;
+    bottom: 0;
+    box-shadow: var(--eu-glow);
+    transition: width 0.4s var(--eu-ease-out);
+}
+
+html.eva-mode div#fs_space_bar > progress {
+    height: 2.2vh;
+}
+
+html.eva-mode div#fs_space_bar > progress::after {
+    background: var(--eu-accent);
+    top: 0.5vh;
+    height: 1.5vh;
+}
+
+/* --- toplist: tactical table --------------------------------------------- */
+html.eva-mode table#mod_toplist_table td {
+    font-family: var(--eva-mono);
+    letter-spacing: 0;
+}
+
+html.eva-mode table#mod_toplist_table th,
+html.eva-mode table#mod_toplist_table tr:first-child td {
+    font-family: var(--eva-telop);
+    color: var(--eu-muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+/* ============================================================================
+ * 5 - MAIN SHELL / TERMINAL TABS
+ * ========================================================================== */
+html.eva-mode section#main_shell {
+    --aug-border: 0.2vh;
+    --aug-border-bg: var(--eu-accent);
+    --aug-border-opacity: 0.9;
+    background: var(--eu-surface);
+    box-shadow:
+        0 0 2.4vh rgba(var(--color_r), var(--color_g), var(--color_b), 0.16),
+        inset 0 0 6vh rgba(var(--color_r), var(--color_g), var(--color_b), 0.05);
+}
+
+html.eva-mode[data-eva="modern"] section#main_shell,
+html.eva-mode[data-eva="mono"] section#main_shell {
+    --aug-border: 0.16vh;
+    --aug-border-bg: var(--eu-border);
+    --aug-border-opacity: 1;
+    box-shadow: none;
+}
+
+/* the tab strip replaces the shell's title strip in this mode */
+html.eva-mode section#main_shell > h3.title {
+    display: none !important;
+}
+
+html.eva-mode ul#main_shell_tabs {
+    border-bottom: 2px solid var(--eu-accent);
+    border-radius: 0;
+    background: linear-gradient(180deg, var(--eu-surface-2), var(--eu-surface));
+    align-items: stretch;
+}
+
+html.eva-mode ul#main_shell_tabs > li {
+    transform: none;
+    background: transparent;
+    color: var(--eu-muted);
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    font-size: 0.9vh;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    padding-top: 0.55vh;
+    padding-bottom: 0.35vh;
+    border-left: 0;
+    border-right: 1px solid var(--eu-border-soft);
+    transition: background 0.12s linear, color 0.12s linear;
+}
+
+html.eva-mode ul#main_shell_tabs > li:not(.tab-new) {
+    max-width: 26em;
+}
+
+html.eva-mode ul#main_shell_tabs > li > p {
+    transform: none;
+}
+
+html.eva-mode ul#main_shell_tabs > li:not(.active):hover {
+    background: var(--eu-tint);
+    color: var(--eu-accent);
+}
+
+html.eva-mode ul#main_shell_tabs > li.active {
+    background: var(--eu-accent);
+    color: var(--eu-accent-ink);
+    transform: none;
+    font-weight: 700;
+    z-index: 1;
+    box-shadow: var(--eu-glow);
+    text-shadow: none;
+}
+
+html.eva-mode ul#main_shell_tabs > li.tab-new {
+    color: var(--eu-accent);
+    font-weight: 700;
+}
+
+html.eva-mode .tab-close {
+    transform: translateY(-50%);
+}
+
+html.eva-mode[data-eva="modern"] ul#main_shell_tabs > li,
+html.eva-mode[data-eva="mono"] ul#main_shell_tabs > li {
+    font-weight: 600;
+    letter-spacing: 0.1em;
+}
+
+/* ============================================================================
+ * 6 - ON-SCREEN KEYBOARD: key caps with halation
+ * ========================================================================== */
+html.eva-mode div.keyboard_key {
+    border-radius: 0.15vh;
+    border: 1px solid rgba(var(--color_r), var(--color_g), var(--color_b), 0.18);
+    background: linear-gradient(180deg, rgba(var(--color_r), var(--color_g), var(--color_b), 0.055) 0%, rgba(var(--color_r), var(--color_g), var(--color_b), 0.015) 60%, rgba(0, 0, 0, 0.22) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition: background 0.08s linear, border-color 0.08s linear, box-shadow 0.08s linear;
+}
+
+html.eva-mode[data-eva="modern"] div.keyboard_key,
+html.eva-mode[data-eva="mono"] div.keyboard_key {
+    border-color: var(--eu-border);
+    background: var(--eu-surface);
+    box-shadow: none;
+}
+
+html.eva-mode div.keyboard_key > h1,
+html.eva-mode div.keyboard_key > h4,
+html.eva-mode div.keyboard_row > .keyboard_key:last-child > *,
+html.eva-mode div.keyboard_row > .keyboard_key:first-child > *,
+html.eva-mode div.keyboard_row:not(:nth-child(4)) > .keyboard_key:last-child > *,
+html.eva-mode div.keyboard_row > .keyboard_key:first-child > *,
+html.eva-mode div.keyboard_row:last-child > .keyboard_key > *,
+html.eva-mode div.keyboard_row:nth-child(4) > .keyboard_key:nth-last-child(2) > *,
+html.eva-mode div.keyboard_row:last-child > .keyboard_key:nth-last-child(-n+3) > * {
+    font-family: var(--eva-mono);
+    font-weight: 400;
+    font-size: 2.05vh;
+}
+
+html.eva-mode div.keyboard_key > h2,
+html.eva-mode div.keyboard_key > h3,
+html.eva-mode div.keyboard_key > h5 {
+    font-family: var(--eva-mono);
+    font-size: 1.15vh;
+    opacity: 0.55;
+}
+
+html.eva-mode section#keyboard[data-is-shift-on="true"] > div.keyboard_row > div.keyboard_key > h2:not(:empty),
+html.eva-mode section#keyboard[data-is-caps-lck-on="true"] > div.keyboard_row > div.keyboard_key > h2:not(:empty),
+html.eva-mode section#keyboard[data-is-fn-on="true"] > div.keyboard_row > div.keyboard_key > h4:not(:empty) {
+    font-family: var(--eva-mono);
+    font-weight: 400;
+    font-size: 2.05vh;
+    opacity: 1;
+}
+
+html.eva-mode div.keyboard_key#keyboard_spacebar,
+html.eva-mode div.keyboard_row#row_1 > div.keyboard_enter,
+html.eva-mode div.keyboard_row#row_2 > div.keyboard_enter {
+    border: 1px solid var(--eu-border);
+    border-radius: 0.15vh;
+}
+
+html.eva-mode div.keyboard_row#row_1 > div.keyboard_enter {
+    border-bottom-right-radius: 0.15vh;
+}
+
+html.eva-mode div.keyboard_row#row_2 > div.keyboard_enter {
+    border-top-left-radius: 0.15vh;
+    border-top: 1px solid var(--eu-border);
+}
+
+html.eva-mode div.keyboard_row#row_2 > div.keyboard_enter:active,
+html.eva-mode div.keyboard_row#row_2 > div.keyboard_enter.active {
+    border-top: 1px solid var(--eu-accent);
+}
+
+html.eva-mode section#keyboard:not([data-password-mode="true"]) div.keyboard_key:active,
+html.eva-mode section#keyboard:not([data-password-mode="true"]) div.keyboard_key.active {
+    border-color: var(--eu-accent);
+    background: var(--eu-accent);
+    box-shadow: var(--eu-glow);
+}
+
+html.eva-mode section#keyboard:not([data-password-mode="true"]) div.keyboard_key.active > *,
+html.eva-mode section#keyboard:not([data-password-mode="true"]) div.keyboard_key:active > * {
+    color: var(--eu-accent-ink) !important;
+    opacity: 1;
+}
+
+html.eva-mode section#keyboard:not([data-password-mode="true"]) div.keyboard_key.active > svg,
+html.eva-mode section#keyboard:not([data-password-mode="true"]) div.keyboard_key:active > svg {
+    fill: var(--eu-accent-ink) !important;
+}
+
+/* ============================================================================
+ * 7 - FILESYSTEM
+ * ========================================================================== */
+html.eva-mode div#fs_disp_container > * {
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    transition: background 0.12s linear, border-color 0.12s linear;
+}
+
+html.eva-mode div#fs_disp_container > *:hover {
+    background: var(--eu-tint);
+    border-color: var(--eu-border-soft);
+}
+
+html.eva-mode div#fs_disp_container > * > h3 {
+    font-family: var(--font_main_light);
+    letter-spacing: 0.04em;
+}
+
+html.eva-mode div#fs_disp_container.disks {
+    border: 1px solid var(--eu-accent);
+    background: var(--eu-surface);
+    box-shadow: inset 0 0 3vh rgba(var(--color_r), var(--color_g), var(--color_b), 0.06);
+}
+
+html.eva-mode section#filesystem.list-view > div#fs_disp_container:not(.disks) > div:hover {
+    background: var(--eu-tint);
+}
+
+/* ============================================================================
+ * 8 - MODALS, SETTINGS, THEME EDITOR, COMMAND PALETTE
+ * ========================================================================== */
+html.eva-mode div.modal_popup {
+    background: var(--eu-surface);
+    border-color: var(--eu-accent);
+    color: var(--eu-ink);
+    --aug-border: 0.2vh;
+    --aug-border-bg: var(--eu-accent);
+    --aug-inset: 4px;
+    --aug-inset-bg: var(--eu-surface);
+    box-shadow: 0 0 4vh rgba(0, 0, 0, 0.75), var(--eu-glow);
+}
+
+html.eva-mode[data-eva="modern"] div.modal_popup,
+html.eva-mode[data-eva="mono"] div.modal_popup {
+    --aug-inset-bg: var(--eu-surface-2);
+    background: var(--eu-surface-2);
+    box-shadow: 0 0 4vh rgba(0, 0, 0, 0.75);
+}
+
+html.eva-mode div.modal_popup > h1 {
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    font-size: 2.5vh;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--eu-accent);
+    text-shadow: var(--eu-text-glow);
+    border-bottom: 1px solid var(--eu-border);
+    padding-bottom: 0.6vh;
+    margin-bottom: 1.4vh;
+}
+
+html.eva-mode div.modal_popup > h1 i {
+    font-family: var(--eva-mono);
+    font-size: 1.15vh;
+    font-style: normal;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    opacity: 0.6;
+}
+
+html.eva-mode div.modal_popup > h5 {
+    font-family: var(--eva-mono);
+    font-size: 1.4vh;
+    line-height: 1.5;
+    color: var(--eu-ink);
+}
+
+html.eva-mode div.modal_popup button {
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    font-size: 1.3vh;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--eu-accent);
+    background: transparent;
+    border: 1.5px solid var(--eu-accent);
+    border-radius: 0;
+    padding: 0.6vh 1vh 0.5vh;
+    margin-left: 0.7vh;
+    transition: background 0.12s linear, color 0.12s linear, box-shadow 0.12s linear;
+}
+
+html.eva-mode div.modal_popup button:hover {
+    background: var(--eu-accent);
+    color: var(--eu-accent-ink);
+    box-shadow: var(--eu-glow);
+    text-shadow: none;
+}
+
+html.eva-mode[data-eva="modern"] div.modal_popup button,
+html.eva-mode[data-eva="mono"] div.modal_popup button {
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+/* tables inside dialogs (settings, shortcuts, plugin manager) */
+html.eva-mode div.modal_popup table,
+html.eva-mode div.modal_popup table th,
+html.eva-mode div.modal_popup table td {
+    border: 1px solid var(--eu-border-soft);
+    border-collapse: collapse;
+}
+
+html.eva-mode div.modal_popup table th {
+    background: rgba(var(--color_r), var(--color_g), var(--color_b), 0.12);
+    color: var(--eu-accent);
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    font-size: 1.35vh;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+html.eva-mode div.modal_popup table td {
+    font-family: var(--font_main_light);
+    font-size: 1.45vh;
+    line-height: 1.35;
+}
+
+html.eva-mode div.modal_popup table#settingsEditor thead th {
+    background: var(--eu-accent);
+    color: var(--eu-accent-ink);
+}
+
+html.eva-mode div.modal_popup table#settingsEditor td:first-child {
+    color: var(--eu-ink);
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html.eva-mode div.modal_popup table#settingsEditor td:nth-child(2) {
+    color: var(--eu-muted);
+}
+
+html.eva-mode table.shortcutsHelp td:first-child {
+    color: var(--eu-accent);
+    font-family: var(--eva-telop);
+    letter-spacing: 0.08em;
+}
+
+/* dialog inputs */
+html.eva-mode div.modal_popup td input:not([type="checkbox"]):not([type="radio"]),
+html.eva-mode div.modal_popup td select,
+html.eva-mode div.modal_popup #themeEditor input:not([type="checkbox"]):not([type="radio"]),
+html.eva-mode div.modal_popup #themeEditor select,
+html.eva-mode div.modal_popup input[type="text"],
+html.eva-mode div.modal_popup input[type="search"],
+html.eva-mode div.modal_popup input[type="number"],
+html.eva-mode div.modal_popup input[type="password"],
+html.eva-mode div.modal_popup input:not([type]),
+html.eva-mode div.modal_popup textarea {
+    background: var(--eu-bg);
+    color: var(--eu-ink);
+    border: 1px solid var(--eu-border);
+    border-radius: 0;
+    box-shadow: none;
+    font-family: var(--eva-mono);
+    font-size: 1.3vh;
+    letter-spacing: 0;
+    padding: 0.45vh 0.5vh;
+    box-sizing: border-box;
+}
+
+html.eva-mode div.modal_popup td select,
+html.eva-mode div.modal_popup #themeEditor select {
+    cursor: pointer;
+}
+
+html.eva-mode div.modal_popup td input:not([type="checkbox"]):not([type="radio"]):focus,
+html.eva-mode div.modal_popup td select:focus,
+html.eva-mode div.modal_popup #themeEditor input:focus,
+html.eva-mode div.modal_popup #themeEditor select:focus,
+html.eva-mode div.modal_popup input[type="text"]:focus,
+html.eva-mode div.modal_popup input[type="search"]:focus,
+html.eva-mode div.modal_popup input[type="number"]:focus,
+html.eva-mode div.modal_popup input[type="password"]:focus,
+html.eva-mode div.modal_popup input:not([type]):focus,
+html.eva-mode div.modal_popup textarea:focus,
+html.eva-mode div.modal_popup textarea:active {
+    outline: none !important;
+    background: var(--eu-surface-2);
+    color: var(--eu-ink);
+    border-color: var(--eu-accent);
+    box-shadow: 0 0 0 1px var(--eu-accent), var(--eu-glow);
+}
+
+html.eva-mode div.modal_popup input::placeholder,
+html.eva-mode div.modal_popup textarea::placeholder {
+    color: var(--eu-muted);
+    opacity: 0.7;
+}
+
+html.eva-mode div.modal_popup table#settingsEditor td input[type="checkbox"],
+html.eva-mode div.modal_popup table#settingsEditor td input[type="radio"],
+html.eva-mode div.modal_popup input[type="checkbox"],
+html.eva-mode div.modal_popup input[type="radio"] {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: initial;
+    border: initial;
+    box-shadow: none;
+    accent-color: var(--eu-accent);
+}
+
+html.eva-mode h6#settingsEditorStatus {
+    font-family: var(--eva-mono);
+    font-size: 1.2vh;
+    color: var(--eu-muted);
+}
+
+html.eva-mode .settingsLayoutSlot,
+html.eva-mode #themeEditor .theme-section {
+    border: 1px solid var(--eu-border-soft);
+    background: rgba(0, 0, 0, 0.2);
+}
+
+html.eva-mode .settingsLayoutSlot > legend,
+html.eva-mode #themeEditor .theme-section legend {
+    color: var(--eu-accent);
+    font-family: var(--eva-telop);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0 0.4vh;
+}
+
+html.eva-mode .layout-item span {
+    font-family: var(--font_main_light);
+    font-size: 1.4vh;
+}
+
+html.eva-mode #themeEditor .theme-field > span {
+    font-family: var(--font_main_light);
+    font-size: 1.35vh;
+}
+
+/* command palette: selected row is an EVA-UI accent block */
+html.eva-mode #commandPalette-results li {
+    border-left: 2px solid transparent;
+    font-family: var(--font_main_light);
+    font-size: 1.5vh;
+}
+
+html.eva-mode #commandPalette-results li:hover {
+    background: var(--eu-tint);
+    border-left-color: var(--eu-border);
+}
+
+html.eva-mode #commandPalette-results li.selected {
+    background: var(--eu-accent);
+    color: var(--eu-accent-ink);
+    border-left-color: var(--eu-accent);
+}
+
+/* plugin manager inside a modal */
+html.eva-mode #pluginManager .edex-plugin-error {
+    color: var(--eu-alert);
+    font-family: var(--eva-mono);
+}
+
+/* ============================================================================
+ * 9 - REDUCED MOTION: keep colours, drop movement/blink
+ * ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    html.eva-mode *,
+    html.eva-mode *::before,
+    html.eva-mode *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}

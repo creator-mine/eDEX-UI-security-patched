@@ -83,5 +83,14 @@ window.BUILTIN_MODULES = [
         slot: "right",
         order: 60,
         factory: ({ containerId }) => new Thermals(containerId)
+    },
+    {
+        // Mounted only while an Evangelion theme is active (see _renderer.js initUI).
+        id: "evaHud",
+        name: "EVA HUD (Evangelion)",
+        slot: "right",
+        order: 5,
+        evaOnly: true,
+        factory: ({ containerId }) => new EvaHud(containerId)
     }
 ];

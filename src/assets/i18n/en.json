@@ -1,1 +1,16 @@
-{}
+{
+    "widget.evaHud.title": "SYNCHRONIZATION",
+    "widget.evaHud.sync": "SYNC",
+    "widget.evaHud.load": "LOAD",
+    "widget.evaHud.mem": "MEMORY",
+    "widget.evaHud.cores": "CORES",
+    "widget.evaHud.coresCount": "{count} CORES",
+    "widget.evaHud.threshold": "LIMIT {value}%",
+    "widget.evaHud.scope": "CPU SCOPE",
+    "widget.evaHud.scopeAria": "CPU load oscilloscope",
+    "widget.evaHud.nominal": "NOMINAL",
+    "widget.evaHud.warn": "WARNING",
+    "widget.evaHud.alert": "CRITICAL",
+    "widget.evaHud.standby": "STANDBY",
+    "widget.evaHud.overload": "OVERLOAD"
+}

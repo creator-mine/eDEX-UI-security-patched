@@ -95,10 +95,34 @@ window.edex.keyboards.getOverride().then(layout => {
 
 // Load UI theme
 window._loadTheme = theme => {
+    if (!theme) return;
 
-    if (document.querySelector("style.theming")) {
-        document.querySelector("style.theming").remove();
+    document.querySelectorAll("style.theming, link.theming-asset").forEach(node => node.remove());
+
+    // "EVA mode": themes can request the Evangelion visual layer (see assets/css/evangelion.css).
+    // The JSON only carries the palette and the mode name; the stylesheet is shared by all variants.
+    const root = document.documentElement;
+    const evaVariant = theme.eva ? String(theme.eva).replace(/[^a-z0-9-]/gi, "") : "";
+    root.classList.toggle("eva-mode", Boolean(evaVariant));
+    if (evaVariant) {
+        root.dataset.eva = evaVariant;
+    } else {
+        delete root.dataset.eva;
     }
+    // Live theme previews (theme editor) can leave EVA mode without a reload:
+    // the HUD is only mounted at startup, so hide it while EVA styles are away.
+    const evaHudNode = document.getElementById("mod_evaHud");
+    if (evaHudNode) evaHudNode.style.display = evaVariant ? "" : "none";
+
+    (Array.isArray(theme.css) ? theme.css : []).forEach(file => {
+        const safe = String(file).replace(/[^a-z0-9_.-]/gi, "");
+        if (!safe) return;
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.className = "theming theming-asset";
+        link.href = `assets/css/${safe}`;
+        document.head.appendChild(link);
+    });
 
     // Load fonts
     let mainFont = new FontFace(theme.cssvars.font_main, `url("${window.edex.fonts.url(theme.cssvars.font_main.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
@@ -417,12 +441,18 @@ async function initUI() {
     // Initialize modules through the registry
     debugLog("[init] modules start");
     window.moduleRegistry = new ModuleRegistry();
-    window.moduleRegistry.registerAll(window.BUILTIN_MODULES);
-    window.mods = window.moduleRegistry.mountAll({
+    const evaActive = document.documentElement.classList.contains("eva-mode");
+    window.moduleRegistry.registerAll(window.BUILTIN_MODULES.filter(module => !module.evaOnly || evaActive));
+    const mountContext = {
         settings: window.settings,
         layout: window.settings.layout,
         events: window.edexEvents
-    });
+    };
+    if (evaActive && mountContext.layout && !mountContext.layout.right) mountContext.layout.right = [];
+    if (evaActive && mountContext.layout && !mountContext.layout.right.includes("evaHud")) {
+        mountContext.layout = { ...mountContext.layout, right: ["evaHud", ...mountContext.layout.right] };
+    }
+    window.mods = window.moduleRegistry.mountAll(mountContext);
     window.settings.layout = window.moduleRegistry.layout;
     debugLog("[init] modules done", Object.keys(window.mods).join(","));
 

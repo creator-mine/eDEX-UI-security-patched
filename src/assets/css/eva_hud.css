@@ -1,0 +1,508 @@
+/* ============================================================================
+ * EVA HUD - styles for the EVA-UI telemetry components ported to vanilla JS.
+ *
+ * Class names, markup shape and data-attributes follow EVA-UI
+ * (https://www.ff.bio/ui/evangelion, MIT License, by spaces_sc):
+ *   EvaStatusPlate  .eu-sync-plate
+ *   EvaStatTile     .eu-sync-ro
+ *   EvaLevelBars    .eu-mtr-lb / .eu-life-*
+ *   EvaScope        .eu-sync-scope (SVG)
+ * Two upstream stylesheets were merged and scaled for eDEX-UI's vh-based layout:
+ * evangelion-sync.css, evangelion-meter.css.
+ *
+ * Tokens (--eu-*, --eva-*) come from evangelion.css.
+ * ========================================================================== */
+
+#mod_evaHud {
+    width: 100%;
+    padding: 0;
+}
+
+#mod_evaHud .eu-sync,
+#mod_evaHud .eu-sync-part {
+    --sy-frame: var(--eu-accent);
+    --sy-frame-soft: var(--eu-border);
+    --sy-grid: var(--eu-grid);
+    --sy-grid-strong: var(--eu-grid-strong);
+    --sy-ink: var(--eu-ink);
+    --sy-muted: var(--eu-muted);
+    --sy-bg: var(--eu-surface);
+    --sy-ref: var(--eu-ink);
+    --sy-lock: var(--eu-lock);
+    --sy-drift: var(--eu-drift);
+    --sy-out: var(--eu-alert);
+    --sy-out-ink: var(--eu-alert-lift);
+    --sy-mint: var(--eu-mint);
+    --sy-label: var(--eva-telop), "Barlow Condensed", sans-serif;
+    --sy-num: var(--eva-display), "League Gothic", sans-serif;
+    --sy-mono: var(--eva-mono), monospace;
+    --sy-jp: var(--eva-jp), serif;
+}
+
+#mod_evaHud .eu-sync {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    position: relative;
+    background: var(--sy-bg);
+    border: 2px solid var(--sy-frame);
+    color: var(--sy-ink);
+    font-family: var(--sy-label);
+    box-shadow: var(--eu-glow);
+}
+
+#mod_evaHud .eu-sync *,
+#mod_evaHud .eu-sync *::before,
+#mod_evaHud .eu-sync *::after {
+    box-sizing: border-box;
+}
+
+/* ---- head ---------------------------------------------------------------- */
+#mod_evaHud .eu-sync-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45vh;
+    padding: 0.45vh 0.5vh;
+    border-bottom: 2px solid var(--sy-frame);
+    background: linear-gradient(90deg, var(--eu-tint), transparent 70%);
+    min-width: 0;
+    overflow: hidden;
+}
+
+#mod_evaHud .eu-sync-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35vh;
+    padding: 0.2vh 0.45vh 0.14vh;
+    border: 1.5px solid var(--sy-frame);
+    border-radius: 0.35vh;
+    color: var(--sy-frame);
+    font: 700 1.04vh/1 var(--sy-label);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    text-shadow: var(--eu-text-glow);
+}
+
+#mod_evaHud .eu-sync-title-jp {
+    font: 800 0.92vh/1 var(--sy-jp);
+    letter-spacing: 0.02em;
+}
+
+#mod_evaHud .eu-sync-plate {
+    display: inline-block;
+    margin-left: auto;
+    padding: 0.28vh 0.45vh 0.22vh;
+    border: 1.5px solid currentColor;
+    font: 700 0.98vh/1 var(--sy-label);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+#mod_evaHud .eu-sync-plate i {
+    margin-left: 0.3vh;
+    font: 800 0.86vh/1 var(--sy-jp);
+    font-style: normal;
+}
+
+#mod_evaHud .eu-sync-plate[data-tone="neutral"] { color: var(--sy-muted); }
+#mod_evaHud .eu-sync-plate[data-tone="ok"] { color: var(--sy-mint); }
+#mod_evaHud .eu-sync-plate[data-tone="warn"] { color: var(--sy-drift); }
+#mod_evaHud .eu-sync-plate[data-tone="alert"] {
+    color: var(--sy-out-ink);
+    background: var(--sy-out);
+    border-color: var(--sy-out);
+    box-shadow: var(--eu-alert-glow);
+}
+
+/* stepped blink: on / off, never a fade (same beat as upstream) */
+@keyframes eu-sync-blink {
+    0%, 62% { opacity: 1; }
+    63%, 100% { opacity: 0.22; }
+}
+
+#mod_evaHud .eu-sync-plate[data-tone="alert"] {
+    animation: eu-sync-blink calc(var(--eu-beat, 500ms) * 2) steps(1, end) infinite;
+}
+
+/* ---- readouts ------------------------------------------------------------ */
+#mod_evaHud .eu-sync-readouts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 2px solid var(--sy-frame);
+}
+
+#mod_evaHud .eu-sync-ro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2vh;
+    padding: 0.55vh 0.6vh 0.5vh;
+    min-width: 0;
+}
+
+#mod_evaHud .eu-sync-ro + .eu-sync-ro {
+    border-left: 1px solid var(--sy-frame-soft);
+}
+
+#mod_evaHud .eu-sync-ro-k {
+    color: var(--sy-frame);
+    font: 700 0.82vh/1 var(--sy-label);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#mod_evaHud .eu-sync-ro-k i {
+    margin-left: 0.25vh;
+    font: 800 0.74vh/1 var(--sy-jp);
+    font-style: normal;
+    color: var(--sy-muted);
+}
+
+#mod_evaHud .eu-sync-ro-v {
+    display: flex;
+    align-items: baseline;
+    gap: 0.15vh;
+    color: var(--sy-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+#mod_evaHud .eu-sync-ro-v b {
+    font: 400 2.7vh/1 var(--sy-num);
+    letter-spacing: 0.01em;
+    text-shadow: var(--eu-text-glow);
+}
+
+#mod_evaHud .eu-sync-ro-v small {
+    font: 700 1.05vh/1 var(--sy-label);
+    color: var(--sy-muted);
+}
+
+#mod_evaHud .eu-sync-ro-sub {
+    min-height: 1em;
+    color: var(--sy-muted);
+    font: 400 0.72vh/1.1 var(--sy-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#mod_evaHud .eu-sync-ro[data-tone="ok"] .eu-sync-ro-v { color: var(--sy-mint); }
+#mod_evaHud .eu-sync-ro[data-tone="warn"] .eu-sync-ro-v { color: var(--sy-drift); }
+#mod_evaHud .eu-sync-ro[data-tone="alert"] .eu-sync-ro-v { color: var(--sy-out); }
+
+/* ---- scope --------------------------------------------------------------- */
+#mod_evaHud .eu-sync-scope-wrap {
+    padding: 0.45vh 0.55vh 0.15vh;
+    border-bottom: 2px solid var(--sy-frame);
+}
+
+#mod_evaHud .eu-sync-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+#mod_evaHud .eu-sync-svg text { fill: var(--sy-muted); }
+
+#mod_evaHud .eu-sync-cap {
+    fill: var(--sy-frame) !important;
+    font: 700 12px var(--sy-label);
+    letter-spacing: 0.1em;
+}
+
+#mod_evaHud .eu-sync-cap-jp {
+    font: 800 10px var(--sy-jp);
+    letter-spacing: 0.04em;
+}
+
+#mod_evaHud .eu-sync-num {
+    font: 400 11px var(--sy-mono);
+}
+
+#mod_evaHud .eu-sync-num[data-zero] { fill: var(--sy-ink) !important; }
+
+#mod_evaHud .eu-sync-unit {
+    font: 700 10px var(--sy-label);
+    letter-spacing: 0.1em;
+}
+
+#mod_evaHud .eu-sync-scope-bg { fill: none; }
+
+#mod_evaHud .eu-sync-scope-frame {
+    fill: none;
+    stroke: var(--sy-frame);
+    stroke-width: 1.5;
+}
+
+#mod_evaHud .eu-sync-grid {
+    stroke: var(--sy-grid);
+    stroke-width: 1;
+}
+
+#mod_evaHud .eu-sync-grid[data-zero] {
+    stroke: var(--sy-grid-strong);
+    stroke-width: 1.2;
+}
+
+#mod_evaHud .eu-sync-ref {
+    fill: none;
+    stroke: var(--sy-ref);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    opacity: 0.22;
+}
+
+#mod_evaHud .eu-sync-trace {
+    fill: none;
+    stroke: var(--sy-lock);
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+#mod_evaHud .eu-sync-trace[data-state="drift"] {
+    stroke: var(--sy-drift);
+    stroke-width: 2;
+}
+
+#mod_evaHud .eu-sync-trace[data-state="out"] {
+    stroke: var(--sy-out);
+    stroke-width: 2.2;
+}
+
+/* big alarm plate over the scope, shown only when the channel is out */
+#mod_evaHud .eu-sync-alarm { display: none; }
+#mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm { display: inline; }
+
+#mod_evaHud .eu-sync-alarm rect {
+    fill: var(--sy-out);
+    stroke: var(--sy-out);
+    stroke-width: 2;
+}
+
+#mod_evaHud .eu-sync-alarm text {
+    fill: var(--sy-out-ink) !important;
+    font: 700 19px var(--sy-label);
+    letter-spacing: 0.08em;
+}
+
+#mod_evaHud .eu-sync-alarm .eu-sync-alarm-jp {
+    font: 800 14px var(--sy-jp);
+    letter-spacing: 0.12em;
+}
+
+#mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm {
+    animation: eu-sync-blink calc(var(--eu-beat, 500ms) * 2) steps(1, end) infinite;
+}
+
+/* ---- level bars (EvaLevelBars) ------------------------------------------- */
+#mod_evaHud .eu-sync-lb {
+    padding: 0.5vh 0.6vh 0.6vh;
+}
+
+#mod_evaHud .eu-mtr {
+    --mtr-mint: var(--eu-ok);
+    --mtr-amber: var(--eu-accent);
+    --mtr-red: var(--eu-alert);
+    --mtr-grey: var(--eu-muted);
+    --mtr-c: var(--mtr-mint);
+}
+
+#mod_evaHud .eu-mtr .eu-life-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.8vh;
+    margin-bottom: 0.45vh;
+    color: var(--sy-frame);
+    font: 700 0.8vh/1 var(--sy-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+#mod_evaHud .eu-txt-alert { color: var(--eu-alert) !important; }
+
+#mod_evaHud .eu-mtr-lb {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+#mod_evaHud .eu-mtr-lb-plot {
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0.45vh;
+}
+
+#mod_evaHud .eu-safety-line {
+    position: absolute;
+    inset-inline: -0.2vh;
+    top: auto;
+    height: 2px;
+    background: var(--eu-alert);
+    box-shadow: var(--eu-alert-glow);
+    transform: translateY(50%);
+    pointer-events: none;
+    z-index: 2;
+}
+
+#mod_evaHud .eu-life-segs {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+}
+
+#mod_evaHud .eu-life-seg {
+    height: 0.5vh;
+    background: var(--eu-seg-off);
+}
+
+#mod_evaHud .eu-life-seg[data-lit="true"] { background: var(--mtr-mint); }
+#mod_evaHud .eu-life-seg[data-lit="true"][data-bad="true"] { background: var(--mtr-red); }
+#mod_evaHud .eu-life-seg[data-lit="true"][data-tone="amber"] { background: var(--mtr-amber); }
+#mod_evaHud .eu-life-seg[data-lit="true"][data-tone="grey"] { background: var(--mtr-grey); }
+#mod_evaHud .eu-life-seg[data-lit="true"][data-tone="red"] { background: var(--mtr-red); }
+
+#mod_evaHud .eu-mtr-lb-labels {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0.45vh;
+    margin-top: 0.3vh;
+    text-align: center;
+}
+
+#mod_evaHud .eu-life-lbl {
+    font: 700 0.78vh/1 var(--sy-mono);
+    color: var(--sy-muted);
+}
+
+#mod_evaHud .eu-life-lbl[data-bad="true"] { color: var(--eu-alert); }
+
+/* ---- Modern / Mono: hairline card, Geist, no halation ---------------------- */
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync {
+    border-width: 1.5px;
+    border-color: var(--eu-border);
+    box-shadow: none;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-head,
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-readouts,
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-scope-wrap,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-head,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-readouts,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-scope-wrap {
+    border-bottom-width: 1px;
+    border-bottom-color: var(--eu-border-soft);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-head,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-head {
+    background: none;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-title,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-title {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: var(--eu-ink);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-shadow: none;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-title-jp,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-title-jp {
+    color: var(--eu-muted);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate {
+    padding: 0.3vh 0.5vh 0.24vh;
+    border-width: 1px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate[data-tone="ok"],
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate[data-tone="neutral"],
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate[data-tone="ok"],
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate[data-tone="neutral"] {
+    color: var(--eu-muted);
+    border-color: var(--eu-border);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate[data-tone="warn"],
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate[data-tone="warn"] {
+    border-color: var(--eu-accent);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-ro-k,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-ro-k {
+    color: var(--eu-muted);
+    font-weight: 500;
+    letter-spacing: 0.12em;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-ro-v b {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-shadow: none;
+}
+
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-ro-v b {
+    text-shadow: none;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-cap,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-cap {
+    fill: var(--eu-muted) !important;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-unit,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-unit {
+    font-weight: 500;
+    letter-spacing: 0.12em;
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-life-seg,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-life-seg {
+    background: transparent;
+    border: 1px solid var(--eu-grid-strong);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-life-seg[data-lit="true"],
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-life-seg[data-lit="true"] {
+    border-color: var(--mtr-c, var(--mtr-mint));
+    background: color-mix(in srgb, var(--mtr-mint) 42%, transparent);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-life-seg[data-lit="true"][data-bad="true"],
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-life-seg[data-lit="true"][data-bad="true"] {
+    border-color: var(--mtr-red);
+    background: color-mix(in srgb, var(--mtr-red) 42%, transparent);
+}
+
+html.eva-mode[data-eva="modern"] #mod_evaHud .eu-safety-line,
+html.eva-mode[data-eva="mono"] #mod_evaHud .eu-safety-line {
+    box-shadow: none;
+    height: 1.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #mod_evaHud .eu-sync-plate[data-tone="alert"],
+    #mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm {
+        animation: none;
+    }
+}

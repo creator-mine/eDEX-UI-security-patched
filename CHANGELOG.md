@@ -2,6 +2,20 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.5.0] - 2026-12-15
+
+### Added
+- **Evangelion visual mode** after [EVA-UI](https://www.ff.bio/ui/evangelion) (MIT), ported to vanilla JS/CSS:
+  - three themes selectable in **Settings → theme**: `evangelion` (Original: amber / vermilion / cel-mint with halation), `evangelion-modern` (zinc + Geist, flat square cards) and `evangelion-mono` (zero-hue greys, no glow);
+  - full-shell restyle: HUD grid ground, scanlines, vignette, hazard-tape top edge, kanji title tags, instrument-plate modules, display clock, segmented progress bars, EVA terminal frame and tabs, framed key caps, EVA dialogs / settings / command palette / theme editor / plugin manager;
+  - bundled OFL fonts (Barlow Condensed, Share Tech Mono, League Gothic, Geist, Geist Mono) for offline use; Russian text stays on the bundled United Sans.
+- **EVA HUD module** (`EVA HUD (Evangelion)` in Panel layout, mounted only in EVA themes at the top of the right column):
+  - vanilla ports of EVA-UI's `EvaStatusPlate`, `EvaStatTile`, `EvaScope` and `EvaLevelBars` (`window.EvaUI`);
+  - real telemetry: sync ratio = 100 − CPU load, CPU load, active memory, per-core level bars with an 85% limit line, oscilloscope trace driven by the live load and a stepped-blink overload alarm above 70%.
+- Theme JSON extension: optional `"eva"` variant name and `"css"` asset list applied by `_loadTheme()`; the EVA stylesheets and HUD are not loaded for other themes.
+- `eva` font folder mirroring: `_boot.js` now mirrors subfolders in `assets/fonts` recursively (instead of crashing with `EISDIR`).
+- Russian and English strings for the HUD (`widget.evaHud.*`), docs in `docs/EVANGELION_MODE.md`, attribution in `docs/licenses/EVA-UI-MIT.txt` and `src/assets/fonts/eva/OFL.txt`.
+
 ## [2.4.1] - 2026-12-04
 
 ### Added

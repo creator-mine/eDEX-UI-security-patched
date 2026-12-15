@@ -13,6 +13,7 @@ This repository is a community fork of [eDEX-UI](https://github.com/GitSquared/e
 - **Dynamic terminal tabs**: no 5-tab limit, dynamic port allocation, close/rename, `Ctrl+T`, `Ctrl+Shift+W`, `Ctrl+1..9`.
 - **Command palette**: `Ctrl+Shift+O` — tabs, settings, themes, plugins and plugin commands.
 - **Theme editor**: live preview, save/duplicate/delete themes, `Ctrl+Shift+T`.
+- **Evangelion visual mode**: three EVA-UI-inspired themes (`evangelion`, `evangelion-modern`, `evangelion-mono`), a React-free port of EVA-UI telemetry components and a live `EVA HUD` module. See [docs/EVANGELION_MODE.md](docs/EVANGELION_MODE.md).
 - **RU localization**: `language` setting with English/Russian dictionaries.
 - **node-pty 1.1.0**: N-API prebuilds, so Windows builds no longer need to compile `node-pty`.
 
@@ -82,6 +83,14 @@ See [docs/SHORTCUTS.md](docs/SHORTCUTS.md) for the full list.
 - GPU metrics use one persistent `nvidia-smi` stream; `systeminformation` calls are cached and shared.
 - See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured numbers and details.
 
+## Evangelion visual mode
+
+Pick `evangelion`, `evangelion-modern` or `evangelion-mono` in **Settings → theme**, save and reload the UI. The mode restyles the whole interface after [EVA-UI](https://www.ff.bio/ui/evangelion) (amber/vermilion/cel-mint on warm black, kanji tags, instrument frames, hazard tape, halation; zinc/Geist Modern and flat Mono variants) and mounts an **EVA HUD** module on top of the right column: a synchronization monitor built from vanilla ports of EVA-UI's `EvaStatusPlate`, `EvaStatTile`, `EvaScope` and `EvaLevelBars`, driven by real CPU/RAM telemetry. Other themes are unaffected.
+
+[![Evangelion mode](media/screenshot_evangelion.png)](docs/EVANGELION_MODE.md)
+
+Details, thresholds, the port mapping and licensing notes: [docs/EVANGELION_MODE.md](docs/EVANGELION_MODE.md).
+
 ## Plugins
 
 Plugins live in `%APPDATA%\eDEX-UI\plugins\<id>\` (Windows) or the equivalent userData directory on Linux/macOS.
@@ -115,7 +124,7 @@ A short overview:
 - `src/preload.js` — `contextBridge` API exposed to the renderer as `window.edex`.
 - `src/services/*` — main-process services (settings, filesystem, netstat, GPU, plugins, updates).
 - `src/_renderer.js` — UI bootstrap, tabs, settings, shortcuts.
-- `src/classes/*` — UI modules (clock, CPU, memory, network, globe, filesystem, terminal, theme editor, command palette).
+- `src/classes/*` — UI modules (clock, CPU, memory, network, globe, filesystem, terminal, theme editor, command palette); `evaUi.class.js` + `evaHud.class.js` are the vanilla port of EVA-UI's telemetry components and the EVA HUD module.
 - `src/classes/moduleRegistry.class.js` + `src/modules/manifest.js` — panel registry.
 - `src/classes/pluginHost.class.js` — plugin loader and permission-scoped API.
 - `src/i18n.js` + `src/assets/i18n/*` — localization.
@@ -143,6 +152,7 @@ Please report vulnerabilities according to [SECURITY.md](SECURITY.md).
 - Security-patched fork by [theelderemo](https://github.com/theelderemo).
 - Sound effects by [IceWolf](https://soundcloud.com/iamicewolf).
 - Globe visualization by [Rob "Arscan" Scanlon](https://github.com/arscan).
+- Evangelion visual mode after [EVA-UI](https://www.ff.bio/ui/evangelion) by [spaces_sc](https://x.com/spaces_sc) (MIT); bundled fonts Barlow Condensed, Share Tech Mono, League Gothic, Geist and Geist Mono (SIL OFL 1.1).
 
 ## License
 

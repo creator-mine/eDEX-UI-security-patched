@@ -1,0 +1,46 @@
+{
+    "colors": {
+        "r": 240,
+        "g": 135,
+        "b": 36,
+        "black": "#060405",
+        "light_black": "#0b0607",
+        "grey": "#12090a",
+        "red": "#e31c18",
+        "green": "#5ee39b",
+        "yellow": "#f08724",
+        "blue": "#4c96ff",
+        "magenta": "#e31c18",
+        "cyan": "#5ee39b",
+        "white": "#f4e8dc",
+        "brightBlack": "#4a2a12",
+        "brightRed": "#ff5040",
+        "brightGreen": "#7ff0b4",
+        "brightYellow": "#ffb35e",
+        "brightBlue": "#7cb8ff",
+        "brightMagenta": "#ff5b6e",
+        "brightCyan": "#8ff5c2",
+        "brightWhite": "#fff5ea"
+    },
+    "cssvars": {
+        "font_main": "United Sans Medium",
+        "font_main_light": "United Sans Light"
+    },
+    "terminal": {
+        "fontFamily": "Fira Mono",
+        "cursorStyle": "block",
+        "foreground": "#f4e8dc",
+        "background": "#070405",
+        "cursor": "#f08724",
+        "cursorAccent": "#060405",
+        "selection": "rgba(240,135,36,0.3)"
+    },
+    "globe": {
+        "base": "#3a2412",
+        "marker": "#f08724",
+        "pin": "#5ee39b",
+        "satellite": "#e31c18"
+    },
+    "eva": "original",
+    "css": ["evangelion.css", "eva_hud.css"]
+}

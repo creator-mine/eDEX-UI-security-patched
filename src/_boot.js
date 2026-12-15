@@ -162,7 +162,26 @@ try {
     // Folder already exists
 }
 fs.readdirSync(innerFontsDir).forEach(e => {
-    fs.writeFileSync(path.join(fontsDir, e), fs.readFileSync(path.join(innerFontsDir, e)));
+    const source = path.join(innerFontsDir, e);
+    // Fonts may be grouped in subfolders (e.g. fonts/eva for the Evangelion mode):
+    // mirror them recursively. The renderer loads the EVA fonts straight from the
+    // app assets, so a missing mirror never breaks the visual mode.
+    const target = path.join(fontsDir, e);
+    if (fs.statSync(source).isDirectory()) {
+        try {
+            fs.mkdirSync(target, { recursive: true });
+            fs.readdirSync(source).forEach(child => {
+                const childSource = path.join(source, child);
+                if (fs.statSync(childSource).isFile()) {
+                    fs.writeFileSync(path.join(target, child), fs.readFileSync(childSource));
+                }
+            });
+        } catch (e) {
+            signale.warn(`Could not mirror font folder ${e}: ${e.message}`);
+        }
+        return;
+    }
+    fs.writeFileSync(target, fs.readFileSync(source));
 });
 
 // Version history logging
