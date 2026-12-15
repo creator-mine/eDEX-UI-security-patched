@@ -23,11 +23,59 @@
         </fieldset>`;
     }
 
+    function hexToRgb(value) {
+        const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value || "").trim());
+        if (!match) return null;
+        let hex = match[1];
+        if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+        return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    }
+
+    // EVA themes keep their palette in theme.evaTokens (applied by _loadTheme as
+    // inline CSS variables). Editing it here is the supported way to recolour the
+    // Evangelion mode: duplicate the theme, change the values, save.
+    function evaPaletteSection(theme) {
+        const eva = theme.evaTokens || {};
+        const fields = [
+            ["bg", "Background", "color"],
+            ["surface", "Panel", "color"],
+            ["surface2", "Panel 2", "color"],
+            ["accent", "Accent", "color"],
+            ["accentInk", "Text on accent", "color"],
+            ["ink", "Main text", "color"],
+            ["muted", "Muted text", "text"],
+            ["ok", "Nominal", "color"],
+            ["lock", "Scope trace", "color"],
+            ["drift", "Warning", "color"],
+            ["alert", "Alarm", "color"],
+            ["alertInk", "Text on alarm", "color"],
+            ["blue", "Second series", "color"],
+            ["segOff", "Unlit cell", "color"],
+            ["tint", "Tint (rgba)", "text"],
+            ["grid", "Grid (rgba)", "text"],
+            ["gridStrong", "Strong grid (rgba)", "text"],
+            ["glow", "Glow (box-shadow, none = off)", "text"],
+            ["alertGlow", "Alarm glow", "text"],
+            ["textGlow", "Text glow", "text"]
+        ];
+        return section(window.t("themeEditor.evaPalette", "EVA palette"), fields.map(([key, label, type]) =>
+            themeField(`evaTokens.${key}`, label, eva[key], type)
+        ));
+    }
+
     function buildForm(theme) {
         const colors = theme.colors || {};
         const terminal = theme.terminal || {};
         const globe = theme.globe || {};
         const cssvars = theme.cssvars || {};
+        const isEva = Boolean(theme.eva);
+        const accentSection = isEva
+            ? evaPaletteSection(theme)
+            : section(window.t("themeEditor.accent", "Accent"), [
+                themeField("colors.r", "R", colors.r, "number"),
+                themeField("colors.g", "G", colors.g, "number"),
+                themeField("colors.b", "B", colors.b, "number")
+            ]);
 
         return `<div class="theme-toolbar">
                 <label>${window.t("themeEditor.theme", "Theme")}
@@ -40,11 +88,7 @@
                 </label>
                 <button type="button" onclick="window.themeEditorDuplicate()">${window.t("themeEditor.duplicate", "Duplicate")}</button>
             </div>
-            ${section(window.t("themeEditor.accent", "Accent"), [
-                themeField("colors.r", "R", colors.r, "number"),
-                themeField("colors.g", "G", colors.g, "number"),
-                themeField("colors.b", "B", colors.b, "number")
-            ])}
+            ${accentSection}
             ${section(window.t("themeEditor.uiColors", "UI colors"), [
                 themeField("colors.black", "Black", colors.black, "color"),
                 themeField("colors.light_black", "Light black", colors.light_black, "color"),
@@ -90,6 +134,18 @@
 
             target[path[path.length - 1]] = input.type === "number" ? Number(input.value) : input.value;
         });
+
+        // EVA themes derive their accent triple from evaTokens.accent, so the rest of
+        // eDEX-UI (scanlines, scrollbars, selection) stays in sync in the saved JSON.
+        if (theme.eva && theme.evaTokens) {
+            const rgb = hexToRgb(theme.evaTokens.accent);
+            if (rgb) {
+                theme.colors = theme.colors || {};
+                theme.colors.r = rgb[0];
+                theme.colors.g = rgb[1];
+                theme.colors.b = rgb[2];
+            }
+        }
 
         return theme;
     }

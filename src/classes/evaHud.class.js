@@ -55,14 +55,10 @@ class EvaHud {
         const titleEn = document.createElement("span");
         titleEn.className = "eu-sync-title-en";
         titleEn.textContent = t("title", "СИНХРОНИЗАЦИЯ");
-        const titleJp = document.createElement("span");
-        titleJp.className = "eu-sync-title-jp";
-        titleJp.textContent = "同期";
         title.appendChild(titleEn);
-        title.appendChild(titleJp);
         head.appendChild(title);
 
-        this.plate = window.EvaUI.statusPlate({ tone: "neutral", label: t("standby", "ОЖИДАНИЕ"), labelJp: "待機" });
+        this.plate = window.EvaUI.statusPlate({ tone: "neutral", label: t("standby", "ОЖИДАНИЕ") });
         head.appendChild(this.plate);
         root.appendChild(head);
 
@@ -70,19 +66,16 @@ class EvaHud {
         readouts.className = "eu-sync-readouts";
         this.syncTile = window.EvaUI.statTile({
             label: t("sync", "СИНХРО"),
-            labelJp: "同期率",
             unit: "%",
-            caption: "MAGI-01 · 中枢"
+            caption: "MAGI-01"
         });
         this.loadTile = window.EvaUI.statTile({
             label: t("load", "ЗАГРУЗКА"),
-            labelJp: "負荷",
             unit: "%",
             caption: "CPU"
         });
         this.memTile = window.EvaUI.statTile({
             label: t("mem", "ПАМЯТЬ"),
-            labelJp: "記憶",
             unit: "%",
             caption: "-- / -- GB"
         });
@@ -95,10 +88,8 @@ class EvaHud {
         scopeWrap.className = "eu-sync-scope-wrap";
         this.scope = window.EvaUI.scope({
             caption: t("scope", "ОСЦИЛЛОСКОП CPU"),
-            captionJp: "負荷波形",
             unit: "REF 1.00 Hz",
             alarm: t("overload", "ПЕРЕГРУЗКА"),
-            alarmJp: "警報",
             ariaLabel: t("scopeAria", "Осциллограф загрузки CPU")
         });
         scopeWrap.appendChild(this.scope);
@@ -141,8 +132,8 @@ class EvaHud {
         const t = (key, fallback, vars) => window.t("widget.evaHud." + key, fallback, vars);
 
         this.root.dataset.state = state.phase;
-        this.plate.setState({ tone: state.tone, label: state.plateLabel, labelJp: state.plateJp });
-        this.syncTile.setValue({ value: state.syncValue.toFixed(1), unit: "%", tone: state.tone, caption: "MAGI-01 · 中枢" });
+        this.plate.setState({ tone: state.tone, label: state.plateLabel });
+        this.syncTile.setValue({ value: state.syncValue.toFixed(1), unit: "%", tone: state.tone, caption: "MAGI-01" });
         this.loadTile.setValue({
             value: state.loadValue.toFixed(1),
             unit: "%",
@@ -184,10 +175,10 @@ class EvaHud {
             const phase = tone === "alert" ? "out" : tone === "warn" ? "drift" : "lock";
 
             const plateText = tone === "alert"
-                ? { label: t("alert", "КРИТИЧНО"), jp: "警報" }
+                ? { label: t("alert", "КРИТИЧНО") }
                 : tone === "warn"
-                    ? { label: t("warn", "ВНИМАНИЕ"), jp: "注意" }
-                    : { label: t("nominal", "НОРМА"), jp: "同期" };
+                    ? { label: t("warn", "ВНИМАНИЕ") }
+                    : { label: t("nominal", "НОРМА") };
 
             const memUsedBytes = (mem && (mem.active || mem.used)) || 0;
             const memPercent = mem && mem.total ? memUsedBytes / mem.total * 100 : 0;
@@ -207,7 +198,7 @@ class EvaHud {
             this.failed = false;
             this.state = {
                 loadValue, syncValue, tone, phase, cores, memPercent, memTone, memCaption, coreLoads,
-                plateLabel: plateText.label, plateJp: plateText.jp
+                plateLabel: plateText.label
             };
             this.apply(this.state);
         } catch (error) {
@@ -216,7 +207,7 @@ class EvaHud {
             this.state = null;
             if (!this.container || !this.container.isConnected) this.render();
             this.root.dataset.state = "lock";
-            this.plate.setState({ tone: "neutral", label: t("standby", "ОЖИДАНИЕ"), labelJp: "待機" });
+            this.plate.setState({ tone: "neutral", label: t("standby", "ОЖИДАНИЕ") });
             this.syncTile.setValue({ value: "--", unit: "%", tone: "neutral" });
             this.loadTile.setValue({ value: "--", unit: "%", tone: "neutral" });
             this.memTile.setValue({ value: "--", unit: "%", tone: "neutral" });

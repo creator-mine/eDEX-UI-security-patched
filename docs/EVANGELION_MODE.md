@@ -1,14 +1,15 @@
 # Evangelion visual mode
 
-eDEX-UI now ships a special visual mode modelled after **EVA-UI** — the
-React/shacn component library at <https://www.ff.bio/ui/evangelion> (MIT,
+eDEX-UI ships a special visual mode modelled after **EVA-UI** — the
+React/shadcn component library at <https://www.ff.bio/ui/evangelion> (MIT,
 by [@spaces_sc](https://x.com/spaces_sc)). The library itself cannot run in
 eDEX-UI (no React in the renderer), so its visual language and its telemetry
 components were **ported to vanilla JavaScript + CSS** and integrated into
 the existing eDEX-UI shell and theme system.
 
-The mode is delivered as three regular eDEX-UI themes, so switching to or from
-it uses the same **Settings → theme** mechanism as every other theme:
+The mode is **opt-in**: the default theme is `tron`. It is delivered as three
+regular eDEX-UI themes, so switching to or from it uses the same
+**Settings → theme** mechanism as every other theme:
 
 | Theme | EVA-UI counterpart | Palette | Type |
 | --- | --- | --- | --- |
@@ -22,14 +23,17 @@ it uses the same **Settings → theme** mechanism as every other theme:
 | --- | --- |
 | ![Evangelion mode — Modern](media/screenshot_evangelion_modern.png) | ![Evangelion mode — Mono](media/screenshot_evangelion_mono.png) |
 
+All captions are Russian/English only: the mode uses **no CJK characters**
+(no kanji, hiragana or katakana) and does not depend on Japanese fonts.
+
 ## Enabling it
 
 1. `Ctrl+Shift+S` (Settings) → **theme** → choose `evangelion`,
    `evangelion-modern` or `evangelion-mono`.
 2. **Save to Disk**, then **Reload UI** (or restart eDEX-UI).
 3. To go back, select any usual theme (`tron`, `blade`, …). Nothing of the
-   mode stays loaded: EVA stylesheets and the EVA HUD module are only mounted
-   while an `evangelion*` theme is active.
+   mode stays loaded: EVA stylesheets, palette tokens and the EVA HUD module
+   are only active while an `evangelion*` theme is selected.
 
 Themes can also be hot-switched from the command palette (`Ctrl+Shift+O` →
 theme names) or by clicking a JSON file in the file manager's themes folder.
@@ -38,12 +42,10 @@ theme names) or by clicking a JSON file in the file manager's themes folder.
 
 - **Ground**: warm-black/ zinc background with a HUD grid, faint scanlines,
   a vignette, and a hazard-tape stripe along the top edge.
-- **Title strips**: tracked uppercase telop captions with an amber tick and
-  small kanji tags (`系統`, `通信`, …).
+- **Title strips**: tracked uppercase telop captions with an accent tick.
 - **Side modules**: every panel becomes an instrument plate with an accent
   rail, a top-right corner bracket and a soft tint. Clock digits use League
-  Gothic (Original) with halation. Memory dots, toasts and right-aligned
-  values keep the palette.
+  Gothic (Original) with halation. Memory dots and values keep the palette.
 - **Segmented bars**: GPU/VRAM, swap, disk usage and file-manager free space
   bars render as EVA-style segmented level cells.
 - **Main shell**: 2px frame, chamfered chassis, solid amber tab with glow, no
@@ -71,10 +73,10 @@ EVA-UI:
 
 | Component (upstream) | Vanilla port | In the HUD |
 | --- | --- | --- |
-| `EvaStatusPlate` | `EvaUI.statusPlate()` | state plate: `НОРМА 同期` (CPU ≤ 35%), `ВНИМАНИЕ 注意` (≤ 70%), `КРИТИЧНО 警報` (> 70%, stepped blink) |
-| `EvaStatTile` | `EvaUI.statTile()` | `СИНХРО` = 100 − CPU load, `ЗАГРУЗКА` = CPU load, `ПАМЯТЬ` = active RAM |
-| `EvaScope` | `EvaUI.scope()` | oscilloscope: fixed 1 Hz reference sine behind a live CPU trace whose amplitude, phase wobble and jitter follow the load; state colours and the `ПЕРЕГРУЗКА 警報` alarm plate |
-| `EvaLevelBars` | `EvaUI.levelBars()` | per-core load columns (up to 8, 6 cells each) with a limit line at 85%; columns above the limit turn red |
+| `EvaStatusPlate` | `EvaUI.statusPlate()` | state plate: `НОРМА` (CPU ≤ 35%), `ВНИМАНИЕ` (≤ 70%), `КРИТИЧНО` (> 70%, stepped blink) |
+| `EvaStatTile` | `EvaUI.statTile()` | `СИНХРО` = 100 − CPU load, `ЗАГРУЗКА` = CPU load, `ПАМЯТЬ` = active RAM; captions `MAGI-01`, `N ЯДЕР`, `used / total GB` |
+| `EvaScope` | `EvaUI.scope()` | oscilloscope: fixed 1 Hz reference sine behind a live CPU trace whose amplitude, phase wobble and jitter follow the load; trace turns amber on warning and red with a blinking `ПЕРЕГРУЗКА` plate above 70% |
+| `EvaLevelBars` | `EvaUI.levelBars()` | per-core load columns (up to 8, 6 cells each) with a `ПОРОГ 85%` limit line; columns above the limit turn red, the rest stay in the nominal colour |
 
 ![EVA HUD](media/screenshot_evangelion_hud.png)
 
@@ -88,53 +90,171 @@ Original upstream files used as reference: `evangelion.css`,
 - React hooks / `@ui-sdk/react` primitives are replaced by plain DOM calls in
   `src/classes/evaUi.class.js`; the class names, `data-*` attributes and
   markup structure are kept so the CSS stays close to the original.
+- The optional Japanese secondary captions (`labelJp`, `captionJp`,
+  `alarmJp` parameters) are not used anywhere; all visible text is
+  Russian/English.
 - `EvaLevelBars` keeps upstream's default rule "below the threshold turns
   red" and adds `thresholdMode: "above"` for CPU loads (high is bad).
 - The scope plots CPU load instead of multi-channel phase synchronisation; the
-  reference wave, grid, tick labels, alarm plate and stepped blink are the
-  upstream drawing.
+  reference wave, grid, tick labels and alarm plate are the upstream drawing.
 - The WebGPU post-processing layer (bloom / film grain) of EVA-UI Modern/Mono
   is **not** ported; the CSS halation of Original and flat Modern/Mono
   finishes are used instead.
-- Kanji captions are fixed decorative labels in the EVA-UI tradition; Russian
-  UI strings go through the normal i18n dictionaries (`widget.evaHud.*`).
+
+## Changing the colours
+
+The palette of an EVA theme lives in its JSON under **`evaTokens`**. There are
+two supported ways to change it: the **theme editor** (live preview, no code)
+or editing the JSON directly.
+
+### In the theme editor
+
+1. Open **Theme editor** (`Ctrl+Shift+T`) while an EVA theme is selected (or
+   pick an EVA theme in the editor's **Тема** list).
+2. Press **Дублировать** — a copy of the theme is created and saved, e.g.
+   `evangelion-copy`; rename it in the **Имя** field if you like.
+3. The first section is **EVA-палитра** (it replaces the plain Accent R/G/B
+   fields for EVA themes). Change any colour or value — the UI previews it
+   immediately:
+   - `Фон`, `Панель`, `Панель 2` — page ground and the two surface tones;
+   - `Акцент` — frame, titles, highlights. A `#rrggbb` accent also updates
+     eDEX-UI's own accent triple, so scanlines, scrollbars, selection and
+     sliders stay in sync;
+   - `Текст на акценте`, `Основной текст`, `Приглушённый текст`;
+   - `Норма` — "ok" state (plates, HUD readouts, level bars), `Луч
+     осциллографа` — the CPU trace, `Предупреждение` — warning plates;
+   - `Тревога`, `Текст на тревоге` — alarm fills and their legible text;
+   - `Второй ряд` — secondary series / Modern's reference colour;
+   - `Погасшая ячейка` — unlit level-bar cells;
+   - `Оттенок фона (rgba)`, `Сетка (rgba)`, `Яркая сетка (rgba)` — translucent
+     layers; use `rgba(r, g, b, a)` strings;
+   - `Свечение рамок`, `Свечение тревоги`, `Свечение текста` — complete CSS
+     `box-shadow` / `text-shadow` values (e.g.
+     `0 0 12px rgba(76, 150, 255, 0.5)`). Set them to `none` for a flat look.
+4. **Сохранить**, then **Reload UI** to apply terminal colours too. The editor
+   writes `evaTokens`, keeps `eva` and `css`, and stores `colors.r/g/b` derived
+   from the accent colour.
+5. Switch back at any time by choosing another theme in **Settings → theme**.
+
+The theme editor's field list scrolls inside the dialog (its header, theme
+selector and buttons stay visible), so the 20 EVA palette fields fit any screen.
+
+### In the theme JSON
+
+EVA themes live in `%APPDATA%\eDEX-UI\themes\*.json` on Windows (the `userData`
+themes folder on other platforms). Built-in `evangelion*.json` files are
+re-mirrored from `src/assets/themes/` on every start, so put custom palettes in
+a **copy** with a new file name (or use **Дублировать** in the editor).
+
+```json
+{
+    "eva": "original",
+    "css": ["evangelion.css", "eva_hud.css"],
+    "evaTokens": {
+        "bg": "#04070d",
+        "surface": "#08101c",
+        "surface2": "#0d1828",
+        "accent": "#4c96ff",
+        "accentInk": "#04070d",
+        "ink": "#e8f1ff",
+        "muted": "rgba(232, 241, 255, 0.62)",
+        "ok": "#7fe0ff",
+        "lock": "#ffd166",
+        "drift": "#4c96ff",
+        "alert": "#ff3b30",
+        "alertInk": "#2b0603",
+        "blue": "#8f9bdc",
+        "segOff": "#0b1626",
+        "tint": "rgba(76, 150, 255, 0.10)",
+        "grid": "rgba(76, 150, 255, 0.20)",
+        "gridStrong": "rgba(76, 150, 255, 0.45)",
+        "glow": "0 0 12px rgba(76, 150, 255, 0.45)",
+        "alertGlow": "0 0 14px rgba(255, 59, 48, 0.55)",
+        "textGlow": "0 0 10px rgba(76, 150, 255, 0.5)"
+    },
+    "colors": { "r": 76, "g": 150, "b": 255, "...": "..." }
+}
+```
+
+(`colors.r/g/b` are derived from `evaTokens.accent` automatically when saving
+from the editor; the `"..."` entry above only marks the rest of the usual
+theme fields: `colors`, `cssvars`, `terminal`, `globe`.)
+
+| Token | CSS variable | What it paints | Original / Modern / Mono default |
+| --- | --- | --- | --- |
+| `bg` | `--eu-bg` | page ground, terminal-adjacent surfaces | `#060405` / `#09090b` / `#0a0a0a` |
+| `surface` | `--eu-surface` | module plates, dialogs, HUD background | `#0b0607` / `#0f0f12` / `#0e0e0e` |
+| `surface2` | `--eu-surface-2` | raised panels, tab strip, focused inputs | `#12090a` / `#18181b` / `#171717` |
+| `accent` | `--eu-accent` | frames, titles, highlights (hex also drives `--color_r/g/b`) | `#f08724` / `#d5b465` / `#e9e9e9` |
+| `accentInk` | `--eu-accent-ink` | text on accent fills | `#060405` / `#09090b` / `#0a0a0a` |
+| `ink` | `--eu-ink` | primary text, scope reference wave | `#f4e8dc` / `#fafafa` / `#ffffff` |
+| `muted` | `--eu-muted` | secondary text, captions, axis numbers | `rgba(244,232,220,.62)` / `#9f9fa9` / `#a1a1a1` |
+| `ok` | `--eu-ok` | nominal state: "НОРМА" plates/values and level bars | `#5ee39b` / `#d5b465` / `#c8c8c8` |
+| `lock` | `--eu-lock` | scope trace in the normal state | `#f3d76a` / `#8a733f` / `#b4b4b4` |
+| `drift` | `--eu-drift` | warning state: plate and trace | `#f08724` / `#d5b465` / `#e9e9e9` |
+| `alert` | `--eu-alert` | alarm state: plate, trace, overload banner, over-limit cells | `#e31c18` / `#e0361c` / `#ffffff` |
+| `alertInk` | `--eu-alert-lift` | text on alarm fills | `#4a0700` / `#09090b` / `#0a0a0a` |
+| `blue` | `--eu-blue` | secondary series / Modern reference colour | `#4c96ff` / `#5a69c4` / `#b4b4b4` |
+| `segOff` | `--eu-seg-off` | unlit level-bar cells | `#1b0d08` / `#27272a` / `#262626` |
+| `tint` | `--eu-tint` | header tint, hover frames, selection washes | `rgba(240,135,36,.10)` / `rgba(213,180,101,.07)` / `rgba(255,255,255,.05)` |
+| `grid` | `--eu-grid` | scope grid lines | `rgba(240,135,36,.20)` / `rgba(255,255,255,.08)` / `rgba(255,255,255,.07)` |
+| `gridStrong` | `--eu-grid-strong` | emphasised grid lines / outlines | `rgba(240,135,36,.45)` / `rgba(255,255,255,.2)` / `rgba(255,255,255,.18)` |
+| `glow` | `--eu-glow` | box-shadow halo of accent frames | `0 0 12px rgba(240,135,36,.42)` / `none` / `none` |
+| `alertGlow` | `--eu-alert-glow` | halo of alarm plates and limit line | `0 0 14px rgba(227,28,24,.55)` / `none` / `none` |
+| `textGlow` | `--eu-text-glow` | text-shadow of titles and big numbers | `0 0 10px rgba(240,135,36,.5)` / `none` / `none` |
+
+Notes:
+
+- Tokens are applied by `_loadTheme()` as inline CSS custom properties on
+  `<html>`; they override the per-variant defaults that remain in
+  `assets/css/evangelion.css` as a fallback. Values are sanitised against
+  `; { } < >`, so plain colours, `rgba(...)` and shadow lists are safe.
+- Only `#rgb` / `#rrggbb` accents can be converted to the RGB triple; other
+  formats still colour the EVA layer but do not update `--color_r/g/b`.
+- Every token is optional. A theme without `evaTokens` (for example an older
+  copy of `evangelion.json`) renders with the defaults of its `eva` variant.
+- Terminal, globe and xterm colours are separate: they use the usual
+  `terminal.*`, `globe.*` and `colors.*` fields, editable in the same dialog.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `src/assets/themes/evangelion.json` | Original (amber) theme + `"eva": "original"`, `"css": ["evangelion.css", "eva_hud.css"]` |
-| `src/assets/themes/evangelion-modern.json` | Modern variant |
-| `src/assets/themes/evangelion-mono.json` | Mono variant |
-| `src/assets/css/evangelion.css` | Tokens for the three variants and the full shell restyle (scoped to `html.eva-mode`) |
+| `src/assets/themes/evangelion.json` | Original (amber) theme: `evaTokens`, `"eva": "original"`, `"css": ["evangelion.css", "eva_hud.css"]` |
+| `src/assets/themes/evangelion-modern.json` | Modern variant with its own `evaTokens` |
+| `src/assets/themes/evangelion-mono.json` | Mono variant with its own `evaTokens` |
+| `src/assets/css/evangelion.css` | Fallback tokens for the three variants and the full shell restyle (scoped to `html.eva-mode`) |
 | `src/assets/css/eva_hud.css` | Styles for the ported EVA-UI components / HUD module |
 | `src/classes/evaUi.class.js` | `window.EvaUI`: `statusPlate`, `statTile`, `levelBars`, `scope` |
 | `src/classes/evaHud.class.js` | `EvaHud` module (telemetry + DOM lifecycle) |
+| `src/classes/themeEditor.class.js` | Theme editor; `evaPaletteSection()` adds the 20 EVA palette fields for themes with `eva`, `readForm()` syncs `colors.r/g/b` from the accent |
+| `src/assets/css/theme_editor.css` | Scrollable field list inside the dialog; wider inputs for EVA token values |
 | `src/assets/fonts/eva/*.woff2` | Barlow Condensed, Share Tech Mono, League Gothic, Geist, Geist Mono (OFL, see `OFL.txt`) |
-| `src/_renderer.js` → `_loadTheme()` | Applies `theme.eva` and loads `theme.css` assets; hides the HUD on live previews that leave EVA mode |
+| `src/_renderer.js` → `_loadTheme()` | Applies `theme.eva`, `theme.css` and `theme.evaTokens`; clears the tokens when leaving EVA; hides the HUD on live previews that leave EVA mode |
 | `src/modules/manifest.js` | `evaHud` definition (`evaOnly: true`) |
-| `src/assets/i18n/ru.json`, `en.json` | `widget.evaHud.*` strings |
+| `src/assets/i18n/ru.json`, `en.json` | `widget.evaHud.*` and `themeEditor.evaPalette` / `themeEditor.field.evaTokens.*` strings |
 
 ### Theme JSON extension
 
-Theme files may carry two optional fields (ignored by other themes):
+Theme files may carry these optional fields (ignored by non-EVA themes):
 
 ```json
 {
   "eva": "original",
-  "css": ["evangelion.css", "eva_hud.css"]
+  "css": ["evangelion.css", "eva_hud.css"],
+  "evaTokens": { "accent": "#4c96ff" }
 }
 ```
 
 - `eva` sets `html.eva-mode` + `data-eva="<variant>"` and marks the mode as
-  active. `_loadTheme()` adds the stylesheets listed in `css` from
-  `assets/css/` as `<link class="theming theming-asset">` and removes them when
-  another theme is loaded.
-- A custom theme can reuse the EVA layer by adding `"eva": "original"` and
-  the same `css` array (or just one of the files) to its own JSON. A theme
-  with its own `eva` value gets the same stylesheet; extra variants can be
-  added with another `html.eva-mode[data-eva="…"]` token block.
-- Duplicating an EVA theme in the theme editor preserves both fields.
+  active. Without `evaTokens`, the variant's defaults from `evangelion.css`
+  apply. Any `eva` value gets the stylesheet; extra variants can be added with
+  another `html.eva-mode[data-eva="…"]` default block.
+- `css` lists stylesheets from `assets/css/` added as
+  `<link class="theming theming-asset">` and removed when another theme loads.
+- `evaTokens` overrides the EVA palette (table above).
+- Duplicating an EVA theme in the theme editor preserves `eva`, `css` and
+  `evaTokens`.
 
 ### Module lifecycle note
 

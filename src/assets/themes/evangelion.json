@@ -41,6 +41,31 @@
         "pin": "#5ee39b",
         "satellite": "#e31c18"
     },
+    "evaTokens": {
+        "bg": "#060405",
+        "surface": "#0b0607",
+        "surface2": "#12090a",
+        "accent": "#f08724",
+        "accentInk": "#060405",
+        "ink": "#f4e8dc",
+        "muted": "rgba(244, 232, 220, 0.62)",
+        "ok": "#5ee39b",
+        "lock": "#f3d76a",
+        "drift": "#f08724",
+        "alert": "#e31c18",
+        "alertInk": "#4a0700",
+        "blue": "#4c96ff",
+        "segOff": "#1b0d08",
+        "tint": "rgba(240, 135, 36, 0.10)",
+        "grid": "rgba(240, 135, 36, 0.20)",
+        "gridStrong": "rgba(240, 135, 36, 0.45)",
+        "glow": "0 0 12px rgba(240, 135, 36, 0.42)",
+        "alertGlow": "0 0 14px rgba(227, 28, 24, 0.55)",
+        "textGlow": "0 0 10px rgba(240, 135, 36, 0.5)"
+    },
     "eva": "original",
-    "css": ["evangelion.css", "eva_hud.css"]
+    "css": [
+        "evangelion.css",
+        "eva_hud.css"
+    ]
 }

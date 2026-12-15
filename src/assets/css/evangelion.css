@@ -3,15 +3,19 @@
  *
  * A native, React-free restyle of eDEX-UI after EVA-UI
  * (https://www.ff.bio/ui/evangelion, MIT License, by spaces_sc):
- * amber/vermilion/cel-mint on a warm black ground, condensed telop caps with
- * kanji tags, 2px instrument frames, hazard stripes, halation, stepped blinks.
+ * amber/vermilion/cel-mint on a warm black ground, condensed telop caps,
+ * 2px instrument frames, hazard stripes, halation, stepped blinks.
  *
  * Activated by theme JSON files that carry "eva": "original" | "modern" | "mono"
  * and "css": ["evangelion.css", "eva_hud.css"] (see assets/themes/evangelion*.json).
  * The theme JSON supplies the palette to the rest of eDEX-UI (terminal, globe,
- * xterm colors); this file overrides the tokens and the shell chrome.
+ * xterm colors) and may carry an "evaTokens" object with this layer's palette;
+ * _loadTheme() applies those tokens as inline CSS variables on <html>, which
+ * override the per-variant defaults below. Edit them in the theme editor
+ * (section "EVA palette") or directly in the theme JSON.
  *
  * Only loaded while Eva mode is active, so other themes are untouched.
+ * No CJK captions are used: captions are Russian/English only.
  * ========================================================================== */
 
 /* ---- bundled OFL fonts (latin subsets for display/condensed/mono, latin +
@@ -96,7 +100,6 @@ html.eva-mode {
     --eu-border-soft: rgba(240, 135, 36, 0.24);
     --eu-ink: #f4e8dc;
     --eu-muted: rgba(244, 232, 220, 0.62);
-    --eu-mint: #5ee39b;
     --eu-alert: #e31c18;
     --eu-alert-lift: #4a0700;
     --eu-blue: #4c96ff;
@@ -116,7 +119,6 @@ html.eva-mode {
     --eva-telop: "Barlow Condensed", "United Sans Medium", "Arial Narrow", sans-serif;
     --eva-mono: "Share Tech Mono", "Fira Mono", Consolas, monospace;
     --eva-display: "League Gothic", "Barlow Condensed", "United Sans Medium", sans-serif;
-    --eva-jp: "Yu Mincho", "Yu Gothic", "MS Gothic", "SimSun", serif;
 
     /* eDEX-UI variables: Latin uses the EVA-UI faces, Cyrillic falls back to
        the bundled United Sans, so Russian text stays readable and condensed. */
@@ -138,7 +140,6 @@ html.eva-mode[data-eva="modern"] {
     --eu-border-soft: rgba(255, 255, 255, 0.1);
     --eu-ink: #fafafa;
     --eu-muted: #9f9fa9;
-    --eu-mint: #9f9fa9;
     --eu-alert: #e0361c;
     --eu-alert-lift: #09090b;
     --eu-blue: #5a69c4;
@@ -173,7 +174,6 @@ html.eva-mode[data-eva="mono"] {
     --eu-border-soft: rgba(255, 255, 255, 0.1);
     --eu-ink: #ffffff;
     --eu-muted: #a1a1a1;
-    --eu-mint: #a1a1a1;
     --eu-alert: #ffffff;
     --eu-alert-lift: #0a0a0a;
     --eu-blue: #b4b4b4;
@@ -277,17 +277,6 @@ html.eva-mode section > h3.title:first-child > p:last-child {
     font-weight: 500;
     letter-spacing: 0.14em;
 }
-
-html.eva-mode section > h3.title:first-child > p:first-child::after {
-    font-family: var(--eva-jp);
-    font-weight: 800;
-    letter-spacing: 0;
-    opacity: 0.8;
-}
-
-html.eva-mode section#mod_column_left > h3.title > p:first-child::after { content: " 系統"; }
-html.eva-mode section#mod_column_right > h3.title > p:first-child::after { content: " 通信"; }
-html.eva-mode section#main_shell > h3.title > p:first-child::after { content: " 主殻"; }
 
 html.eva-mode section > h3.title:first-child::before {
     content: "";

@@ -32,11 +32,10 @@
     --sy-drift: var(--eu-drift);
     --sy-out: var(--eu-alert);
     --sy-out-ink: var(--eu-alert-lift);
-    --sy-mint: var(--eu-mint);
+    --sy-mint: var(--eu-ok);
     --sy-label: var(--eva-telop), "Barlow Condensed", sans-serif;
     --sy-num: var(--eva-display), "League Gothic", sans-serif;
     --sy-mono: var(--eva-mono), monospace;
-    --sy-jp: var(--eva-jp), serif;
 }
 
 #mod_evaHud .eu-sync {
@@ -84,11 +83,6 @@
     text-shadow: var(--eu-text-glow);
 }
 
-#mod_evaHud .eu-sync-title-jp {
-    font: 800 0.92vh/1 var(--sy-jp);
-    letter-spacing: 0.02em;
-}
-
 #mod_evaHud .eu-sync-plate {
     display: inline-block;
     margin-left: auto;
@@ -98,12 +92,6 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     white-space: nowrap;
-}
-
-#mod_evaHud .eu-sync-plate i {
-    margin-left: 0.3vh;
-    font: 800 0.86vh/1 var(--sy-jp);
-    font-style: normal;
 }
 
 #mod_evaHud .eu-sync-plate[data-tone="neutral"] { color: var(--sy-muted); }
@@ -153,13 +141,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-#mod_evaHud .eu-sync-ro-k i {
-    margin-left: 0.25vh;
-    font: 800 0.74vh/1 var(--sy-jp);
-    font-style: normal;
-    color: var(--sy-muted);
 }
 
 #mod_evaHud .eu-sync-ro-v {
@@ -213,11 +194,6 @@
     fill: var(--sy-frame) !important;
     font: 700 12px var(--sy-label);
     letter-spacing: 0.1em;
-}
-
-#mod_evaHud .eu-sync-cap-jp {
-    font: 800 10px var(--sy-jp);
-    letter-spacing: 0.04em;
 }
 
 #mod_evaHud .eu-sync-num {
@@ -289,11 +265,6 @@
     fill: var(--sy-out-ink) !important;
     font: 700 19px var(--sy-label);
     letter-spacing: 0.08em;
-}
-
-#mod_evaHud .eu-sync-alarm .eu-sync-alarm-jp {
-    font: 800 14px var(--sy-jp);
-    letter-spacing: 0.12em;
 }
 
 #mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm {
@@ -418,11 +389,6 @@ html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-title {
     font-weight: 600;
     letter-spacing: 0.12em;
     text-shadow: none;
-}
-
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-title-jp,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-title-jp {
-    color: var(--eu-muted);
 }
 
 html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate,

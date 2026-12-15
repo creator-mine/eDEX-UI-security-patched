@@ -255,10 +255,12 @@
     function scope(options) {
         const settings = options || {};
         const caption = settings.caption === undefined ? "REFERENCE SCOPE" : settings.caption;
-        const captionJp = settings.captionJp === undefined ? "基準波形" : settings.captionJp;
+        // Secondary CJK captions exist upstream, but eDEX-UI ships without them:
+        // they only appear if a caller explicitly passes captionJp / alarmJp.
+        const captionJp = settings.captionJp === undefined ? null : settings.captionJp;
         const unit = settings.unit === undefined ? "REF PHASE °" : settings.unit;
         const alarm = settings.alarm === undefined ? "OUT OF PHASE" : settings.alarm;
-        const alarmJp = settings.alarmJp === undefined ? "位相逸脱" : settings.alarmJp;
+        const alarmJp = settings.alarmJp === undefined ? null : settings.alarmJp;
 
         const root = svg("svg", {
             class: cx("eu-sync-svg", "eu-sync-part", "eu-sync-scope", settings.className),

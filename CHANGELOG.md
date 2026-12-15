@@ -2,6 +2,26 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [2.6.0] - 2026-12-15
+
+### Changed
+- **Evangelion visual mode is opt-in**: `tron` is the saved theme again (and remains the built-in default for new installs). EVA stylesheets, palette tokens and the `EVA HUD` module are only active while an `evangelion*` theme is selected.
+- **No Japanese characters in EVA mode**: removed the kanji captions from title strips (`系統`, `通信`, `主殻`) and from the EVA HUD (header, status plate, stat tiles, scope caption, overload plate, `MAGI-01 · 中枢` → `MAGI-01`). All captions are Russian/English; Japanese fonts are no longer referenced.
+- EVA HUD "ok" state now uses the `ok` palette token consistently for plates, readouts and level bars.
+
+### Added
+- **Editable EVA palette (`evaTokens`)**: the palette of an EVA theme lives in its JSON (`bg`, `surface`, `surface2`, `accent`, `accentInk`, `ink`, `muted`, `ok`, `lock`, `drift`, `alert`, `alertInk`, `blue`, `segOff`, `tint`, `grid`, `gridStrong`, `glow`, `alertGlow`, `textGlow`). `_loadTheme()` applies them as inline CSS variables on `<html>` and clears them when leaving EVA mode; a hex `accent` also drives `--color_r/g/b` so scanlines, scrollbars, selection and sliders stay in sync. Bundled `evangelion*.json` themes ship their current palettes in `evaTokens`; older copies without it fall back to the CSS defaults.
+- **“EVA-палитра” section in the theme editor**: for themes with `eva` it replaces the plain Accent R/G/B fields and exposes all 20 palette tokens with live preview. **Дублировать → изменить цвета → Сохранить** creates a custom recoloured EVA theme; saving keeps `eva`/`css`, keeps `evaTokens` and writes `colors.r/g/b` derived from the accent.
+- The theme editor's field list now scrolls inside the dialog (header, theme selector and buttons stay visible) and EVA token inputs are wider, so 20 fields and long `box-shadow`/`rgba(...)` values fit any screen.
+- Russian translations for the new editor section and fields (`themeEditor.evaPalette`, `themeEditor.field.evaTokens.*`).
+
+### Fixed
+- Theme editor no longer clips its title and first fields when the form is taller than the screen (internal scrolling container instead of an over-tall dialog).
+- `evaUi.class.js` no longer ships Japanese default captions.
+
+### Documentation
+- `docs/EVANGELION_MODE.md`: palette token table, theme-editor and JSON instructions, updated file list and screenshots without kanji.
+
 ## [2.5.0] - 2026-12-15
 
 ### Added

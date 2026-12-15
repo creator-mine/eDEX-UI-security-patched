@@ -93,6 +93,42 @@ window.edex.keyboards.getOverride().then(layout => {
     }
 }).catch(() => {});
 
+// EVA visual layer palette: optional "evaTokens" in an EVA theme JSON map to these
+// CSS custom properties and are applied as inline variables on <html>, overriding
+// the per-variant defaults in assets/css/evangelion.css. Edit them in the theme
+// editor (section "EVA palette") or directly in the theme JSON.
+const EVA_TOKEN_MAP = {
+    bg: "--eu-bg",
+    surface: "--eu-surface",
+    surface2: "--eu-surface-2",
+    accent: "--eu-accent",
+    accentInk: "--eu-accent-ink",
+    ink: "--eu-ink",
+    muted: "--eu-muted",
+    ok: "--eu-ok",
+    lock: "--eu-lock",
+    drift: "--eu-drift",
+    alert: "--eu-alert",
+    alertInk: "--eu-alert-lift",
+    blue: "--eu-blue",
+    tint: "--eu-tint",
+    grid: "--eu-grid",
+    gridStrong: "--eu-grid-strong",
+    segOff: "--eu-seg-off",
+    glow: "--eu-glow",
+    alertGlow: "--eu-alert-glow",
+    textGlow: "--eu-text-glow"
+};
+const EVA_INLINE_TOKENS = Object.values(EVA_TOKEN_MAP).concat(["--color_r", "--color_g", "--color_b"]);
+
+function evaHexToRgb(value) {
+    const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value || "").trim());
+    if (!match) return null;
+    let hex = match[1];
+    if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+}
+
 // Load UI theme
 window._loadTheme = theme => {
     if (!theme) return;
@@ -108,6 +144,22 @@ window._loadTheme = theme => {
         root.dataset.eva = evaVariant;
     } else {
         delete root.dataset.eva;
+    }
+
+    // Apply (or clear) the optional EVA palette from the theme JSON.
+    EVA_INLINE_TOKENS.forEach(property => root.style.removeProperty(property));
+    const evaTokens = evaVariant && theme.evaTokens && typeof theme.evaTokens === "object" ? theme.evaTokens : {};
+    Object.keys(EVA_TOKEN_MAP).forEach(key => {
+        if (evaTokens[key] === undefined || evaTokens[key] === null) return;
+        const value = String(evaTokens[key]).replace(/[;{}<>]/g, "").trim();
+        if (value) root.style.setProperty(EVA_TOKEN_MAP[key], value);
+    });
+    // eDEX-UI's own accent triple (rgb(var(--color_r), ...)) follows the EVA accent.
+    const evaAccentRgb = evaHexToRgb(evaTokens.accent);
+    if (evaAccentRgb) {
+        root.style.setProperty("--color_r", String(evaAccentRgb[0]));
+        root.style.setProperty("--color_g", String(evaAccentRgb[1]));
+        root.style.setProperty("--color_b", String(evaAccentRgb[2]));
     }
     // Live theme previews (theme editor) can leave EVA mode without a reload:
     // the HUD is only mounted at startup, so hide it while EVA styles are away.
@@ -166,9 +218,9 @@ window._loadTheme = theme => {
     </style>`;
 
     window.theme = theme;
-    window.theme.r = theme.colors.r;
-    window.theme.g = theme.colors.g;
-    window.theme.b = theme.colors.b;
+    window.theme.r = evaAccentRgb ? evaAccentRgb[0] : theme.colors.r;
+    window.theme.g = evaAccentRgb ? evaAccentRgb[1] : theme.colors.g;
+    window.theme.b = evaAccentRgb ? evaAccentRgb[2] : theme.colors.b;
 };
 
 function initGraphicalErrorHandling() {
