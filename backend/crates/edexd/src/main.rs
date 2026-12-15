@@ -1,10 +1,10 @@
-﻿//! edexd вЂ” eDEX-UI backend daemon (Rust).
+//! edexd вЂ” eDEX-Nova backend daemon (Rust).
 //!
 //! Owns everything that is not presentation: telemetry sampling, ConPTY terminals,
 //! filesystem, configuration/themes, plugin storage, secrets (DPAPI), HTTP proxy,
 //! network diagnostics (external IP + TCP ping, no GeoIP), GPU metrics and update checks.
 //!
-//! The thin Electron/Tauri shell spawns this binary, generates the auth token and
+//! The thin Tauri shell spawns this binary, generates the auth token and
 //! reads the one-line JSON handshake from stdout:
 //!   {"event":"ready","port":54321}
 
@@ -111,7 +111,15 @@ fn parse_args() -> Result<Args, String> {
     if token.is_empty() {
         return Err("--token is required".into());
     }
-    Ok(Args { port, token, data_dir, assets_dir, version, parent_pid, examples_dir })
+    Ok(Args {
+        port,
+        token,
+        data_dir,
+        assets_dir,
+        version,
+        parent_pid,
+        examples_dir,
+    })
 }
 
 #[tokio::main]
@@ -124,7 +132,12 @@ async fn main() {
         }
     };
 
-    let cfg = Config::new(args.data_dir.clone(), args.assets_dir.clone(), args.examples_dir.clone(), args.version.clone());
+    let cfg = Config::new(
+        args.data_dir.clone(),
+        args.assets_dir.clone(),
+        args.examples_dir.clone(),
+        args.version.clone(),
+    );
     cfg.init();
 
     let http = reqwest::Client::builder()
@@ -135,7 +148,10 @@ async fn main() {
     gpu.ensure_stream();
 
     let settings = cfg.settings();
-    let performance_mode = settings.get("performanceMode").and_then(|v| v.as_bool()).unwrap_or(false);
+    let performance_mode = settings
+        .get("performanceMode")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let telemetry = TelemetryHub::new(gpu.clone(), performance_mode);
 
     let state = Arc::new(AppState {
@@ -145,7 +161,10 @@ async fn main() {
         telemetry,
         terminals: Terminals::new(),
         gpu,
-        overrides: Mutex::new(Overrides { theme: None, keyboard: None }),
+        overrides: Mutex::new(Overrides {
+            theme: None,
+            keyboard: None,
+        }),
         settings: Mutex::new(settings),
         conn_seq: AtomicU64::new(1),
     });
@@ -154,13 +173,14 @@ async fn main() {
         win::watch_parent(pid);
     }
 
-    let listener = match tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], args.port))).await {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("[edexd] could not bind loopback socket: {e}");
-            std::process::exit(3);
-        }
-    };
+    let listener =
+        match tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], args.port))).await {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("[edexd] could not bind loopback socket: {e}");
+                std::process::exit(3);
+            }
+        };
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
     // The port is immutable after startup; store it through a small unsafe-free workaround:
     // state.port is only read by RPC handlers, so patch it via a leaked copy using Arc::get_mut
@@ -169,7 +189,10 @@ async fn main() {
 
     println!("{{\"event\":\"ready\",\"port\":{port}}}");
     let _ = std::io::stdout().flush();
-    eprintln!("[edexd] listening on 127.0.0.1:{port} (pid {})", std::process::id());
+    eprintln!(
+        "[edexd] listening on 127.0.0.1:{port} (pid {})",
+        std::process::id()
+    );
 
     loop {
         match listener.accept().await {
@@ -200,8 +223,11 @@ pub fn log_line(state: &AppState, kind: &str, content: &str) {
     if kind == "error" || kind == "fatal" || kind == "warn" {
         eprint!("[edexd] {line}");
     }
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(state.cfg.log_path()) {
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(state.cfg.log_path())
+    {
         let _ = file.write_all(line.as_bytes());
     }
 }
-

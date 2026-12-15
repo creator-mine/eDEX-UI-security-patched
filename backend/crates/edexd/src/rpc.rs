@@ -11,6 +11,7 @@ use edex_protocol::{
     Notification, NOTIFY_FS_EVENT, NOTIFY_NET_CHUNK, NOTIFY_NET_END, NOTIFY_NET_ERROR,
 };
 use futures_util::{SinkExt, StreamExt};
+use notify::Watcher;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
@@ -20,7 +21,6 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 use tokio_tungstenite::tungstenite::Message;
-use notify::Watcher;
 use tokio_tungstenite::{accept_hdr_async, WebSocketStream};
 
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -40,7 +40,10 @@ pub async fn handle_connection(stream: TcpStream, state: Arc<AppState>) {
     let ws = accept_hdr_async(stream, |req: &Request, resp: Response| {
         route = req.uri().path().to_string();
         let query = req.uri().query().unwrap_or("");
-        let token = query.split('&').find_map(|kv| kv.strip_prefix("token=")).unwrap_or("");
+        let token = query
+            .split('&')
+            .find_map(|kv| kv.strip_prefix("token="))
+            .unwrap_or("");
         if constant_time_eq(token.as_bytes(), expected.as_bytes()) {
             Ok(resp)
         } else {
@@ -73,7 +76,9 @@ pub async fn handle_connection(stream: TcpStream, state: Arc<AppState>) {
 // ---------------------------------------------------------------------------
 
 async fn handle_terminal(ws: WebSocketStream<TcpStream>, id: u64, state: &Arc<AppState>) {
-    let Some(session) = state.terminals.get(id) else { return };
+    let Some(session) = state.terminals.get(id) else {
+        return;
+    };
     let (mut sink, mut stream) = ws.split();
     let mut rx = session.events.subscribe();
 
@@ -88,7 +93,11 @@ async fn handle_terminal(ws: WebSocketStream<TcpStream>, id: u64, state: &Arc<Ap
     }
     let already_exited: Option<i32> = *session.exited.lock().unwrap();
     if let Some(code) = already_exited {
-        let _ = sink.send(Message::Text(json!({ "type": "exit", "code": code }).to_string())).await;
+        let _ = sink
+            .send(Message::Text(
+                json!({ "type": "exit", "code": code }).to_string(),
+            ))
+            .await;
         let _ = sink.close().await;
         return;
     }
@@ -189,13 +198,18 @@ async fn handle_rpc(ws: WebSocketStream<TcpStream>, state: Arc<AppState>) {
                     Err(_) => continue,
                 };
                 if let Some(id) = parsed.get("id").cloned().filter(|v| !v.is_null()) {
-                    let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let method = parsed
+                        .get("method")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     let params = parsed.get("params").cloned().unwrap_or(Value::Null);
                     let state = state.clone();
                     let tx = tx.clone();
                     let ctx = ctx.clone();
                     tokio::spawn(async move {
-                        let (result, error) = dispatch(&state, &method, &params, conn_id, &tx, &ctx).await;
+                        let (result, error) =
+                            dispatch(&state, &method, &params, conn_id, &tx, &ctx).await;
                         let payload = match error {
                             Some(e) => json!({ "id": id, "error": e }),
                             None => json!({ "id": id, "result": result }),
@@ -238,7 +252,10 @@ async fn handle_notification(
 ) {
     match method {
         "log.write" => {
-            let kind = params.get("type").and_then(|v| v.as_str()).unwrap_or("info");
+            let kind = params
+                .get("type")
+                .and_then(|v| v.as_str())
+                .unwrap_or("info");
             let content = params.get("content").and_then(|v| v.as_str()).unwrap_or("");
             crate::log_line(state, kind, content);
         }
@@ -246,21 +263,35 @@ async fn handle_notification(
             let topics: Vec<String> = params
                 .get("topics")
                 .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_default();
             ctx.lock().unwrap().topics = topics.iter().cloned().collect();
-            state.telemetry.set_topics(conn_id, topics, Some(tx.clone()));
+            state
+                .telemetry
+                .set_topics(conn_id, topics, Some(tx.clone()));
         }
         "fs.watch" => {
-            let id = params.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let path = params.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let id = params
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let path = params
+                .get("path")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if id.is_empty() || path.is_empty() {
                 return;
             }
             let sender = tx.clone();
             let event_id = id.clone();
-            let watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
-                match res {
+            let watcher = notify::recommended_watcher(
+                move |res: Result<notify::Event, notify::Error>| match res {
                     Ok(event) => {
                         let kind = match event.kind {
                             notify::EventKind::Create(_) | notify::EventKind::Remove(_) => "rename",
@@ -285,19 +316,30 @@ async fn handle_notification(
                             json!({ "id": event_id, "event": "error", "filename": e.to_string() }),
                         );
                     }
-                }
-            });
+                },
+            );
             match watcher {
-                Ok(mut w) => match w.watch(std::path::Path::new(&path), notify::RecursiveMode::NonRecursive) {
+                Ok(mut w) => match w.watch(
+                    std::path::Path::new(&path),
+                    notify::RecursiveMode::NonRecursive,
+                ) {
                     Ok(()) => {
                         ctx.lock().unwrap().watchers.insert(id, w);
                     }
                     Err(e) => {
-                        send_notification(tx, NOTIFY_FS_EVENT, json!({ "id": id, "event": "error", "filename": e.to_string() }));
+                        send_notification(
+                            tx,
+                            NOTIFY_FS_EVENT,
+                            json!({ "id": id, "event": "error", "filename": e.to_string() }),
+                        );
                     }
                 },
                 Err(e) => {
-                    send_notification(tx, NOTIFY_FS_EVENT, json!({ "id": id, "event": "error", "filename": e.to_string() }));
+                    send_notification(
+                        tx,
+                        NOTIFY_FS_EVENT,
+                        json!({ "id": id, "event": "error", "filename": e.to_string() }),
+                    );
                 }
             }
         }
@@ -306,7 +348,11 @@ async fn handle_notification(
             ctx.lock().unwrap().watchers.remove(id);
         }
         "net.streamOpen" => {
-            let id = params.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let id = params
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let request = params.get("request").cloned().unwrap_or(Value::Null);
             if id.is_empty() {
                 return;
@@ -318,7 +364,11 @@ async fn handle_notification(
             let handle = ctx.lock().unwrap().streams.remove(id);
             if let Some(handle) = handle {
                 handle.abort();
-                send_notification(tx, NOTIFY_NET_ERROR, json!({ "id": id, "message": "Aborted" }));
+                send_notification(
+                    tx,
+                    NOTIFY_NET_ERROR,
+                    json!({ "id": id, "message": "Aborted" }),
+                );
             }
         }
         _ => {}
@@ -360,7 +410,11 @@ fn spawn_net_stream(
                     Ok(bytes) => {
                         let text = String::from_utf8_lossy(&bytes).to_string();
                         if !text.is_empty() {
-                            send_notification(&tx, NOTIFY_NET_CHUNK, json!({ "id": task_id, "chunk": text }));
+                            send_notification(
+                                &tx,
+                                NOTIFY_NET_CHUNK,
+                                json!({ "id": task_id, "chunk": text }),
+                            );
                         }
                     }
                     Err(e) => {
@@ -373,11 +427,18 @@ fn spawn_net_stream(
         .await;
         match result {
             Ok(()) => send_notification(&tx, NOTIFY_NET_END, json!({ "id": task_id })),
-            Err(e) => send_notification(&tx, NOTIFY_NET_ERROR, json!({ "id": task_id, "message": e })),
+            Err(e) => send_notification(
+                &tx,
+                NOTIFY_NET_ERROR,
+                json!({ "id": task_id, "message": e }),
+            ),
         }
         task_ctx.lock().unwrap().streams.remove(&task_id);
     });
-    ctx.lock().unwrap().streams.insert(id, handle.abort_handle());
+    ctx.lock()
+        .unwrap()
+        .streams
+        .insert(id, handle.abort_handle());
 }
 
 // ---------------------------------------------------------------------------
@@ -385,7 +446,11 @@ fn spawn_net_stream(
 // ---------------------------------------------------------------------------
 
 fn str_param(params: &Value, key: &str) -> String {
-    params.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string()
+    params
+        .get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
 }
 
 fn opt_str_param(params: &Value, key: &str) -> Option<String> {
@@ -420,17 +485,23 @@ async fn dispatch(
             if !incoming.is_object() {
                 Err("Invalid settings".into())
             } else {
-                state.cfg.save_settings(&incoming).and_then(|merged| {
-                    let perf = merged.get("performanceMode").and_then(|v| v.as_bool()).unwrap_or(false);
+                state.cfg.save_settings(&incoming).map(|merged| {
+                    let perf = merged
+                        .get("performanceMode")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
                     state.telemetry.set_performance_mode(perf);
                     *state.settings.lock().unwrap() = merged;
-                    Ok(Value::Bool(true))
+                    Value::Bool(true)
                 })
             }
         }
         "shortcuts.save" => {
             let shortcuts = params.get("shortcuts").cloned().unwrap_or(Value::Null);
-            state.cfg.save_shortcuts(&shortcuts).map(|_| Value::Bool(true))
+            state
+                .cfg
+                .save_shortcuts(&shortcuts)
+                .map(|_| Value::Bool(true))
         }
         "themes.list" => {
             let mut names: Vec<String> = state.cfg.themes().keys().cloned().collect();
@@ -448,8 +519,11 @@ async fn dispatch(
                 Err("Invalid theme name".into())
             } else {
                 let data = params.get("data").cloned().unwrap_or(Value::Null);
-                crate::config::write_pretty(&state.cfg.themes_dir().join(format!("{name}.json")), &data)
-                    .map(|_| Value::Bool(true))
+                crate::config::write_pretty(
+                    &state.cfg.themes_dir().join(format!("{name}.json")),
+                    &data,
+                )
+                .map(|_| Value::Bool(true))
             }
         }
         "themes.remove" => {
@@ -465,7 +539,10 @@ async fn dispatch(
         }
         "keyboard.getOverride" => {
             let value = state.overrides.lock().unwrap().keyboard.clone();
-            Ok(match value { Some(v) => Value::String(v), None => Value::Null })
+            Ok(match value {
+                Some(v) => Value::String(v),
+                None => Value::Null,
+            })
         }
         "keyboard.setOverride" => {
             let name = opt_str_param(params, "name");
@@ -474,7 +551,10 @@ async fn dispatch(
         }
         "theme.getOverride" => {
             let value = state.overrides.lock().unwrap().theme.clone();
-            Ok(match value { Some(v) => Value::String(v), None => Value::Null })
+            Ok(match value {
+                Some(v) => Value::String(v),
+                None => Value::Null,
+            })
         }
         "theme.setOverride" => {
             let name = opt_str_param(params, "name");
@@ -482,27 +562,60 @@ async fn dispatch(
             Ok(Value::Bool(true))
         }
         "fs.readFile" => fsops::read_file(&str_param(params, "path")).await,
-        "fs.writeFile" => fsops::write_file(&str_param(params, "path"), params.get("data").and_then(|v| v.as_str()).unwrap_or("")).await,
+        "fs.writeFile" => {
+            fsops::write_file(
+                &str_param(params, "path"),
+                params.get("data").and_then(|v| v.as_str()).unwrap_or(""),
+            )
+            .await
+        }
         "fs.readdir" => fsops::readdir(&str_param(params, "path")).await,
         "fs.stat" => fsops::stat(&str_param(params, "path")).await,
         "fs.lstat" => fsops::lstat(&str_param(params, "path")).await,
         "terminal.create" => {
             let cols = params.get("cols").and_then(|v| v.as_u64()).unwrap_or(80) as u16;
             let rows = params.get("rows").and_then(|v| v.as_u64()).unwrap_or(24) as u16;
-            let primary = params.get("primary").and_then(|v| v.as_bool()).unwrap_or(false);
+            let primary = params
+                .get("primary")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let settings = state.settings.lock().unwrap().clone();
-            let env = settings.get("env").and_then(|v| v.as_object()).cloned().unwrap_or_default();
+            let env = settings
+                .get("env")
+                .and_then(|v| v.as_object())
+                .cloned()
+                .unwrap_or_default();
             let shell_cfg = ShellConfig {
-                shell: settings.get("shell").and_then(|v| v.as_str()).unwrap_or("powershell.exe").to_string(),
-                shell_args: settings.get("shellArgs").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                cwd: settings.get("cwd").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                shell: settings
+                    .get("shell")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("powershell.exe")
+                    .to_string(),
+                shell_args: settings
+                    .get("shellArgs")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                cwd: settings
+                    .get("cwd")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 version: state.cfg.version.clone(),
                 env,
             };
-            state.terminals.create(shell_cfg, cols, rows, primary).map(|session| {
-                let ws_url = format!("ws://127.0.0.1:{}/terminal/{}?token={}", port(), session.id, state.token);
-                json!({ "id": session.id, "wsUrl": ws_url })
-            })
+            state
+                .terminals
+                .create(shell_cfg, cols, rows, primary)
+                .map(|session| {
+                    let ws_url = format!(
+                        "ws://127.0.0.1:{}/terminal/{}?token={}",
+                        port(),
+                        session.id,
+                        state.token
+                    );
+                    json!({ "id": session.id, "wsUrl": ws_url })
+                })
         }
         "terminal.close" => {
             let id = params.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -512,43 +625,74 @@ async fn dispatch(
             let topics: Vec<String> = params
                 .get("topics")
                 .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_default();
             Ok(state.telemetry.snapshot(topics).await)
         }
         "system.info" => Ok(telemetry::system_info(&state.gpu).await),
-        "gpu.info" => Ok(serde_json::to_value(state.gpu.info().await).unwrap_or(Value::Array(vec![]))),
+        "gpu.info" => {
+            Ok(serde_json::to_value(state.gpu.info().await).unwrap_or(Value::Array(vec![])))
+        }
         "netstat.externalIP" => {
             let local = opt_str_param(params, "localAddress");
-            Ok(match net::external_ip(local.as_deref()).await { Some(ip) => Value::String(ip), None => Value::Null })
+            Ok(match net::external_ip(local.as_deref()).await {
+                Some(ip) => Value::String(ip),
+                None => Value::Null,
+            })
         }
         "netstat.ping" => {
             let addr = str_param(params, "addr");
             let port = params.get("port").and_then(|v| v.as_u64()).unwrap_or(80) as u16;
             let local = opt_str_param(params, "localAddress");
-            Ok(match net::ping(&addr, port, local.as_deref()).await { Some(ms) => json!(ms), None => Value::Null })
+            Ok(match net::ping(&addr, port, local.as_deref()).await {
+                Some(ms) => json!(ms),
+                None => Value::Null,
+            })
         }
         "net.fetch" => {
             let request = params.get("request").cloned().unwrap_or(Value::Null);
             net::fetch(&state.http, &request).await
         }
-        "secrets.get" => secrets::get(&state.cfg, &str_param(params, "scope"), &str_param(params, "key")),
+        "secrets.get" => secrets::get(
+            &state.cfg,
+            &str_param(params, "scope"),
+            &str_param(params, "key"),
+        ),
         "secrets.set" => secrets::set(
             &state.cfg,
             &str_param(params, "scope"),
             &str_param(params, "key"),
             params.get("value").and_then(|v| v.as_str()).unwrap_or(""),
         ),
-        "secrets.delete" => secrets::delete(&state.cfg, &str_param(params, "scope"), &str_param(params, "key")),
+        "secrets.delete" => secrets::delete(
+            &state.cfg,
+            &str_param(params, "scope"),
+            &str_param(params, "key"),
+        ),
         "plugins.list" => Ok(plugins::list(&state.cfg)),
         "plugins.setEnabled" => {
-            let enabled = params.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+            let enabled = params
+                .get("enabled")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             plugins::set_enabled(&state.cfg, &str_param(params, "id"), enabled)
         }
         "plugins.folder" => plugins::folder(&state.cfg, opt_str_param(params, "id").as_deref()),
-        "plugins.installFromFolder" => plugins::install_from_folder(&state.cfg, &str_param(params, "source")),
-        "plugins.installBundled" => plugins::install_bundled(&state.cfg, &str_param(params, "name")),
-        "plugins.getSettings" => plugins::get_map_entry(&state.cfg, state.cfg.plugin_settings_path(), &str_param(params, "id")),
+        "plugins.installFromFolder" => {
+            plugins::install_from_folder(&state.cfg, &str_param(params, "source"))
+        }
+        "plugins.installBundled" => {
+            plugins::install_bundled(&state.cfg, &str_param(params, "name"))
+        }
+        "plugins.getSettings" => plugins::get_map_entry(
+            &state.cfg,
+            state.cfg.plugin_settings_path(),
+            &str_param(params, "id"),
+        ),
         "plugins.setSettings" => plugins::set_map_entry(
             &state.cfg,
             state.cfg.plugin_settings_path(),
@@ -556,7 +700,11 @@ async fn dispatch(
             &params.get("data").cloned().unwrap_or(Value::Null),
         )
         .map(|_| Value::Bool(true)),
-        "plugins.getData" => plugins::get_map_entry(&state.cfg, state.cfg.plugin_data_path(), &str_param(params, "id")),
+        "plugins.getData" => plugins::get_map_entry(
+            &state.cfg,
+            state.cfg.plugin_data_path(),
+            &str_param(params, "id"),
+        ),
         "plugins.setData" => plugins::set_map_entry(
             &state.cfg,
             state.cfg.plugin_data_path(),

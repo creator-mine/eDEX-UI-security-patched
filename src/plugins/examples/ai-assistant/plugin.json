@@ -3,7 +3,7 @@
     "name": "AI Assistant",
     "version": "1.1.0",
     "description": "Chat with OpenAI-compatible APIs, Ollama or LM Studio.",
-    "author": "eDEX-UI",
+    "author": "eDEX-Nova",
     "main": "main.js",
     "styles": [
         "style.css"

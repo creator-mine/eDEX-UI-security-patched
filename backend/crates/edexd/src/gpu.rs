@@ -44,7 +44,9 @@ fn hidden_command(program: &str) -> Command {
     let mut cmd = Command::new(program);
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
     cmd
 }
 
@@ -84,7 +86,11 @@ impl GpuService {
     pub fn new() -> Self {
         Self {
             inner: Arc::new(Inner {
-                cache: Mutex::new(GpuCache { data: vec![], time: 0, from_stream: false }),
+                cache: Mutex::new(GpuCache {
+                    data: vec![],
+                    time: 0,
+                    from_stream: false,
+                }),
                 stream_started: AtomicBool::new(false),
                 fallback: tokio::sync::OnceCell::new(),
             }),
@@ -173,13 +179,20 @@ impl GpuService {
             "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
             "--format=csv,noheader,nounits",
         ]);
-        let output = tokio::time::timeout(std::time::Duration::from_millis(2500), cmd.output()).await.ok()?.ok()?;
+        let output = tokio::time::timeout(std::time::Duration::from_millis(2500), cmd.output())
+            .await
+            .ok()?
+            .ok()?;
         if !output.status.success() {
             return None;
         }
         let text = String::from_utf8_lossy(&output.stdout);
         let gpus = parse_nvidia_output(&text, "nvidia-smi");
-        if gpus.is_empty() { None } else { Some(gpus) }
+        if gpus.is_empty() {
+            None
+        } else {
+            Some(gpus)
+        }
     }
 
     async fn wmi_fallback(&self) -> Vec<GpuInfo> {
@@ -244,7 +257,11 @@ impl GpuService {
         self.ensure_stream();
         let (data, age, from_stream) = {
             let lock = self.inner.cache.lock().unwrap();
-            (lock.data.clone(), now_ms().saturating_sub(lock.time), lock.from_stream)
+            (
+                lock.data.clone(),
+                now_ms().saturating_sub(lock.time),
+                lock.from_stream,
+            )
         };
         if !data.is_empty() && age < if from_stream { 10_000 } else { 2_500 } {
             return data;
@@ -262,7 +279,11 @@ impl GpuService {
             lock.data = fallback.clone();
             lock.time = now_ms();
         }
-        if lock.data.is_empty() { fallback } else { lock.data.clone() }
+        if lock.data.is_empty() {
+            fallback
+        } else {
+            lock.data.clone()
+        }
     }
 
     /// Latest value for the telemetry sampler (never blocks on PowerShell if there is a stream).
@@ -270,7 +291,11 @@ impl GpuService {
         self.ensure_stream();
         let (data, age, from_stream) = {
             let lock = self.inner.cache.lock().unwrap();
-            (lock.data.clone(), now_ms().saturating_sub(lock.time), lock.from_stream)
+            (
+                lock.data.clone(),
+                now_ms().saturating_sub(lock.time),
+                lock.from_stream,
+            )
         };
         if !data.is_empty() && (from_stream && age < 10_000 || age < 5_000) {
             return data;

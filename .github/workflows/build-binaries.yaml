@@ -20,25 +20,26 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/package-lock.json
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install build tooling (root)
+        run: npm ci
 
-      - name: Build Rust backend (edexd)
-        run: npm run build:backend
+      - name: Install renderer dependencies
+        # --omit=optional skips pdfjs-dist's Node-only optional `canvas` dependency.
+        run: npm ci --prefix src --omit=optional
 
-      - name: Prebuild renderer (minify + install runtime deps)
-        run: npm run prebuild-windows
-
-      - name: Build Windows installer
-        run: npm run build-windows
+      - name: Build Windows installer (eDEX-Nova 4.0.0)
+        run: npm run package:windows
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: eDEX-UI-Windows-x64
-          path: dist/*.exe
+          name: eDEX-Nova-Windows-x64
+          path: dist/eDEX-Nova-Windows-x64.exe
           if-no-files-found: error

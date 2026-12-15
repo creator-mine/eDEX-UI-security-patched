@@ -45,3 +45,8 @@ src/node_modules
 
 # Rust backend build output
 backend/target
+
+# Tauri shell staging + build output
+prebuild-web
+src-tauri/target
+src-tauri/gen/schemas

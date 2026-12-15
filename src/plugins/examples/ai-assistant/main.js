@@ -10,7 +10,7 @@ registerEdexPlugin(api => {
         provider: "ollama",
         baseUrl: "http://localhost:11434/v1",
         model: "llama3.2",
-        systemPrompt: "You are a concise assistant inside eDEX-UI. Answer briefly and use plain text.",
+        systemPrompt: "You are a concise assistant inside eDEX-Nova. Answer briefly and use plain text.",
         temperature: 0.7,
         tools: true
     };

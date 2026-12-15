@@ -44,7 +44,10 @@ pub struct Notification {
 
 impl Notification {
     pub fn new(method: &str, params: Value) -> Self {
-        Self { method: method.to_string(), params }
+        Self {
+            method: method.to_string(),
+            params,
+        }
     }
 }
 

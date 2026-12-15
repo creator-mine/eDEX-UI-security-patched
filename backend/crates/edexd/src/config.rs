@@ -13,23 +13,59 @@ pub struct Config {
 }
 
 impl Config {
-    pub fn new(data_dir: PathBuf, assets_dir: PathBuf, examples_dir: Option<PathBuf>, version: String) -> Self {
-        Self { data_dir, assets_dir, examples_dir, version }
+    pub fn new(
+        data_dir: PathBuf,
+        assets_dir: PathBuf,
+        examples_dir: Option<PathBuf>,
+        version: String,
+    ) -> Self {
+        Self {
+            data_dir,
+            assets_dir,
+            examples_dir,
+            version,
+        }
     }
 
-    pub fn themes_dir(&self) -> PathBuf { self.data_dir.join("themes") }
-    pub fn keyboards_dir(&self) -> PathBuf { self.data_dir.join("keyboards") }
-    pub fn fonts_dir(&self) -> PathBuf { self.data_dir.join("fonts") }
-    pub fn plugins_dir(&self) -> PathBuf { self.data_dir.join("plugins") }
-    pub fn settings_path(&self) -> PathBuf { self.data_dir.join("settings.json") }
-    pub fn shortcuts_path(&self) -> PathBuf { self.data_dir.join("shortcuts.json") }
-    pub fn last_window_state_path(&self) -> PathBuf { self.data_dir.join("lastWindowState.json") }
-    pub fn plugins_state_path(&self) -> PathBuf { self.data_dir.join("plugins.json") }
-    pub fn plugin_settings_path(&self) -> PathBuf { self.data_dir.join("plugin-settings.json") }
-    pub fn plugin_data_path(&self) -> PathBuf { self.data_dir.join("plugin-data.json") }
-    pub fn secrets_path(&self) -> PathBuf { self.data_dir.join("secrets.json") }
-    pub fn log_path(&self) -> PathBuf { self.data_dir.join("edex.log") }
-    pub fn versions_log_path(&self) -> PathBuf { self.data_dir.join("versions_log.json") }
+    pub fn themes_dir(&self) -> PathBuf {
+        self.data_dir.join("themes")
+    }
+    pub fn keyboards_dir(&self) -> PathBuf {
+        self.data_dir.join("keyboards")
+    }
+    pub fn fonts_dir(&self) -> PathBuf {
+        self.data_dir.join("fonts")
+    }
+    pub fn plugins_dir(&self) -> PathBuf {
+        self.data_dir.join("plugins")
+    }
+    pub fn settings_path(&self) -> PathBuf {
+        self.data_dir.join("settings.json")
+    }
+    pub fn shortcuts_path(&self) -> PathBuf {
+        self.data_dir.join("shortcuts.json")
+    }
+    pub fn last_window_state_path(&self) -> PathBuf {
+        self.data_dir.join("lastWindowState.json")
+    }
+    pub fn plugins_state_path(&self) -> PathBuf {
+        self.data_dir.join("plugins.json")
+    }
+    pub fn plugin_settings_path(&self) -> PathBuf {
+        self.data_dir.join("plugin-settings.json")
+    }
+    pub fn plugin_data_path(&self) -> PathBuf {
+        self.data_dir.join("plugin-data.json")
+    }
+    pub fn secrets_path(&self) -> PathBuf {
+        self.data_dir.join("secrets.json")
+    }
+    pub fn log_path(&self) -> PathBuf {
+        self.data_dir.join("edex.log")
+    }
+    pub fn versions_log_path(&self) -> PathBuf {
+        self.data_dir.join("versions_log.json")
+    }
 
     pub fn paths_json(&self) -> Value {
         json!({
@@ -45,7 +81,11 @@ impl Config {
     }
 
     pub fn default_settings(&self) -> Value {
-        let shell = if cfg!(windows) { "powershell.exe" } else { "bash" };
+        let shell = if cfg!(windows) {
+            "powershell.exe"
+        } else {
+            "bash"
+        };
         json!({
             "shell": shell,
             "shellArgs": "",
@@ -134,7 +174,10 @@ impl Config {
             let _ = write_pretty(&self.shortcuts_path(), &self.default_shortcuts());
         }
         if !self.last_window_state_path().exists() {
-            let _ = write_pretty(&self.last_window_state_path(), &json!({ "useFullscreen": true }));
+            let _ = write_pretty(
+                &self.last_window_state_path(),
+                &json!({ "useFullscreen": true }),
+            );
         }
 
         // Version history logging (kept from the 2.x main process).
@@ -148,7 +191,10 @@ impl Config {
                     }
                 }
                 None => {
-                    obj.insert(self.version.clone(), json!({ "firstSeen": now, "lastSeen": now }));
+                    obj.insert(
+                        self.version.clone(),
+                        json!({ "firstSeen": now, "lastSeen": now }),
+                    );
                 }
             }
         }
@@ -156,7 +202,9 @@ impl Config {
     }
 
     fn mirror_flat(&self, src: &Path, dst: &Path) {
-        let Ok(entries) = fs::read_dir(src) else { return };
+        let Ok(entries) = fs::read_dir(src) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_file() {
@@ -171,10 +219,14 @@ impl Config {
     }
 
     fn mirror_recursive(&self, src: &Path, dst: &Path) {
-        let Ok(entries) = fs::read_dir(src) else { return };
+        let Ok(entries) = fs::read_dir(src) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
-            let Some(name) = path.file_name() else { continue };
+            let Some(name) = path.file_name() else {
+                continue;
+            };
             let target = dst.join(name);
             if path.is_dir() {
                 let _ = fs::create_dir_all(&target);
@@ -240,7 +292,10 @@ impl Config {
 /// persist duplicates, which made the renderer mount every module twice).
 pub fn sanitize_settings(settings: &mut Value) {
     // Migration from 2.x: the network globe (and its GeoIP lookups) is opt-in from 3.0 on.
-    let version = settings.get("settingsVersion").and_then(|v| v.as_u64()).unwrap_or(0);
+    let version = settings
+        .get("settingsVersion")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
     if version < 3 {
         settings["settingsVersion"] = json!(3);
         settings["globeMode"] = json!("off");
@@ -271,7 +326,9 @@ pub fn merge_objects(base: &mut Value, over: &Value) {
         (Value::Object(base_map), Value::Object(over_map)) => {
             for (k, v) in over_map {
                 match base_map.get_mut(k) {
-                    Some(existing) if existing.is_object() && v.is_object() => merge_objects(existing, v),
+                    Some(existing) if existing.is_object() && v.is_object() => {
+                        merge_objects(existing, v)
+                    }
                     _ => {
                         base_map.insert(k.clone(), v.clone());
                     }
@@ -296,13 +353,17 @@ pub fn read_json(path: &Path) -> Option<Value> {
 
 pub fn read_json_dir(dir: &Path) -> Map<String, Value> {
     let mut map = Map::new();
-    let Ok(entries) = fs::read_dir(dir) else { return map };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return map;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { continue };
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
         if let Some(value) = read_json(&path) {
             map.insert(stem.to_string(), value);
         }

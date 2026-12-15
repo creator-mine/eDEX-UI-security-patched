@@ -24,7 +24,7 @@ class UpdateChecker {
                 new Modal({
                     type: "info",
                     title: window.t("update.title", "New version available"),
-                    message: window.t("update.message", "eDEX-UI <strong>{latest}</strong> is now available.<br/>Head over to <a href=\"#\" onclick=\"window.edex.shell.openExternal('{url}')\">github.com</a> to download the latest version.", { latest, url: result.url })
+                    message: window.t("update.message", "eDEX-Nova <strong>{latest}</strong> is now available.<br/>Head over to <a href=\"#\" onclick=\"window.edex.shell.openExternal('{url}')\">github.com</a> to download the latest version.", { latest, url: result.url })
                 });
                 window.edex.log.send("info", `UpdateChecker: New version ${latest} available.`);
             }

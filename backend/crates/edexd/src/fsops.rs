@@ -2,7 +2,6 @@
 
 use serde_json::{json, Value};
 use std::fs::Metadata;
-use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 fn ms(time: std::io::Result<std::time::SystemTime>) -> f64 {
@@ -23,7 +22,11 @@ fn stat_to_json(meta: &Metadata, is_symlink: bool) -> Value {
     } else {
         0o100000
     };
-    mode |= if meta.permissions().readonly() { 0o444 } else { 0o666 } & 0o777;
+    mode |= if meta.permissions().readonly() {
+        0o444
+    } else {
+        0o666
+    } & 0o777;
     json!({
         "size": meta.len(),
         "mtime": ms(meta.modified()),
@@ -41,7 +44,9 @@ pub async fn read_file(path: &str) -> Result<Value, String> {
 }
 
 pub async fn write_file(path: &str, data: &str) -> Result<Value, String> {
-    tokio::fs::write(path, data.as_bytes()).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(path, data.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(Value::Bool(true))
 }
 
@@ -49,7 +54,9 @@ pub async fn readdir(path: &str) -> Result<Value, String> {
     let mut reader = tokio::fs::read_dir(path).await.map_err(|e| e.to_string())?;
     let mut names = Vec::new();
     while let Some(entry) = reader.next_entry().await.map_err(|e| e.to_string())? {
-        names.push(Value::String(entry.file_name().to_string_lossy().to_string()));
+        names.push(Value::String(
+            entry.file_name().to_string_lossy().to_string(),
+        ));
     }
     Ok(Value::Array(names))
 }
@@ -60,10 +67,8 @@ pub async fn stat(path: &str) -> Result<Value, String> {
 }
 
 pub async fn lstat(path: &str) -> Result<Value, String> {
-    let meta = tokio::fs::symlink_metadata(path).await.map_err(|e| e.to_string())?;
+    let meta = tokio::fs::symlink_metadata(path)
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(stat_to_json(&meta, meta.file_type().is_symlink()))
-}
-
-pub fn path_exists(path: &str) -> bool {
-    Path::new(path).exists()
 }

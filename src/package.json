@@ -1,45 +1,41 @@
 {
-    "name": "edex-ui",
-    "productName": "eDEX-UI",
-    "version": "3.0.0",
-    "description": "eDEX-UI renderer + thin shell",
+    "name": "edex-nova-renderer",
+    "productName": "eDEX-Nova",
+    "version": "4.0.0",
+    "private": true,
+    "description": "eDEX-Nova renderer: browser-only UI assets for the Tauri/WebView2 shell (no Node runtime)",
     "keywords": [
         "desktop",
         "sci-fi",
         "gui",
-        "portable",
-        "tty",
         "terminal"
     ],
-    "main": "_boot.js",
     "scripts": {
         "build:vendor": "esbuild vendor.entry.js --bundle --platform=browser --format=iife --outfile=vendor.bundle.js --minify"
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/GitSquared/edex-ui.git"
+        "url": "git+https://github.com/creator-mine/eDEX-UI-security-patched.git"
     },
     "author": "Gabriel 'Squared' SAILLARD <gabriel@saillard.dev> (https://gaby.dev)",
     "license": "GPL-3.0",
     "bugs": {
-        "url": "https://github.com/GitSquared/edex-ui/issues"
+        "url": "https://github.com/creator-mine/eDEX-UI-security-patched/issues"
     },
-    "homepage": "https://github.com/GitSquared/edex-ui#readme",
+    "homepage": "https://github.com/creator-mine/eDEX-UI-security-patched#readme",
     "dependencies": {
         "@xterm/addon-fit": "^0.10.0",
         "@xterm/addon-ligatures": "^0.9.0",
         "@xterm/addon-webgl": "^0.18.0",
         "@xterm/xterm": "^5.5.0",
         "augmented-ui": "^2.0.0",
-        "color": "^4.2.3",
         "howler": "^2.2.4",
-        "pdfjs-dist": "^3.11.174",
-        "pretty-bytes": "^5.6.0",
-        "signale": "^1.4.0",
-        "smoothie": "^1.36.1",
-        "ws": "^8.18.3"
+        "pdfjs-dist": "4.2.67",
+        "smoothie": "^1.36.1"
     },
     "devDependencies": {
-        "esbuild": "^0.28.2"
+        "color": "^4.2.3",
+        "esbuild": "^0.28.2",
+        "pretty-bytes": "^5.6.0"
     }
 }

@@ -5,6 +5,20 @@ const UglifyJS = require("terser");
 const CleanCSS = require("clean-css");
 JSON.minify = require("node-json-minify");
 
+const targetArg = process.argv[2] || "prebuild-web";
+const targetRoot = path.resolve(__dirname, targetArg);
+
+// Vendored browser libraries are already minified, and the compiled JSON
+// globals are single-line data blobs: skip all of them to keep staging fast.
+function skipMinify(filePath) {
+    const rel = path.relative(targetRoot, filePath).replace(/\\/g, "/");
+    return rel.startsWith("vendor-runtime/")
+        || rel === "vendor.bundle.js"
+        || rel === "assets/icons/file-icons.js"
+        || rel === "assets/misc/grid.js"
+        || rel.endsWith("file-icons-match.js");
+}
+
 function writeMinified(path, data) {
     return new Promise((res, rej) => {
         fs.writeFile(path, data, (err) => {
@@ -30,9 +44,9 @@ async function recursiveMinify(dirPath) {
 
                 // Do not process grid.json because it's heavy and pre-minified, and themes and keyboard files to leave them in a human-readable state
                 if (filePath.endsWith(".json") && !filePath.endsWith("icons.json")) continue;
-                // See #446
-                if (filePath.endsWith("file-icons-match.js")) continue;
-                await stdout.write(filePath.slice(filePath.indexOf('prebuild-src/')+13)+'...');
+                // See #446 + vendored/compiled assets.
+                if (skipMinify(filePath)) continue;
+                await stdout.write(path.relative(targetRoot, filePath).replace(/\\/g, "/") + '...');
 
                 switch (filePath.split(".").pop()) {
                     case "js":
@@ -89,4 +103,4 @@ async function recursiveMinify(dirPath) {
     }
 }
 
-recursiveMinify(path.join(__dirname, "prebuild-src"));
+recursiveMinify(targetRoot);

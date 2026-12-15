@@ -1,14 +1,14 @@
 # Evangelion visual mode
 
-eDEX-UI ships a special visual mode modelled after **EVA-UI** — the
+eDEX-Nova ships a special visual mode modelled after **EVA-UI** — the
 React/shadcn component library at <https://www.ff.bio/ui/evangelion> (MIT,
 by [@spaces_sc](https://x.com/spaces_sc)). The library itself cannot run in
-eDEX-UI (no React in the renderer), so its visual language and its telemetry
+eDEX-Nova (no React in the renderer), so its visual language and its telemetry
 components were **ported to vanilla JavaScript + CSS** and integrated into
-the existing eDEX-UI shell and theme system.
+the existing eDEX-Nova shell and theme system.
 
 The mode is **opt-in**: the default theme is `tron`. It is delivered as three
-regular eDEX-UI themes, so switching to or from it uses the same
+regular eDEX-Nova themes, so switching to or from it uses the same
 **Settings → theme** mechanism as every other theme:
 
 | Theme | EVA-UI counterpart | Palette | Type |
@@ -30,7 +30,7 @@ All captions are Russian/English only: the mode uses **no CJK characters**
 
 1. `Ctrl+Shift+S` (Settings) → **theme** → choose `evangelion`,
    `evangelion-modern` or `evangelion-mono`.
-2. **Save to Disk**, then **Reload UI** (or restart eDEX-UI).
+2. **Save to Disk**, then **Reload UI** (or restart eDEX-Nova).
 3. To go back, select any usual theme (`tron`, `blade`, …). Nothing of the
    mode stays loaded: EVA stylesheets, palette tokens and the EVA HUD module
    are only active while an `evangelion*` theme is selected.
@@ -118,7 +118,7 @@ or editing the JSON directly.
    immediately:
    - `Фон`, `Панель`, `Панель 2` — page ground and the two surface tones;
    - `Акцент` — frame, titles, highlights. A `#rrggbb` accent also updates
-     eDEX-UI's own accent triple, so scanlines, scrollbars, selection and
+     eDEX-Nova's own accent triple, so scanlines, scrollbars, selection and
      sliders stay in sync;
    - `Текст на акценте`, `Основной текст`, `Приглушённый текст`;
    - `Норма` — "ok" state (plates, HUD readouts, level bars), `Луч
@@ -143,7 +143,7 @@ selector and buttons stay visible), so the 20 EVA palette fields fit any screen.
 
 ### In the theme JSON
 
-EVA themes live in `%APPDATA%\eDEX-UI\themes\*.json` on Windows (the `userData`
+EVA themes live in `%APPDATA%\eDEX-Nova\themes\*.json` on Windows (the `userData`
 themes folder on other platforms). Built-in `evangelion*.json` files are
 re-mirrored from `src/assets/themes/` on every start, so put custom palettes in
 a **copy** with a new file name (or use **Дублировать** in the editor).
@@ -267,7 +267,7 @@ Theme files may carry these optional fields (ignored by non-EVA themes):
 
 ### Module lifecycle note
 
-eDEX-UI modules append to their column with `innerHTML +=`, which re-creates
+eDEX-Nova modules append to their column with `innerHTML +=`, which re-creates
 the column DOM. `EvaHud` therefore checks `container.isConnected` on every
 update and re-renders itself in place if a later sibling replaced it; the
 module is exempt from the staggered fade-in so it never stays at `opacity: 0`.

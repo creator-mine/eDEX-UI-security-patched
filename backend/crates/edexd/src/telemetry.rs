@@ -1,4 +1,4 @@
-﻿//! Telemetry: a single daemon-side sampler with per-topic cadences and push subscriptions.
+//! Telemetry: a single daemon-side sampler with per-topic cadences and push subscriptions.
 //!
 //! Renderer widgets never poll the backend; they subscribe to topics and receive
 //! `telemetry.snapshot` notifications containing only the topics they asked for.
@@ -17,7 +17,10 @@ use tokio_tungstenite::tungstenite::Message;
 type Shared<T> = Arc<Mutex<T>>;
 
 enum Cmd {
-    SampleNow { topics: Vec<String>, reply: oneshot::Sender<Value> },
+    SampleNow {
+        topics: Vec<String>,
+        reply: oneshot::Sender<Value>,
+    },
 }
 
 struct Subscriber {
@@ -54,7 +57,12 @@ impl TelemetryHub {
         let active: Shared<HashMap<String, usize>> = Arc::new(Mutex::new(HashMap::new()));
         let perf = Arc::new(AtomicBool::new(performance_mode));
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
-        let hub = Self { subs: subs.clone(), active: active.clone(), cmd_tx, perf: perf.clone() };
+        let hub = Self {
+            subs: subs.clone(),
+            active: active.clone(),
+            cmd_tx,
+            perf: perf.clone(),
+        };
         let gpu_for_sampler = gpu.clone();
         tokio::spawn(async move {
             sampler_loop(subs, active, perf, cmd_rx, gpu_for_sampler).await;
@@ -67,12 +75,26 @@ impl TelemetryHub {
     }
 
     /// Replaces the topic set of a connection; returns the topics that became active/inactive.
-    pub fn set_topics(&self, conn_id: u64, topics: Vec<String>, tx: Option<mpsc::UnboundedSender<Message>>) {
+    pub fn set_topics(
+        &self,
+        conn_id: u64,
+        topics: Vec<String>,
+        tx: Option<mpsc::UnboundedSender<Message>>,
+    ) {
         let mut subs = self.subs.lock().unwrap();
-        let old: HashSet<String> = subs.get(&conn_id).map(|s| s.topics.clone()).unwrap_or_default();
+        let old: HashSet<String> = subs
+            .get(&conn_id)
+            .map(|s| s.topics.clone())
+            .unwrap_or_default();
         let new: HashSet<String> = topics.into_iter().filter(|t| is_topic(t)).collect();
         if let Some(sender) = tx {
-            subs.insert(conn_id, Subscriber { tx: sender, topics: new.clone() });
+            subs.insert(
+                conn_id,
+                Subscriber {
+                    tx: sender,
+                    topics: new.clone(),
+                },
+            );
         } else if let Some(sub) = subs.get_mut(&conn_id) {
             sub.topics = new.clone();
         }
@@ -107,6 +129,7 @@ impl TelemetryHub {
         }
     }
 
+    #[allow(dead_code)]
     fn broadcast(&self, data: Map<String, Value>) {
         if data.is_empty() {
             return;
@@ -114,8 +137,7 @@ impl TelemetryHub {
         let keys: HashSet<&str> = data.keys().map(|k| k.as_str()).collect();
         let params = json!({ "ts": now_ms(), "data": Value::Object(data.clone()) });
         let message = Message::Text(
-            serde_json::to_string(&Notification::new(NOTIFY_TELEMETRY, params))
-                .unwrap_or_default(),
+            serde_json::to_string(&Notification::new(NOTIFY_TELEMETRY, params)).unwrap_or_default(),
         );
         let subs = self.subs.lock().unwrap();
         for sub in subs.values() {
@@ -132,7 +154,11 @@ impl TelemetryHub {
         if topics.is_empty() {
             return json!({});
         }
-        if self.cmd_tx.send(Cmd::SampleNow { topics, reply: tx }).is_err() {
+        if self
+            .cmd_tx
+            .send(Cmd::SampleNow { topics, reply: tx })
+            .is_err()
+        {
             return json!({});
         }
         rx.await.unwrap_or(Value::Null)
@@ -160,9 +186,29 @@ fn round1(v: f64) -> f64 {
 pub fn iface_rank(name: &str, internal: bool) -> u8 {
     let lower = name.to_ascii_lowercase();
     const VIRTUAL: &[&str] = &[
-        "radmin", "vpn", "virtual", "vmware", "vbox", "virtualbox", "hyper-v", "vethernet",
-        "teredo", "isatap", "tunnel", "bluetooth", "zerotier", "tailscale", "wintun", "tap-",
-        "tap ", "wireguard", "npcap", "pseudo", "loopback", "docker", "wsl",
+        "radmin",
+        "vpn",
+        "virtual",
+        "vmware",
+        "vbox",
+        "virtualbox",
+        "hyper-v",
+        "vethernet",
+        "teredo",
+        "isatap",
+        "tunnel",
+        "bluetooth",
+        "zerotier",
+        "tailscale",
+        "wintun",
+        "tap-",
+        "tap ",
+        "wireguard",
+        "npcap",
+        "pseudo",
+        "loopback",
+        "docker",
+        "wsl",
     ];
     if VIRTUAL.iter().any(|k| lower.contains(k)) {
         2
@@ -197,8 +243,17 @@ impl Sampler {
             .iter()
             .map(|c| json!({ "load": round1(c.cpu_usage().max(0.0) as f64) }))
             .collect();
-        let freqs: Vec<f64> = self.sys.cpus().iter().map(|c| c.frequency() as f64 / 1000.0).collect();
-        let speed = if freqs.is_empty() { 0.0 } else { freqs.iter().sum::<f64>() / freqs.len() as f64 };
+        let freqs: Vec<f64> = self
+            .sys
+            .cpus()
+            .iter()
+            .map(|c| c.frequency() as f64 / 1000.0)
+            .collect();
+        let speed = if freqs.is_empty() {
+            0.0
+        } else {
+            freqs.iter().sum::<f64>() / freqs.len() as f64
+        };
         let speed_max = freqs.iter().cloned().fold(0.0, f64::max);
         json!({
             "load": round1(self.sys.global_cpu_usage().max(0.0) as f64),
@@ -225,7 +280,8 @@ impl Sampler {
     }
 
     fn sample_processes(&mut self) -> Value {
-        self.sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        self.sys
+            .refresh_processes(sysinfo::ProcessesToUpdate::All, true);
         let total_mem = self.sys.total_memory().max(1) as f64;
         let threads = self.sys.cpus().len().max(1) as f32;
         let mut list: Vec<Value> = self
@@ -266,7 +322,11 @@ impl Sampler {
                 let used = size.saturating_sub(d.available_space());
                 let fs = {
                     let name = d.file_system().to_string_lossy().to_string();
-                    if name.is_empty() { format!("{:?}", d.kind()) } else { name }
+                    if name.is_empty() {
+                        format!("{:?}", d.kind())
+                    } else {
+                        name
+                    }
                 };
                 json!({
                     "fs": fs,
@@ -298,7 +358,8 @@ impl Sampler {
                 }
                 None => (0.0, 0.0),
             };
-            self.last_net.insert(name.clone(), (total_rx, total_tx, now));
+            self.last_net
+                .insert(name.clone(), (total_rx, total_tx, now));
 
             let ip4 = data
                 .ip_networks()
@@ -313,12 +374,14 @@ impl Sampler {
                 .map(|n| n.addr.to_string())
                 .unwrap_or_default();
             let mac_raw = data.mac_address();
-            let mac = if mac_raw.is_unspecified() { String::new() } else { mac_raw.to_string() };
+            let mac = if mac_raw.is_unspecified() {
+                String::new()
+            } else {
+                mac_raw.to_string()
+            };
             let lower = name.to_ascii_lowercase();
             let internal = ip4.starts_with("127.") || lower.contains("loopback");
-            let operstate = if internal {
-                "up"
-            } else if !ip4.is_empty() && !mac.is_empty() {
+            let operstate = if internal || (!ip4.is_empty() && !mac.is_empty()) {
                 "up"
             } else {
                 "down"
@@ -357,11 +420,15 @@ impl Sampler {
         cmd.args(["-ano", "-p", "tcp"]);
         #[cfg(windows)]
         {
-            use std::os::windows::process::CommandExt;
             cmd.creation_flags(win::CREATE_NO_WINDOW);
         }
         cmd.stdin(std::process::Stdio::null());
-        let output = match tokio::time::timeout(std::time::Duration::from_millis(3000), cmd.output()).await {
+        let output = match tokio::time::timeout(
+            std::time::Duration::from_millis(3000),
+            cmd.output(),
+        )
+        .await
+        {
             Ok(Ok(out)) if out.status.success() => out,
             _ => return json!({ "list": [] }),
         };
@@ -375,7 +442,9 @@ impl Sampler {
             let split_addr = |value: &str| -> (String, String) {
                 match value.rfind(':') {
                     Some(idx) => {
-                        let host = value[..idx].trim_matches(|c| c == '[' || c == ']').to_string();
+                        let host = value[..idx]
+                            .trim_matches(|c| c == '[' || c == ']')
+                            .to_string();
                         (host, value[idx + 1..].to_string())
                     }
                     None => (value.to_string(), String::new()),
@@ -406,9 +475,17 @@ impl Sampler {
         let mut cpu_values: Vec<f32> = Vec::new();
         for c in self.components.list() {
             let label = c.label().to_ascii_lowercase();
-            let is_cpu = ["cpu", "core", "package", "tctl", "tccd", "k10temp", "soc", "tdie"].iter().any(|k| label.contains(k));
-            let is_gpu = label.contains("gpu") || label.contains("amdgpu") || label.contains("nouveau");
-            let is_nvme_or_other = label.contains("nvme") || label.contains("acpi") || label.contains("wifi") || label.contains("pch");
+            let is_cpu = [
+                "cpu", "core", "package", "tctl", "tccd", "k10temp", "soc", "tdie",
+            ]
+            .iter()
+            .any(|k| label.contains(k));
+            let is_gpu =
+                label.contains("gpu") || label.contains("amdgpu") || label.contains("nouveau");
+            let is_nvme_or_other = label.contains("nvme")
+                || label.contains("acpi")
+                || label.contains("wifi")
+                || label.contains("pch");
             if is_cpu && !is_gpu && !is_nvme_or_other {
                 if let Some(t) = c.temperature() {
                     if t.is_finite() && t > 0.0 {
@@ -424,12 +501,7 @@ impl Sampler {
             let max = cpu_values.iter().cloned().fold(f32::MIN, f32::max);
             json!({ "main": main, "max": max, "cores": cpu_values })
         };
-        let gpu_temp = self
-            .gpu
-            .latest()
-            .await
-            .first()
-            .and_then(|g| g.temperature);
+        let gpu_temp = self.gpu.latest().await.first().and_then(|g| g.temperature);
         json!({ "cpu": cpu, "gpuTemp": gpu_temp })
     }
 }
@@ -478,10 +550,18 @@ async fn sampler_loop(
             continue;
         }
         let now = tokio::time::Instant::now();
-        let factor = if sampler.perf.load(Ordering::SeqCst) { 3 } else { 1 };
+        let factor = if sampler.perf.load(Ordering::SeqCst) {
+            3
+        } else {
+            1
+        };
         let mut data = Map::new();
         for topic in active_topics {
-            let due = sampler.next_due.get(&topic).map(|t| *t <= now).unwrap_or(true);
+            let due = sampler
+                .next_due
+                .get(&topic)
+                .map(|t| *t <= now)
+                .unwrap_or(true);
             if !due {
                 continue;
             }
@@ -529,50 +609,60 @@ async fn hardware_inventory() -> (String, String, String) {
     ]);
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
         cmd.creation_flags(win::CREATE_NO_WINDOW);
     }
     cmd.stdin(std::process::Stdio::null());
-    let result = match tokio::time::timeout(std::time::Duration::from_millis(4000), cmd.output()).await {
-        Ok(Ok(out)) if out.status.success() => {
-            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-            let manufacturer = parsed.get("manufacturer").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
-            let model = parsed.get("model").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
-            let chassis_code = parsed
-                .get("chassisTypes")
-                .and_then(|v| match v {
-                    Value::Array(a) => a.first().and_then(|x| x.as_i64()),
-                    other => other.as_i64(),
-                })
-                .unwrap_or(0);
-            let chassis = match chassis_code {
-                3 => "Desktop",
-                4 => "Low Profile Desktop",
-                5 => "Pizza Box",
-                6 => "Mini Tower",
-                7 => "Tower",
-                8 => "Portable",
-                9 => "Laptop",
-                10 => "Notebook",
-                11 => "Hand Held",
-                12 => "Docking Station",
-                13 => "All in One",
-                14 => "Sub Notebook",
-                15 => "Space-saving",
-                16 => "Lunch Box",
-                17 => "Main System Chassis",
-                23 => "Rack Mount Chassis",
-                30 => "Tablet",
-                31 => "Convertible",
-                32 => "Detachable",
-                35 => "Mini PC",
-                _ => "Unknown",
-            };
-            (manufacturer, model, chassis.to_string())
-        }
-        _ => (String::new(), String::new(), "Unknown".into()),
-    };
+    let result =
+        match tokio::time::timeout(std::time::Duration::from_millis(4000), cmd.output()).await {
+            Ok(Ok(out)) if out.status.success() => {
+                let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+                let manufacturer = parsed
+                    .get("manufacturer")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let model = parsed
+                    .get("model")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let chassis_code = parsed
+                    .get("chassisTypes")
+                    .and_then(|v| match v {
+                        Value::Array(a) => a.first().and_then(|x| x.as_i64()),
+                        other => other.as_i64(),
+                    })
+                    .unwrap_or(0);
+                let chassis = match chassis_code {
+                    3 => "Desktop",
+                    4 => "Low Profile Desktop",
+                    5 => "Pizza Box",
+                    6 => "Mini Tower",
+                    7 => "Tower",
+                    8 => "Portable",
+                    9 => "Laptop",
+                    10 => "Notebook",
+                    11 => "Hand Held",
+                    12 => "Docking Station",
+                    13 => "All in One",
+                    14 => "Sub Notebook",
+                    15 => "Space-saving",
+                    16 => "Lunch Box",
+                    17 => "Main System Chassis",
+                    23 => "Rack Mount Chassis",
+                    30 => "Tablet",
+                    31 => "Convertible",
+                    32 => "Detachable",
+                    35 => "Mini PC",
+                    _ => "Unknown",
+                };
+                (manufacturer, model, chassis.to_string())
+            }
+            _ => (String::new(), String::new(), "Unknown".into()),
+        };
     let _ = HARDWARE.set(result.clone());
     result
 }
@@ -587,7 +677,11 @@ pub async fn system_info(gpu: &GpuService) -> Value {
 
     let cpus = sys.cpus();
     let freqs: Vec<f64> = cpus.iter().map(|c| c.frequency() as f64 / 1000.0).collect();
-    let speed = if freqs.is_empty() { 0.0 } else { freqs.iter().sum::<f64>() / freqs.len() as f64 };
+    let speed = if freqs.is_empty() {
+        0.0
+    } else {
+        freqs.iter().sum::<f64>() / freqs.len() as f64
+    };
     let speed_max = freqs.iter().cloned().fold(0.0, f64::max);
     let first_cpu = cpus.first();
     let cores = cpus.len();
@@ -609,10 +703,18 @@ pub async fn system_info(gpu: &GpuService) -> Value {
                 .map(|n| n.addr.to_string())
                 .unwrap_or_default();
             let mac_raw = data.mac_address();
-            let mac = if mac_raw.is_unspecified() { String::new() } else { mac_raw.to_string() };
+            let mac = if mac_raw.is_unspecified() {
+                String::new()
+            } else {
+                mac_raw.to_string()
+            };
             let lower = name.to_ascii_lowercase();
             let internal = ip4.starts_with("127.") || lower.contains("loopback");
-            (iface_rank(name, internal), name.clone(), json!({ "iface": name, "ip4": ip4, "ip6": ip6, "mac": mac, "internal": internal }))
+            (
+                iface_rank(name, internal),
+                name.clone(),
+                json!({ "iface": name, "ip4": ip4, "ip6": ip6, "mac": mac, "internal": internal }),
+            )
         })
         .collect();
     interfaces.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
@@ -638,7 +740,13 @@ pub async fn system_info(gpu: &GpuService) -> Value {
         })
         .collect();
 
-    let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+    let platform = if cfg!(windows) {
+        "win32"
+    } else if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        "linux"
+    };
     json!({
         "os": {
             "platform": platform,
@@ -667,4 +775,3 @@ pub async fn system_info(gpu: &GpuService) -> Value {
         "battery": win::battery_info()
     })
 }
-

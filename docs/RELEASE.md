@@ -1,49 +1,77 @@
-# Release process
+# Release process (eDEX-Nova 4.x)
 
 ## Local build
 
 ```powershell
 cd C:\progi\SPEDEX
 npm install
-npm run build-windows
+npm --prefix src install --omit=optional
+npm run package:windows
 ```
 
-Output: `dist/eDEX-UI-Windows-x64.exe` (NSIS installer).
+`package:windows` runs:
 
-The build:
+1. `cargo build --release --manifest-path backend/Cargo.toml` → `backend/target/release/edexd.exe`.
+2. Tauri `beforeBuildCommand`: `node scripts/prebuild-web.js` stages and minifies the renderer
+   into `prebuild-web/` (Electron files excluded, runtime libraries under `vendor-runtime/`,
+   large JSON assets compiled to JS globals, `node_modules/` references rewritten).
+3. `tauri build` builds `src-tauri` in release, embeds `prebuild-web/`, maps the resources
+   (`edexd/edexd.exe`, `assets/{themes,kb_layouts,fonts,i18n,misc/boot_log.txt}`,
+   `plugins/examples`) and packages the NSIS installer
+   (`src-tauri/target/release/bundle/nsis/eDEX-Nova_<version>_x64-setup.exe`).
+4. `node scripts/collect-artifact.js` copies the installer to
+   `dist/eDEX-Nova-Windows-x64.exe` and prints size + SHA256.
 
-1. Copies `src` to `prebuild-src` (excluding `node_modules`).
-2. Minifies JS/CSS with `prebuild-minify.js`.
-3. Installs production dependencies in `prebuild-src`.
-4. Packages the app with electron-builder (`asar`, `node-pty` prebuilds and `plugins/examples` unpacked).
-5. Writes the installer to `dist/`.
+Output: `dist/eDEX-Nova-Windows-x64.exe`.
 
-## Smoke checklist
+## Automated checks
 
-- [ ] App starts and the terminal connects.
-- [ ] Settings editor opens; layout checkboxes work.
-- [ ] Plugins manager opens; **Install AI assistant** works.
-- [ ] AI plugin opens, streams a response and stops.
-- [ ] GPU/Disks/Thermals widgets show data.
-- [ ] Dynamic tabs: create 6+, close one, rename.
-- [ ] Command palette (`Ctrl+Shift+O`) runs Settings.
-- [ ] Theme editor previews and saves a theme.
-- [ ] Language switches to `ru` after Reload UI.
+Before publishing a release, run on the installed build:
+
+```powershell
+npm run test:shell          # 13 Rust unit tests (migration, placement, protocol, open validation)
+npm run test:path           # 4 922 comparisons against Node path.win32
+npm run test:e2e            # launches the built exe with WebView2 remote debugging: 32 functional + 28 EVA checks
+```
+
+`tests/run-tests.js` accepts an executable path:
+`node tests/run-tests.js "$env:LOCALAPPDATA\eDEX-Nova\eDEX-Nova.exe" --suite=all`.
+It expects a WebView2 Runtime and no other eDEX-Nova instance running (single-instance
+plugin). The suites leave the profile on theme `tron`, language `ru`, keyboard `ru-RU` and
+remove their test theme/plugin/secret.
+
+Data-migration checks (fresh first start) require deleting the test-created
+`%APPDATA%\eDEX-Nova` while leaving `%APPDATA%\eDEX-UI` untouched; then launch the installed
+exe and verify settings, themes, keyboards, fonts, plugins, DPAPI secrets, `cwd` rewrite and
+`.migrated.json`. Never delete the legacy directory in tests.
+
+## Smoke checklist (manual)
+
+- [ ] Install with `/S` (or interactively) → `%LOCALAPPDATA%\eDEX-Nova\eDEX-Nova.exe`,
+      desktop and Start Menu `eDEX-Nova.lnk`.
+- [ ] First start migrates `%APPDATA%\eDEX-UI` → `%APPDATA%\eDEX-Nova`; old profile untouched;
+      second start does not migrate again.
+- [ ] App starts fullscreen on the configured monitor; F11 toggles to restored windowed
+      bounds (not fullscreen-sized, decorations present); F11 back to fullscreen.
+- [ ] Terminal connects, accepts input, dynamic tabs work; Reload UI keeps the primary session.
+- [ ] Fonts (including EVA/Geist), bundled audio, AI assistant plugin widget and bundled
+      plugin install work from the packaged resources.
+- [ ] Themes/theme editor/EVA mode; language + Alt+Shift keyboard switching.
+- [ ] Windowed mode with `keepGeometry` keeps 16:9; `lastWindowState.json` updates.
+- [ ] Single-instance: starting the exe again focuses the existing window.
+- [ ] Uninstall removes the app and shortcuts; `%APPDATA%\eDEX-Nova` remains user data.
 
 ## GitHub release
 
 ```powershell
-gh release create v2.3.0 dist/eDEX-UI-Windows-x64.exe `
-  --title "eDEX-UI 2.3.0" `
-  --notes-file docs/RELEASE_NOTES_2.3.0.md
+gh release create v4.0.0 dist/eDEX-Nova-Windows-x64.exe `
+  --target master `
+  --title "eDEX-Nova 4.0.0 — Tauri/WebView2 shell, Rust edexd backend" `
+  --notes-file docs/RELEASE_NOTES_4.0.0.md
+Get-FileHash dist/eDEX-Nova-Windows-x64.exe -Algorithm SHA256
 ```
 
-Add the SHA256 checksum to the release notes:
-
-```powershell
-Get-FileHash dist/eDEX-UI-Windows-x64.exe -Algorithm SHA256
-```
-
-## CI
-
-`.github/workflows/build-binaries.yaml` builds the Windows installer on `windows-latest` with Node 20 and uploads `dist/*.exe` as an artifact.
+Update `docs/RELEASE_NOTES_4.0.0.md` with the final SHA256 before publishing. CI
+(`.github/workflows/build-binaries.yaml`) runs `npm ci`, `npm ci --prefix src` and
+`npm run package:windows` on `windows-latest` with Node 20 and Rust stable, then uploads
+`dist/eDEX-Nova-Windows-x64.exe` as the `eDEX-Nova-Windows-x64` artifact.

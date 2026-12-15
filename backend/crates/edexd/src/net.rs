@@ -6,7 +6,10 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
 pub fn valid_http_url(request: &Value) -> Result<reqwest::Url, String> {
-    let raw = request.get("url").and_then(|v| v.as_str()).ok_or("Invalid network request")?;
+    let raw = request
+        .get("url")
+        .and_then(|v| v.as_str())
+        .ok_or("Invalid network request")?;
     let url = reqwest::Url::parse(raw).map_err(|_| "Invalid URL".to_string())?;
     match url.scheme() {
         "http" | "https" => Ok(url),
@@ -50,7 +53,10 @@ fn error_chain(err: &reqwest::Error) -> String {
 pub async fn fetch(client: &reqwest::Client, request: &Value) -> Result<Value, String> {
     let url = valid_http_url(request)?;
     let origin = url.origin().ascii_serialization();
-    let timeout_ms = request.get("timeout").and_then(|v| v.as_f64()).unwrap_or(120000.0) as u64;
+    let timeout_ms = request
+        .get("timeout")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(120000.0) as u64;
     let mut builder = client
         .request(method_from_request(request), url.clone())
         .headers(headers_from_request(request))
@@ -62,7 +68,10 @@ pub async fn fetch(client: &reqwest::Client, request: &Value) -> Result<Value, S
             _ => {}
         }
     }
-    let response = builder.send().await.map_err(|e| format!("Network request to {origin} failed: {}", error_chain(&e)))?;
+    let response = builder
+        .send()
+        .await
+        .map_err(|e| format!("Network request to {origin} failed: {}", error_chain(&e)))?;
     let status = response.status();
     let ok = status.is_success();
     let mut headers = Map::new();
@@ -110,7 +119,10 @@ pub async fn external_ip(local_address: Option<&str>) -> Option<String> {
         .await
         .ok()?;
     let value: Value = response.json().await.ok()?;
-    value.get("ip").and_then(|v| v.as_str()).map(|s| s.to_string())
+    value
+        .get("ip")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
 }
 
 pub async fn ping(addr: &str, port: u16, local_address: Option<&str>) -> Option<u64> {
@@ -119,13 +131,16 @@ pub async fn ping(addr: &str, port: u16, local_address: Option<&str>) -> Option<
     let result = tokio::time::timeout(Duration::from_millis(2000), async {
         match local_address.and_then(|l| l.parse::<IpAddr>().ok()) {
             Some(local) => {
-                let socket = if local.is_ipv4() { tokio::net::TcpSocket::new_v4() } else { tokio::net::TcpSocket::new_v6() }?;
+                let socket = if local.is_ipv4() {
+                    tokio::net::TcpSocket::new_v4()
+                } else {
+                    tokio::net::TcpSocket::new_v6()
+                }?;
                 socket.bind(SocketAddr::new(local, 0))?;
                 let addrs = tokio::net::lookup_host((remote_host.as_str(), port)).await?;
-                let target = addrs
-                    .into_iter()
-                    .next()
-                    .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "resolve failed"))?;
+                let target = addrs.into_iter().next().ok_or_else(|| {
+                    std::io::Error::new(std::io::ErrorKind::NotFound, "resolve failed")
+                })?;
                 socket.connect(target).await?;
                 Ok::<(), std::io::Error>(())
             }

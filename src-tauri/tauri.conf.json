@@ -1,0 +1,46 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "productName": "eDEX-Nova",
+    "mainBinaryName": "eDEX-Nova",
+    "version": "4.0.0",
+    "identifier": "com.creatormine.edex-nova",
+    "build": {
+        "frontendDist": "../prebuild-web",
+        "beforeBuildCommand": "node scripts/prebuild-web.js",
+        "beforeDevCommand": "node scripts/prebuild-web.js"
+    },
+    "app": {
+        "withGlobalTauri": true,
+        "windows": [],
+        "security": {
+            "csp": "default-src 'self'; img-src 'self' data: blob: http://asset.localhost http://edex.localhost; media-src 'self' data: blob: http://asset.localhost http://edex.localhost; font-src 'self' data: http://asset.localhost http://edex.localhost; script-src 'self' 'unsafe-inline' http://asset.localhost http://edex.localhost; style-src 'self' 'unsafe-inline' http://asset.localhost http://edex.localhost; connect-src 'self' ipc: http://ipc.localhost http://asset.localhost http://edex.localhost ws://127.0.0.1:*; worker-src 'self' blob:",
+            "dangerousDisableAssetCspModification": ["style-src", "script-src"],
+            "assetProtocol": {
+                "enable": true,
+                "scope": []
+            }
+        }
+    },
+    "bundle": {
+        "active": true,
+        "targets": ["nsis"],
+        "icon": ["icons/icon.ico"],
+        "resources": {
+            "../backend/target/release/edexd.exe": "edexd/edexd.exe",
+            "../src/assets/themes": "assets/themes",
+            "../src/assets/kb_layouts": "assets/kb_layouts",
+            "../src/assets/fonts": "assets/fonts",
+            "../src/assets/i18n": "assets/i18n",
+            "../src/assets/misc/boot_log.txt": "assets/misc/boot_log.txt",
+            "../src/plugins/examples": "plugins/examples"
+        },
+        "windows": {
+            "webviewInstallMode": {
+                "type": "embedBootstrapper"
+            },
+            "nsis": {
+                "installMode": "currentUser"
+            }
+        }
+    }
+}

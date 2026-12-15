@@ -298,7 +298,7 @@ function displayLine() {
 
     switch(true) {
         case i === 2:
-            bootScreen.innerHTML += `eDEX-UI Kernel version ${window.edex.app.version} boot at ${Date().toString()}; root:xnu-1699.22.73~1/RELEASE_X86_64`;
+            bootScreen.innerHTML += `eDEX-Nova Kernel version ${window.edex.app.version} boot at ${Date().toString()}; root:xnu-1699.22.73~1/RELEASE_X86_64`;
         case i === 4:
             setTimeout(displayLine, 500);
             break;
@@ -343,7 +343,7 @@ async function displayTitleScreen() {
 
     document.body.setAttribute("class", "");
     bootScreen.setAttribute("class", "center");
-    bootScreen.innerHTML = "<h1>eDEX-UI</h1>";
+    bootScreen.innerHTML = "<h1>eDEX-Nova</h1>";
     let title = document.querySelector("section > h1");
 
     await _delay(200);
@@ -580,7 +580,7 @@ async function initUI() {
         }
     };
 
-    window.term[0].term.writeln("\033[1m"+window.t("boot.welcomeTo", "Welcome to eDEX-UI")+` v${window.edex.app.version} - Electron v${window.edex.app.versions.electron}`+"\033[0m");
+    window.term[0].term.writeln("\033[1m"+window.t("boot.welcomeTo", "Welcome to eDEX-Nova")+` v${window.edex.app.version} - ${window.edex.app.runtimeLabel || "WebView2"}`+"\033[0m");
 
     await _delay(100);
 
@@ -898,7 +898,7 @@ async function buildSettingsHTML() {
     const context = {
         themes: window.edex.themes.list(),
         keyboards: window.edex.keyboards.list(),
-        displays: window.edex.screen.getAllDisplays(),
+        displays: await window.edex.screen.getAllDisplays(),
         ifaces: []
     };
 
@@ -1024,14 +1024,14 @@ window.writeSettingsFile = () => {
     document.getElementById("settingsEditorStatus").innerText = window.t("settings.saved", "New values written to settings.json file at ") + new Date().toTimeString();
 };
 
-window.toggleFullScreen = () => {
-    let useFullscreen = !window.edex.win.isFullScreen();
-    window.edex.win.setFullScreen(useFullscreen);
+window.toggleFullScreen = async () => {
+    const useFullscreen = !(await window.edex.win.isFullScreen());
+    await window.edex.win.setFullScreen(useFullscreen);
 
     //Update settings
     window.lastWindowState["useFullscreen"] = useFullscreen;
 
-    window.edex.lastWindowState.save(window.lastWindowState);
+    await window.edex.lastWindowState.save(window.lastWindowState);
 };
 
 // Display available keyboard shortcuts and custom shortcuts helper
@@ -1293,23 +1293,29 @@ window.onresize = () => {
 
 // See #413
 window.resizeTimeout = null;
-window.edex.win.on("resize", () => {
+window.edex.win.on("resize", payload => {
     if (settings.keepGeometry === false) return;
     clearTimeout(window.resizeTimeout);
-    window.resizeTimeout = setTimeout(() => {
-        if (window.edex.win.isFullScreen()) return false;
-        if (window.edex.win.isMaximized()) {
-            window.edex.win.unmaximize();
-            window.edex.win.setFullScreen(true);
+    window.resizeTimeout = setTimeout(async () => {
+        // Tauri delivers window state in the event payload; fall back to async
+        // queries when an event doesn't carry it.
+        const isFullScreen = payload && typeof payload.isFullScreen === "boolean"
+            ? payload.isFullScreen : await window.edex.win.isFullScreen();
+        if (isFullScreen) return false;
+        const isMaximized = payload && typeof payload.isMaximized === "boolean"
+            ? payload.isMaximized : await window.edex.win.isMaximized();
+        if (isMaximized) {
+            await window.edex.win.unmaximize();
+            await window.edex.win.setFullScreen(true);
             return false;
         }
 
-        let size = window.edex.win.getSize();
+        const size = payload && Array.isArray(payload.size) ? payload.size : await window.edex.win.getSize();
 
         if (size[0] >= size[1]) {
-            window.edex.win.setSize(size[0], parseInt(size[0] * 9 / 16));
+            await window.edex.win.setSize(size[0], parseInt(size[0] * 9 / 16));
         } else {
-            window.edex.win.setSize(size[1], parseInt(size[1] * 9 / 16));
+            await window.edex.win.setSize(size[1], parseInt(size[1] * 9 / 16));
         }
     }, 100);
 });

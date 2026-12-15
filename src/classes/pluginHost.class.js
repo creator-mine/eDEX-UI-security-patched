@@ -21,6 +21,11 @@ class PluginHost {
     }
 
     _fileUrl(filePath) {
+        // Tauri/WebView2 has no file:// access; plugin files live under the
+        // user-data plugins directory served by the scoped asset protocol.
+        if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.convertFileSrc === "function") {
+            return window.__TAURI__.core.convertFileSrc(String(filePath), "asset");
+        }
         return "file:///" + String(filePath).replace(/\\/g, "/");
     }
 

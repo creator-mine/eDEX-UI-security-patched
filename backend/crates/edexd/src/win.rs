@@ -1,7 +1,7 @@
 //! Small Windows-specific helpers (DPAPI, battery, parent-process watchdog).
 //! Kept as raw FFI so the daemon does not need the heavy `windows` crate.
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -61,16 +61,31 @@ mod imp {
         if out.pb_data.is_null() || out.cb_data == 0 {
             return Vec::new();
         }
-        let data = unsafe { std::slice::from_raw_parts(out.pb_data, out.cb_data as usize) }.to_vec();
+        let data =
+            unsafe { std::slice::from_raw_parts(out.pb_data, out.cb_data as usize) }.to_vec();
         unsafe { LocalFree(out.pb_data as *mut c_void) };
         data
     }
 
     pub fn dpapi_protect(plain: &[u8]) -> Result<Vec<u8>, String> {
-        let mut input = DataBlob { cb_data: plain.len() as u32, pb_data: plain.as_ptr() as *mut u8 };
-        let mut output = DataBlob { cb_data: 0, pb_data: ptr::null_mut() };
+        let mut input = DataBlob {
+            cb_data: plain.len() as u32,
+            pb_data: plain.as_ptr() as *mut u8,
+        };
+        let mut output = DataBlob {
+            cb_data: 0,
+            pb_data: ptr::null_mut(),
+        };
         let ok = unsafe {
-            CryptProtectData(&mut input, ptr::null(), ptr::null(), ptr::null_mut(), ptr::null(), 0x01 /* UI_FORBIDDEN */, &mut output)
+            CryptProtectData(
+                &mut input,
+                ptr::null(),
+                ptr::null(),
+                ptr::null_mut(),
+                ptr::null(),
+                0x01, /* UI_FORBIDDEN */
+                &mut output,
+            )
         };
         if ok == 0 {
             return Err(std::io::Error::last_os_error().to_string());
@@ -83,8 +98,14 @@ mod imp {
     }
 
     pub fn dpapi_unprotect(cipher: &[u8]) -> Result<Vec<u8>, String> {
-        let mut input = DataBlob { cb_data: cipher.len() as u32, pb_data: cipher.as_ptr() as *mut u8 };
-        let mut output = DataBlob { cb_data: 0, pb_data: ptr::null_mut() };
+        let mut input = DataBlob {
+            cb_data: cipher.len() as u32,
+            pb_data: cipher.as_ptr() as *mut u8,
+        };
+        let mut output = DataBlob {
+            cb_data: 0,
+            pb_data: ptr::null_mut(),
+        };
         let ok = unsafe {
             CryptUnprotectData(
                 &mut input,
@@ -119,7 +140,11 @@ mod imp {
         }
         let unknown = status.battery_flag == 255;
         let no_battery = status.battery_flag == 128 || unknown;
-        let percent = if status.battery_life_percent <= 100 { status.battery_life_percent as i64 } else { 0 };
+        let percent = if status.battery_life_percent <= 100 {
+            status.battery_life_percent as i64
+        } else {
+            0
+        };
         serde_json::json!({
             "hasBattery": !no_battery,
             "percent": percent,
@@ -166,8 +191,4 @@ pub use imp::{battery, dpapi_protect, dpapi_unprotect, watch_parent};
 
 pub fn battery_info() -> Value {
     battery()
-}
-
-pub fn empty_battery() -> Value {
-    json!({ "hasBattery": false, "percent": 0, "isCharging": false, "acConnected": true })
 }

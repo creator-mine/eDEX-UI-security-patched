@@ -1,6 +1,6 @@
-# eDEX-UI plugins
+# eDEX-Nova plugins (API 3.0)
 
-Plugins live in `%APPDATA%\eDEX-UI\plugins\<plugin-id>\` and are loaded at UI startup.
+Plugins live in `%APPDATA%\eDEX-Nova\plugins\<plugin-id>\` (migrated from `%APPDATA%\eDEX-UI` on first start) and are loaded at UI startup. Plugin CSS and entry scripts are served by the Tauri asset protocol, which is scoped to the user `plugins/` directory.
 
 ## Install
 

@@ -1,6 +1,6 @@
 # AI Assistant plugin
 
-The AI assistant is shipped as a regular eDEX-UI plugin (`src/plugins/examples/ai-assistant`). It supports any OpenAI-compatible chat-completions API, including Ollama and LM Studio.
+The AI assistant is shipped as a regular eDEX-Nova plugin (`src/plugins/examples/ai-assistant`). It supports any OpenAI-compatible chat-completions API, including Ollama and LM Studio.
 
 ## Install
 

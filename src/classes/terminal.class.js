@@ -141,8 +141,18 @@ class Terminal {
         let fitAddon = new FitAddon();
         this.term.loadAddon(fitAddon);
         this.term.open(document.getElementById(opts.parentId));
-        this.term.loadAddon(new WebglAddon());
-        this.term.loadAddon(new LigaturesAddon());
+        // WebGL is the fast path in WebView2; on machines/drivers without WebGL
+        // xterm's built-in DOM renderer stays active and the terminal still works.
+        try {
+            this.term.loadAddon(new WebglAddon());
+        } catch (error) {
+            console.warn("[terminal] WebGL renderer unavailable, falling back to DOM renderer", error);
+        }
+        try {
+            this.term.loadAddon(new LigaturesAddon());
+        } catch (error) {
+            console.warn("[terminal] ligatures addon unavailable", error);
+        }
         this.term.attachCustomKeyEventHandler(e => {
             window.keyboard.keydownHandler(e);
             return true;
@@ -242,13 +252,29 @@ class Terminal {
         this.clipboard = {
             copy: () => {
                 if (!this.term.hasSelection()) return false;
-                document.execCommand("copy");
+                const selection = this.term.getSelection();
+                let copied = false;
+                try {
+                    copied = document.execCommand("copy");
+                } catch (error) {
+                    copied = false;
+                }
+                // Global shortcuts trigger copy without DOM user activation, where
+                // execCommand("copy") can be refused (notably in WebView2). Fall back
+                // to the shell clipboard command in that case.
+                if (!copied && selection && window.edex && window.edex.clipboard && typeof window.edex.clipboard.writeText === "function") {
+                    Promise.resolve(window.edex.clipboard.writeText(selection)).catch(() => {});
+                }
                 this.term.clearSelection();
                 this.clipboard.didCopy = true;
             },
             paste: () => {
-                this.write(window.edex.clipboard.readText());
-                this.clipboard.didCopy = false;
+                Promise.resolve(window.edex.clipboard.readText()).then(text => {
+                    this.write(text === undefined || text === null ? "" : String(text));
+                    this.clipboard.didCopy = false;
+                }).catch(() => {
+                    this.clipboard.didCopy = false;
+                });
             },
             didCopy: false
         };

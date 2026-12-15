@@ -2,6 +2,24 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [4.0.0] - 2026-12-15
+
+### Changed
+- **Renamed to eDEX-Nova and moved from Electron to Tauri 2 + WebView2.** New product name `eDEX-Nova`, executable `eDEX-Nova.exe`, shortcut `eDEX-Nova.lnk`, identifier `com.creatormine.edex-nova`, installer `dist/eDEX-Nova-Windows-x64.exe` (~11 MB instead of ~100 MB). The renderer runs in WebView2 with no Node.js runtime; the Windows-first Rust `edexd` sidecar, the domain API `window.edex`, plugin API 3.0, EVA mode, RU localization, Alt+Shift layout switching and GeoIP-disabled/globe-off defaults are preserved.
+- **Rust shell `src-tauri/`**: one-time atomic data migration, `edexd` spawn/handshake/watchdog, `config.bootstrap`, physical-pixel monitor placement, window state persistence + `edex:win-event` payloads, `shell_*` commands, global shortcuts (`tauri-plugin-global-shortcut`), single-instance, `openPath`/`openExternal`, and a fallback `edex://` protocol with canonical-path whitelist.
+- **Data directory `%APPDATA%\eDEX-Nova`** with allowlist migration from `%APPDATA%\eDEX-UI` (temp dir → marker → atomic rename, fallback to legacy on failure, legacy directory untouched, symlinks skipped, absolute paths such as `settings.cwd` rewritten). DPAPI secrets carry over.
+- **Renderer adapter `src/shell/adapter-tauri.js` + `src/shell/path-win32.js`** replace the Electron preload bridge; `ui.html` loads compiled JSON globals (`file-icons`, `grid`) and the adapter; `backend/client.js` is unchanged. Plugin CSS/JS loads via the scoped Tauri asset protocol. CSP is set in `tauri.conf.json` with `withGlobalTauri: true` and `dangerousDisableAssetCspModification: ["style-src", "script-src"]`.
+- **Build pipeline**: `scripts/prebuild-web.js` stages/minifies the renderer into `prebuild-web/` (runtime libraries under `vendor-runtime/`, no `node_modules` in the frontend), Tauri NSIS bundles `edexd.exe`, assets and `plugins/examples`, and `scripts/collect-artifact.js` writes `dist/eDEX-Nova-Windows-x64.exe`. Root `package.json`/`src/package.json` and `.github/workflows/build-binaries.yaml` updated; Electron, electron-builder, `_boot.js`, `preload.js`, `services/ipc.service.js` removed.
+
+### Fixed
+- F11/fullscreen exit restores the saved windowed outer bounds on the correct monitor (guarding against Tauri/Windows applying their own pre-fullscreen placement afterwards); `setSize`/`setBounds` use outer pixels like Electron.
+- Window resize handling, clipboard paste, `screen.getAllDisplays()` and the terminal welcome line (`WebView2 <ver>`) work with async shell primitives; terminal copy falls back to the shell clipboard when `execCommand("copy")` is refused; WebGL renderer failures fall back to xterm's DOM renderer.
+- Plugin loading works from the Tauri asset protocol (`convertFileSrc`), including the AI assistant and bundled `hello-world` install from packaged resources.
+
+### Added (tests/docs)
+- `tests/run-tests.js` + `tests/functional.js` (32 checks) + `tests/eva.js` (28 checks) driven over WebView2 CDP; `scripts/test-path-win32.js` (4 922 comparisons against Node `path.win32`); Rust unit tests (13).
+- `docs/TAURI_SHELL_CONTRACT.md`, `docs/PHASE0_REPORT.md`, rewritten `docs/ARCHITECTURE.md`, `docs/PERFORMANCE.md`, `docs/RELEASE.md`, `docs/RELEASE_NOTES_4.0.0.md`, updated README/SECURITY/PLUGINS/AI_PLUGIN/EVANGELION_MODE/SHORTCUTS.
+
 ## [3.0.0] - 2026-12-15
 
 ### Added

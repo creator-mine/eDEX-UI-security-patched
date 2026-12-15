@@ -2,9 +2,9 @@
 <html>
     <head>
         <meta charset="utf-8" />
-        <meta http-equiv="Content-Security-Policy" content="default-src file: 'unsafe-inline'; img-src file: data:; media-src file:; connect-src ws://127.0.0.1:* file:">
+        <!-- CSP is injected by src-tauri/tauri.conf.json (app.security.csp). -->
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>eDEX-UI</title>
+        <title>eDEX-Nova</title>
 
         <!-- Load dependency css -->
         <link rel="stylesheet" href="node_modules/augmented-ui/augmented-ui.css" />
@@ -45,7 +45,8 @@
         <script src="node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
         <script src="node_modules/smoothie/smoothie.js"></script>
         <script src="node_modules/howler/dist/howler.js"></script>
-        <script src="node_modules/pdfjs-dist/build/pdf.js"></script>
+        <!-- PDF.js 4 is ESM-only; pdfjs-loader.mjs (created by scripts/prebuild-web.js) assigns window.pdfjsLib. -->
+        <script type="module" src="node_modules/pdfjs-dist/pdfjs-loader.mjs"></script>
         <script src="vendor.bundle.js"></script>
         <script src="assets/vendor/encom-globe.js"></script>
 
@@ -94,6 +95,14 @@
         <script src="classes/evaHud.class.js"></script>
         <script src="modules/manifest.js"></script>
         <script src="settings.schema.js"></script>
+        <!-- Large bundled JSON assets compiled to JS globals by scripts/prebuild-web.js
+             and read synchronously through window.edex.assets.readJSON. -->
+        <script src="assets/icons/file-icons.js"></script>
+        <script src="assets/misc/grid.js"></script>
+        <!-- Tauri shell adapter: implements the Electron preload's window.edexShell
+             contract on top of Tauri commands/events (see docs/TAURI_SHELL_CONTRACT.md). -->
+        <script src="shell/path-win32.js"></script>
+        <script src="shell/adapter-tauri.js"></script>
         <!-- backend/client.js connects to edexd, fetches a fresh config snapshot and
              then loads i18n.js + _renderer.js once window.edex is ready. -->
         <script src="backend/client.js"></script>

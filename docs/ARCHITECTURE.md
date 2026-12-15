@@ -1,22 +1,31 @@
-# Architecture (3.0)
+# Architecture (eDEX-Nova 4.0)
 
-Since 3.0 eDEX-UI is split into a **thin native window shell** and a **Rust backend daemon**.
-The renderer (HTML/CSS/JS UI) talks to the daemon directly; Electron no longer owns any
-business logic and is only the current shell implementation (a Tauri/WebView2 shell can
-replace it later without touching `edexd` or the UI).
+eDEX-Nova 4.0 is split into a **Tauri 2 / WebView2 shell**, a **Rust backend daemon
+(`edexd`)** and a **browser-only renderer**. The renderer talks to `edexd` directly over an
+authenticated loopback WebSocket; the shell only owns the window, OS integration, the
+one-time data-dir migration and the process lifecycle. There is no Node.js runtime and no
+Electron in the installed application.
 
 ```
-┌──────────────────────────── Electron main (shell) ────────────────────────────┐
-│ src/_boot.js       spawn edexd, read handshake, create the window            │
-│ src/services/ipc.service.js   window / screen / global shortcuts / clipboard  │
-│                               shell.open*, folder dialog, lastWindowState    │
-│ src/preload.js     window.edexShell: bootstrap {wsUrl, version, argv, paths}  │
-│                               + read-only bundled assets + window primitives │
+┌──────────────────────── Tauri 2 shell (src-tauri/, Rust) ─────────────────────┐
+│ main.rs             migration → spawn edexd → config.bootstrap → init script  │
+│ data_migration.rs   %APPDATA%\eDEX-UI → %APPDATA%\eDEX-Nova (atomic, allowlist)│
+│ daemon.rs           spawn/handshake/watchdog, one-shot config.bootstrap RPC   │
+│ placement.rs        physical-pixel monitor choice + saved window bounds       │
+│ window_state.rs     lastWindowState.json (350 ms debounce) + edex:win-event   │
+│ commands.rs         shell_* commands invoked by the renderer adapter          │
+│ shortcuts.rs        global shortcuts (tauri-plugin-global-shortcut)           │
+│ open.rs             openPath / openExternal (http/https only)                 │
+│ protocol.rs         fallback edex:// protocol (canonical path whitelist)      │
+│ capabilities/       core:default for the main window; no plugin permissions   │
 └───────────────────────────────────────────────────────────────────────────────┘
-                                │ spawn (parent-pid watchdog) + handshake on stdout
-                                ▼
-┌──────────────────────────── edexd.exe (Rust, sidecar) ────────────────────────┐
-│ WebSocket 127.0.0.1:<ephemeral>?token=<256-bit>                              │
+        │ initialization_script: window.__EDEX_SHELL__ = { wsUrl, paths, settings,
+        │   assetsData, lastWindowState, … }
+        │ spawn --port 0 --token <random> --data-dir --assets-dir --version
+        │       --parent-pid <pid> [--examples-dir]
+        ▼
+┌──────────────────────── edexd.exe (Rust sidecar, 4.7 MB) ─────────────────────┐
+│ WebSocket 127.0.0.1:<ephemeral>?token=<256-bit>                               │
 │   /                    JSON-RPC + push notifications                          │
 │   /terminal/<id>       binary PTY frames + \0-prefixed JSON control frames    │
 │ telemetry (single sampler, per-topic cadence, performanceMode ×3)             │
@@ -24,29 +33,81 @@ replace it later without touching `edexd` or the UI).
 │ secrets (DPAPI) · net (fetch/stream/ping/external IP) · gpu (nvidia-smi)      │
 │ update check · log                                                            │
 └───────────────────────────────────────────────────────────────────────────────┘
-                                ▲
-                                │ ws://127.0.0.1:<port>/?token=...  (CSP: ws://127.0.0.1:*)
-┌──────────────────────────── Renderer (src/) ──────────────────────────────────┐
-│ backend/client.js  JSON-RPC client, caches, telemetry subscriptions,         │
-│                    merges window.edexShell + domain API into window.edex      │
-│ i18n.js + _renderer.js  (loaded by client.js after config.bootstrap)          │
-│ classes/*.class.js  widgets, terminal client, filesystem, theme editor, …     │
+        ▲
+        │ ws://127.0.0.1:<port>/?token=…   (CSP connect-src ws://127.0.0.1:*)
+┌──────────────────────── Renderer (WebView2, http://tauri.localhost) ──────────┐
+│ shell/path-win32.js     Node-compatible Windows path helpers (sync)           │
+│ shell/adapter-tauri.js  window.edexShell on top of __TAURI__.core + events    │
+│ backend/client.js       JSON-RPC client, fresh config.bootstrap, window.edex  │
+│ i18n.js + _renderer.js  loaded by client.js after window.edex is ready        │
+│ classes/*.class.js      widgets, terminal, filesystem, theme editor, plugins  │
+│ assets/*                bundled CSS/fonts/audio, compiled icons/grid globals  │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Processes and lifecycle
 
-1. The shell generates a random 256-bit token, spawns `edexd --port 0 --token <t> --data-dir <userData> --assets-dir <assets> --version <v> --parent-pid <pid> [--examples-dir <dir>]`.
-2. `edexd` binds `127.0.0.1:0`, prints `{"event":"ready","port":<n>}` on stdout and starts watching the parent process (it exits when the shell dies; the shell also kills it on quit).
-3. The shell fetches `config.bootstrap` once (settings for window creation) and creates the window. `window.edexShell.bootstrap` carries the static shell data and the WebSocket URL; the renderer's `backend/client.js` then fetches a **fresh** `config.bootstrap` from `edexd` on every page load before loading `i18n.js` and `_renderer.js`. That is why "Reload UI" always sees the latest settings/themes/keyboards.
-4. The WebSocket handshake rejects requests without the token (401). The daemon is a loopback-only child process; it is not a Windows service and never outlives the UI.
+1. `data_migration::prepare()` chooses the data directory before anything else runs:
+   * `%APPDATA%\eDEX-Nova` if it already has `settings.json` or `.migrated.json`;
+   * otherwise migrate `%APPDATA%\eDEX-UI` if that profile has `settings.json`;
+   * otherwise create a fresh `%APPDATA%\eDEX-Nova`.
+   The legacy directory is never modified or deleted. On any migration error the shell logs
+   a warning and runs this session on `%APPDATA%\eDEX-UI`; migration is retried next start.
+2. The shell generates a random 256-bit token and spawns
+   `edexd --port 0 --token <t> --data-dir <dir> --assets-dir <assets> --version 4.0.0 --parent-pid <pid> [--examples-dir <dir>]`.
+   The packaged layout is `<install dir>\edexd\edexd.exe`; a dev/standalone build uses
+   `backend/target/release/edexd.exe` and the repository `src/assets`.
+3. `edexd` binds `127.0.0.1:0`, prints `{"event":"ready","port":<n>}` on stdout and watches
+   the parent process (it also exits when the shell is killed; the shell kills it on exit
+   and before relaunch). The token is never written to logs.
+4. The shell performs one `config.bootstrap` RPC over the WebSocket, builds the injected
+   bootstrap object, creates a hidden window with an `initialization_script`
+   (`window.__EDEX_SHELL__ = …`), applies the physical-pixel placement and shows it.
+5. The renderer adapter is ready synchronously. `backend/client.js` then opens its own
+   WebSocket and fetches a **fresh** `config.bootstrap` on every page load before injecting
+   `i18n.js` and `_renderer.js`; Reload UI therefore always sees current settings/themes.
+6. The primary terminal session is reused across UI reloads (see Terminal wire format).
+   Closing the window exits the shell, which stops `edexd`. An unexpected `edexd` exit makes
+   the shell exit with code 0 and is logged.
+
+## Data directory and migration
+
+| Item | Value |
+|---|---|
+| User data | `%APPDATA%\eDEX-Nova\` |
+| Legacy data (Electron 3.0) | `%APPDATA%\eDEX-UI\` (untouched, acts as backup) |
+| WebView2 cache | `%LOCALAPPDATA%\com.creatormine.edex-nova\` (Tauri/WebView2 owned) |
+| Migration marker | `%APPDATA%\eDEX-Nova\.migrated.json` (`from`, `at`, `appVersion`, `files`) |
+
+Migration copies only user data, into `%APPDATA%\eDEX-Nova.migrating-<pid>` first, writes
+the marker, then atomically renames the temp directory to `%APPDATA%\eDEX-Nova`:
+
+* files: `settings.json`, `shortcuts.json`, `lastWindowState.json`, `plugins.json`,
+  `plugin-settings.json`, `plugin-data.json`, `secrets.json`, `versions_log.json`;
+* directories (recursively): `themes/`, `keyboards/`, `fonts/`, `plugins/`;
+* symlinks/junctions are skipped and never followed;
+* Electron/Chromium caches, `geoIPcache`, `Preferences`, `edex.log` and other logs are not
+  copied;
+* absolute path values inside `settings.json` that point into the legacy directory (for
+  example `cwd`) are rewritten to the new directory;
+* an incomplete target (no `settings.json` and no marker) is removed before the rename;
+* on error the temp directory is removed and the shell falls back to the legacy directory.
+
+DPAPI secrets are user-scoped, not path-scoped, so `secrets.json` works after the move.
+`lastWindowState.json` from Electron stores DIP coordinates; Tauri stores physical pixels.
+At 100% scaling they are identical; otherwise display matching falls back to
+`displayBounds`/`settings.monitor`/primary display. Tauri's own WebView2 cache is unrelated
+to the data directory.
 
 ## Protocol
+
+Unchanged from 3.0 (see `docs/TAURI_SHELL_CONTRACT.md` for the shell boundary and
+`docs/PLUGINS.md` for the plugin API):
 
 * **RPC request**: `{"id": 1, "method": "fs.readdir", "params": {"path": "C:\\"}}`
 * **RPC response**: `{"id": 1, "result": [...]}` or `{"id": 1, "error": "message"}`
 * **Notification** (no `id`): `{"method": "telemetry.setTopics", "params": {...}}`
-* **Server push**: `{"method": "telemetry.snapshot", "params": {"ts": 1797..., "data": {"cpu": {...}, "mem": {...}}}}`
+* **Server push**: `{"method": "telemetry.snapshot", "params": {"ts": 1797..., "data": {"cpu": {...}}}}`
 
 ### Domains
 
@@ -57,7 +118,7 @@ replace it later without touching `edexd` or the UI).
 | `system` | `system.info` (OS, CPU, memory, GPUs, network interfaces, disks, chassis, battery) |
 | `terminal` | `terminal.create {cols, rows, primary}` → `{id, wsUrl}`, `terminal.close {id}`; `/terminal/<id>` WebSocket |
 | `fs` | `fs.readFile`, `fs.writeFile`, `fs.readdir`, `fs.stat`, `fs.lstat`; notifications `fs.watch {id, path}`, `fs.unwatch {id}`; push `fs.event {id, event, filename}` |
-| `netstat` | `netstat.externalIP {localAddress}`, `netstat.ping {addr, port, localAddress}` (no GeoIP in 3.0) |
+| `netstat` | `netstat.externalIP {localAddress}`, `netstat.ping {addr, port, localAddress}` (no GeoIP) |
 | `net` | `net.fetch {request}`; notifications `net.streamOpen {id, request}`, `net.streamAbort {id}`; pushes `net.chunk/end/error {id, ...}` |
 | `gpu` | `gpu.info` |
 | `secrets` | `secrets.get/set/delete {scope, key, value?}` |
@@ -65,74 +126,153 @@ replace it later without touching `edexd` or the UI).
 | `update` | `update.check` |
 | `log` | notification `log.write {type, content}` |
 
-`settings.save` scales the telemetry sampler (`performanceMode` ×3 cadences), updates the in-memory settings used for new terminals and persists a sanitized copy (duplicate layout ids removed, pre-3.0 settings migrated).
+`settings.save` scales the telemetry sampler (`performanceMode` ×3 cadences), updates the
+in-memory settings used for new terminals and persists a sanitized copy. Pre-3.0 settings
+are migrated once (`globeMode: "off"`, `globe` removed from layout, `settingsVersion: 3`,
+duplicate layout ids removed).
 
 ### Telemetry topics
 
 `cpu`, `mem`, `processes`, `disks`, `net`, `connections`, `gpu`, `thermals`, `battery`.
-
-* Topics are sampled **only while at least one renderer connection is subscribed**.
-* Cadences (normal / performanceMode): cpu 1000/3000 ms, mem 1500/4500, net 1000/3000, processes 2000/6000, gpu 2000/6000, thermals 3000/9000, battery 3000/9000, disks 5000/15000, connections 3000/9000.
-* The sampler is a single task that owns `sysinfo::System`, `Networks`, `Disks`, `Components`, `Users`. Widgets subscribe via `window.edex.telemetry.subscribe(topics, cb)` and re-render from pushed snapshots — there is no per-widget polling.
-* `net.interfaces` is sorted so physical adapters come before VPN/virtual/tunnel adapters; the Netstat widget auto-selects the first `up` external IPv4 interface with a MAC.
-* Windows backends: `sysinfo` (CPU, memory, processes, disks, network, components), persistent `nvidia-smi --loop=2` (with one-shot `nvidia-smi` and WMI PowerShell fallback), `GetSystemPowerStatus` (battery), `netstat.exe -ano -p tcp` (connections, only when subscribed).
+Topics are sampled only while at least one renderer connection is subscribed. Cadences
+(normal / `performanceMode`): cpu 1000/3000 ms, mem 1500/4500, net 1000/3000, processes
+2000/6000, gpu 2000/6000, thermals 3000/9000, battery 3000/9000, disks 5000/15000,
+connections 3000/9000. The single sampler owns `sysinfo::System`, `Networks`, `Disks`,
+`Components`, `Users`; widgets subscribe via `window.edex.telemetry.subscribe(topics, cb)`.
+`net.interfaces` ranks physical adapters before VPN/virtual ones. Windows backends:
+`sysinfo`, persistent `nvidia-smi --loop=2` (with one-shot `nvidia-smi` and WMI PowerShell
+fallback), `GetSystemPowerStatus` (battery), `netstat.exe -ano -p tcp` (connections, only
+when subscribed).
 
 ### Terminal wire format
 
-* Server → client: **binary** frames = raw ConPTY output; **text** frames = JSON control: `{"type":"cwd","cwd":...,"fallback":true}`, `{"type":"exit","code":N}`.
-* Client → server: text/binary frames = raw keyboard input; text frames starting with a NUL `\u0000` byte = JSON control, currently `{"type":"resize","cols":C,"rows":R}`.
-* Output produced while no WebSocket client is attached is kept in a 256 KB backlog per session and replayed on attach. This is required because ConPTY sends an initial `ESC[6n` cursor query and blocks the shell until the terminal responds.
-* The primary session (`terminal.create {primary:true}`) is reused across UI reloads. Exiting it emits `exit`, and the renderer quits the app; extra tabs are independent sessions closed with `terminal.close`.
+* Server → client: **binary** frames = raw ConPTY output; **text** frames = JSON control:
+  `{"type":"cwd","cwd":...,"fallback":true}`, `{"type":"exit","code":N}`.
+* Client → server: text/binary frames = raw keyboard input; text frames starting with a
+  NUL `\u0000` byte = JSON control, currently `{"type":"resize","cols":C,"rows":R}`.
+* Output produced while no WebSocket client is attached is kept in a 256 KB backlog per
+  session and replayed on attach (required because ConPTY sends an initial `ESC[6n` cursor
+  query and blocks until the terminal answers).
+* The primary session (`terminal.create {primary:true}`) is reused across UI reloads.
+  Exiting it emits `exit` and the renderer quits the app; extra tabs are independent
+  sessions closed with `terminal.close`.
 
-## Renderer wiring
+## Renderer wiring and shell boundary
 
-* `src/backend/client.js` connects immediately, implements JSON-RPC + reconnect + queued requests, seeds the in-memory caches (`settings`, `themes`, `keyboards`, `shortcuts`) from `config.bootstrap`, then sets `window.edex` (domain API merged with shell primitives from `window.edexShell`) and only then injects `i18n.js` and `_renderer.js`.
-* Synchronous APIs (`settings.load`, `themes.list/read`, `keyboards.list/read`, `shortcuts.load`) read the fresh local cache; mutations go through RPC and update the cache (`themes.save`, `themes.remove`, `settings.save`, `shortcuts.save`).
-* `window.edex.netstat`, `window.edex.fs`, `window.edex.plugins`, `window.edex.secrets`, `window.edex.gpu`, `window.edex.net` keep their familiar shapes for plugin authors, except `systeminfo` (removed, see below) and `netstat.geoIP` (removed).
+The complete `window.edexShell` surface, its Tauri command/event mapping and the sync→async
+changes are documented in `docs/TAURI_SHELL_CONTRACT.md`. Summary:
 
-## Shell boundary (`window.edexShell`)
+* `window.__EDEX_SHELL__` is injected by Rust before any page script: `wsUrl`, `version`,
+  `argv`, `platform`, `versions`, `paths`, `settings`, `shortcuts`, `themes`, `keyboards`,
+  `fonts`, `overrides`, `username`, `uptimeSec`, `assetsPath`, `assetsData` (i18n
+  dictionaries + boot log) and `lastWindowState`.
+* `src/shell/path-win32.js` reimplements the Node `path.win32` subset synchronously and is
+  differentially tested against Node (`scripts/test-path-win32.js`, 4 922 cases).
+* `src/shell/adapter-tauri.js` builds `window.edexShell` using the global Tauri API
+  (`window.__TAURI__.core.invoke` / `convertFileSrc`, `window.__TAURI__.event.listen`), so
+  no `@tauri-apps/api` JavaScript bundle is shipped. `win.on("resize", cb)` receives the
+  payload `{type, size, bounds, isFullScreen, isMaximized, displayId}`.
+* Tauri commands: `shell_win_*` (minimize/fullscreen/maximize/size/bounds/devtools),
+  `shell_get_displays`, `shell_clipboard_read_text/write_text`, `shell_open_path`,
+  `shell_open_external`, `shell_pick_folder`, `shell_shortcuts_register/unregister_all`,
+  `shell_last_window_state_save`, `shell_app_focus/quit/relaunch`. Window events are emitted
+  as `edex:win-event`; shortcut triggers as `edex:shortcut-trigger`.
+* Renderer edits made for Tauri: `toggleFullScreen` is async, the resize handler uses the
+  event payload, clipboard paste awaits `clipboard.readText`, settings await
+  `screen.getAllDisplays()`, the welcome line uses `app.runtimeLabel` (`WebView2 <ver>`),
+  plugin CSS/JS URLs go through `convertFileSrc(..., "asset")`, and the copy command falls
+  back to the shell clipboard when `document.execCommand("copy")` is refused.
+* Bundled assets stay on the frontend origin (`assets/...`, `vendor-runtime/...`).
+  `icons/file-icons.json` (3.25 MB) and `misc/grid.json` (0.96 MB) are compiled by
+  `scripts/prebuild-web.js` into classic JS globals (`__EDEX_FILE_ICONS__`,
+  `__EDEX_GRID__`); `backend/client.js` is unchanged. `scripts/prebuild-web.js` stages the
+  renderer into `prebuild-web/` (gitignored), rewrites the two `node_modules/` references to
+  `vendor-runtime/`, creates `index.html` from `ui.html`, and minifies JS/CSS with
+  `prebuild-minify.js`.
+* **Asset protocol**: Tauri's asset protocol serves user fonts and plugins. The scope is
+  granted at runtime in Rust to exactly `%APPDATA%\eDEX-Nova\fonts` and `...\plugins`
+  (recursive), never the whole data directory. A fallback custom protocol `edex://`
+  (`http://edex.localhost/<encoded path>` on Windows) is also registered; it canonicalizes
+  paths, serves only files below the same two roots and returns 403 for outside files and
+  traversal.
 
-`src/preload.js` exposes only window-shell primitives and read-only bundled assets:
-`bootstrap` (wsUrl, version, argv, platform, versions, paths, username), `paths`, `app`, `win`, `screen`, `shortcuts`, `clipboard`, `shell`, `lastWindowState`, `dialog.pickFolder`, `assets` (bundled icons/i18n/audio read synchronously), `fonts`, `path` (pure string helpers).
-Window bounds/fullscreen/maximized/display persistence and native global shortcuts stay in the shell; everything else is in `edexd`.
+## Window placement and state
 
-For a future Tauri shell only `_boot.js`, `preload.js`, `services/ipc.service.js` and the `window.edexShell` adapter need equivalents; `edexd` and the renderer stay unchanged.
+* Placement works in physical pixels: display selection order is saved `displayId` →
+  matching `displayBounds` → `settings.monitor` index → nearest display to saved display
+  center → primary display. Fullscreen is forced unless `allowWindowed` is true;
+  `forceFullscreen` overrides it; otherwise saved `useFullscreen !== false` wins.
+* Windowed bounds are reused when they intersect the chosen display, otherwise the display
+  bounds are used. Maximized windowed state is restored after showing.
+* `set_size` in Tauri changes the inner size, while Electron's window bounds are outer
+  pixels; `placement::set_outer_size` subtracts the non-client frame delta so all shell
+  commands, placement and `lastWindowState` use outer pixels consistently.
+* `window_state.rs` listens to resize/move/focus/scale events, restores saved windowed
+  bounds when leaving fullscreen (with a short guard against Windows/Tauri restoring their
+  own pre-fullscreen placement), emits `edex:win-event` and persists
+  `lastWindowState.json` with a 350 ms debounce and an atomic write; closing flushes
+  immediately. `settings.keepGeometry` continues to enforce 16:9 in windowed mode through
+  the renderer's resize handler.
 
 ## Security model
 
-* Renderer: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false` (the preload reads bundled assets only), no Node APIs in UI code.
-* CSP: `connect-src ws://127.0.0.1:* file:`; WebSocket token is required for RPC and terminal endpoints.
-* The old fixed terminal ports (3000+n, unauthenticated WebSocket servers) are gone.
-* Plugin secrets are encrypted with Windows DPAPI (`CryptProtectData`) per user; `secrets.json` stores base64 ciphertext only.
-* Plugins are still trusted in-process code with advisory permissions (see `PLUGINS.md`).
+* No Node.js runtime in the renderer. WebView2 loads only `http://tauri.localhost` assets;
+  Tauri commands are app-defined `shell_*` functions with validated arguments.
+* CSP is set in `src-tauri/tauri.conf.json` and sent as a response header. It restricts
+  scripts/styles/fonts/media/connections to the frontend origin, `http://asset.localhost`,
+  `http://edex.localhost`, `ipc:`/`http://ipc.localhost` and `ws://127.0.0.1:*`.
+  `app.withGlobalTauri: true` exposes only the Tauri core/event/window globals. Tauri's CSP
+  modification is disabled for `style-src` and `script-src` because the existing renderer
+  uses xterm's dynamic `<style>` elements and inline `onclick` handlers; the literal policy
+  still includes `'unsafe-inline'` for those. No CSP violations occur in the test suites.
+* Path/URL inputs to commands are validated: window dimensions/coordinates are finite and
+  bounded; `openExternal` accepts only `http`/`https` (`file:`, `javascript:`, custom
+  schemes are rejected); `openPath` requires an existing path. Clipboard, folder dialog,
+  shortcuts and `open*` are implemented in Rust.
+* The WebSocket token is required for RPC and terminal endpoints and is not logged. The old
+  fixed unauthenticated terminal ports (3000+n) are gone; the daemon listens on loopback
+  only and is watched by `--parent-pid` plus the shell watchdog.
+* Plugin secrets are encrypted with Windows DPAPI (`CryptProtectData`) per user;
+  `secrets.json` stores base64 ciphertext only. Plugins run in the renderer and are trusted
+  in-process code with advisory permissions (see `docs/PLUGINS.md`); they are not sandboxed.
+* Single instance is enforced by `tauri-plugin-single-instance`; launching the exe again
+  focuses the existing window.
 
-## Backend source layout
+## Source layout
 
 ```
+src-tauri/
+  Cargo.toml, build.rs, tauri.conf.json, capabilities/default.json, icons/icon.ico
+  src/{main,data_migration,daemon,placement,window_state,commands,shortcuts,open,protocol}.rs
+src/
+  shell/{adapter-tauri.js,path-win32.js}
+  backend/client.js, i18n.js, _renderer.js, ui.html, settings.schema.js
+  classes/*, modules/*, assets/*, plugins/examples/*
+scripts/
+  prebuild-web.js, prebuild-minify.js, collect-artifact.js, test-path-win32.js
+tests/
+  run-tests.js (launcher), functional.js (32 checks), eva.js (28 checks)
 backend/
-  Cargo.toml                     workspace
-  crates/edex-protocol/          envelope types, topic names, notification names
-  crates/edexd/src/
-    main.rs                      args, AppState, listener, ready handshake
-    rpc.rs                       auth handshake, RPC dispatch, notifications, terminal WS
-    telemetry.rs                 hub, sampler, topics, system.info, interface ranking
-    term.rs                      ConPTY sessions, broadcast + backlog, exit handling
-    config.rs                    defaults, migrations, sanitising, asset mirroring
-    fsops.rs                     stat/read/write/readdir
-    plugins.rs                   manifest validation, install, storage
-    secrets.rs                   DPAPI secret store
-    net.rs                       fetch, streaming, external IP, TCP ping, update check
-    gpu.rs                       nvidia-smi stream + fallback
-    win.rs                       raw FFI: DPAPI, battery, parent watchdog
+  crates/edex-protocol, crates/edexd/{main,rpc,telemetry,term,config,fsops,plugins,secrets,net,gpu,win}.rs
 ```
-
-Dependencies: `tokio`, `tokio-tungstenite`, `futures-util`, `serde`, `serde_json`, `sysinfo`,
-`portable-pty`, `reqwest`, `notify`, `base64`. No `systeminformation`, `node-pty`, `maxminddb`
-or `ws` on the Node side anymore (the shell only uses `ws` for the one-shot bootstrap RPC).
 
 ## Build
 
-* Dev backend: `cargo build --release --manifest-path backend/Cargo.toml` (Rust stable + MSVC toolchain on Windows).
-* Dev app: `npm start` (Electron loads `src`, spawns `backend/target/release/edexd.exe`).
-* Vendor bundle: `cd src && npm run build:vendor` (esbuild).
-* Installer: `npm run build:backend`, `npm run prebuild-windows`, `npm run build-windows` (electron-builder packages `prebuild-src` and copies `backend/target/release/edexd.exe` to `resources/edexd/edexd.exe` via `build.extraResources`).
+* Backend: `npm run build:backend` (`cargo build --release --manifest-path backend/Cargo.toml`).
+* Frontend staging: `npm run web:stage` (`node scripts/prebuild-web.js`, also runs as
+  Tauri `beforeBuildCommand`). Requires `src/node_modules` (`npm --prefix src install --omit=optional`;
+  the optional `canvas` dependency of `pdfjs-dist` is Node-only and unused by the renderer).
+* Release build: `npm run package:windows` = `npm run build:backend && tauri build` followed
+  by `scripts/collect-artifact.js` (Tauri NSIS bundle → `dist/eDEX-Nova-Windows-x64.exe`).
+* Tauri resources (mapped in `tauri.conf.json`): `edexd/edexd.exe`, `assets/themes`,
+  `assets/kb_layouts`, `assets/fonts`, `assets/i18n`, `assets/misc/boot_log.txt`,
+  `plugins/examples`. The installed app at `%LOCALAPPDATA%\eDEX-Nova` is ~20 MB on disk;
+  the NSIS installer is ~11 MB (downloads the WebView2 bootstrapper only when the runtime is
+  missing).
+* CI (`.github/workflows/build-binaries.yaml`): Node 20, Rust stable, `npm ci`,
+  `npm ci --prefix src --omit=optional`, `npm run package:windows`, uploads
+  `dist/eDEX-Nova-Windows-x64.exe`.
+* Vendor bundle (only when changing `src/vendor.entry.js`): `cd src && npm run build:vendor`.
+* Tests: `npm run test:shell` (13 Rust unit tests), `npm run test:path` (4 922 path
+  comparisons), `npm run test:functional` / `test:eva` / `test:e2e` (launch the built exe
+  with WebView2 remote debugging and drive it over CDP).

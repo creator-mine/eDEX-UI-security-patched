@@ -36,6 +36,6 @@
 
 ## Customization
 
-Shortcuts are stored in `%APPDATA%\eDEX-UI\shortcuts.json` on Windows (or the equivalent userData directory). Entries with `"type": "app"` call application actions; `"type": "shell"` entries write a command to the active terminal.
+Shortcuts are stored in `%APPDATA%\eDEX-Nova\shortcuts.json` on Windows (or the equivalent userData directory). Entries with `"type": "app"` call application actions; `"type": "shell"` entries write a command to the active terminal.
 
 The command palette (`Ctrl+Shift+O`) also exposes tabs, settings, themes, plugins and plugin commands.

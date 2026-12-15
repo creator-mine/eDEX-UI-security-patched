@@ -1,9 +1,9 @@
-[package]
+﻿[package]
 name = "edexd"
-version = "3.0.0"
+version = "4.0.0"
 edition = "2021"
 license = "GPL-3.0"
-description = "eDEX-UI backend daemon: telemetry, terminals, filesystem, configuration, network and secrets"
+description = "eDEX-Nova backend daemon: telemetry, terminals, filesystem, configuration, network and secrets"
 
 [[bin]]
 name = "edexd"

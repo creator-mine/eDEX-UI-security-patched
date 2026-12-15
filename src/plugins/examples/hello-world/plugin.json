@@ -3,7 +3,7 @@
     "name": "Hello World",
     "version": "1.0.0",
     "description": "Example plugin: a live clock widget and a terminal command.",
-    "author": "eDEX-UI",
+    "author": "eDEX-Nova",
     "main": "main.js",
     "styles": [
         "style.css"
@@ -14,5 +14,5 @@
     ],
     "apiVersion": 1,
     "nameRu": "Hello World",
-    "descriptionRu": "Простой пример плагина eDEX-UI."
+    "descriptionRu": "Простой пример плагина eDEX-Nova."
 }

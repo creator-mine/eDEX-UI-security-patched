@@ -14,7 +14,10 @@ use tokio::sync::broadcast;
 pub enum TermEvent {
     Output(Vec<u8>),
     /// Initial working directory (fallback = Windows, where cwd tracking is not available).
-    Cwd { cwd: String, fallback: bool },
+    Cwd {
+        cwd: String,
+        fallback: bool,
+    },
     Exit(i32),
 }
 
@@ -53,7 +56,12 @@ impl TermSession {
     pub fn resize(&self, cols: u16, rows: u16) -> Result<(), String> {
         let master = self.master.lock().unwrap();
         master
-            .resize(PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 })
+            .resize(PtySize {
+                rows: rows.max(1),
+                cols: cols.max(1),
+                pixel_width: 0,
+                pixel_height: 0,
+            })
             .map_err(|e| e.to_string())
     }
 
@@ -123,7 +131,13 @@ impl Terminals {
         self.map.lock().unwrap().get(&id).cloned()
     }
 
-    pub fn create(&self, cfg: ShellConfig, cols: u16, rows: u16, primary: bool) -> Result<Arc<TermSession>, String> {
+    pub fn create(
+        &self,
+        cfg: ShellConfig,
+        cols: u16,
+        rows: u16,
+        primary: bool,
+    ) -> Result<Arc<TermSession>, String> {
         if primary {
             if let Some(existing_id) = *self.primary.lock().unwrap() {
                 if let Some(existing) = self.get(existing_id) {
@@ -134,7 +148,12 @@ impl Terminals {
 
         let pty_system = native_pty_system();
         let pair = pty_system
-            .openpty(PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 })
+            .openpty(PtySize {
+                rows: rows.max(1),
+                cols: cols.max(1),
+                pixel_width: 0,
+                pixel_height: 0,
+            })
             .map_err(|e| format!("openpty failed: {e}"))?;
 
         let mut cmd = CommandBuilder::new(&cfg.shell);
@@ -151,7 +170,9 @@ impl Terminals {
         let cwd = if std::path::Path::new(&cfg.cwd).is_dir() {
             cfg.cwd.clone()
         } else {
-            std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_else(|_| ".".into())
+            std::env::var("USERPROFILE")
+                .or_else(|_| std::env::var("HOME"))
+                .unwrap_or_else(|_| ".".into())
         };
         cmd.cwd(&cwd);
         cmd.env("TERM", "xterm-256color");
@@ -166,11 +187,20 @@ impl Terminals {
             }
         }
 
-        let mut child = pair.slave.spawn_command(cmd).map_err(|e| format!("Failed to spawn {}: {e}", cfg.shell))?;
+        let mut child = pair
+            .slave
+            .spawn_command(cmd)
+            .map_err(|e| format!("Failed to spawn {}: {e}", cfg.shell))?;
         drop(pair.slave);
 
-        let mut reader = pair.master.try_clone_reader().map_err(|e| format!("pty reader: {e}"))?;
-        let writer = pair.master.take_writer().map_err(|e| format!("pty writer: {e}"))?;
+        let mut reader = pair
+            .master
+            .try_clone_reader()
+            .map_err(|e| format!("pty reader: {e}"))?;
+        let writer = pair
+            .master
+            .take_writer()
+            .map_err(|e| format!("pty writer: {e}"))?;
         let killer = child.clone_killer();
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (events, _) = broadcast::channel::<Arc<TermEvent>>(4096);
@@ -221,11 +251,9 @@ impl Terminals {
         let session_wait = session.clone();
         let map = self.map.clone();
         std::thread::spawn(move || {
-            let code = loop {
-                match child.wait() {
-                    Ok(status) => break status.exit_code() as i32,
-                    Err(_) => break -1,
-                }
+            let code = match child.wait() {
+                Ok(status) => status.exit_code() as i32,
+                Err(_) => -1,
             };
             *session_wait.exited.lock().unwrap() = Some(code);
             let _ = tx_wait.send(Arc::new(TermEvent::Exit(code)));
@@ -240,7 +268,9 @@ impl Terminals {
     }
 
     pub fn close(&self, id: u64) -> bool {
-        let Some(session) = self.map.lock().unwrap().remove(&id) else { return false };
+        let Some(session) = self.map.lock().unwrap().remove(&id) else {
+            return false;
+        };
         session.kill();
         if *self.primary.lock().unwrap() == Some(id) {
             *self.primary.lock().unwrap() = None;

@@ -1,58 +1,105 @@
-# eDEX-UI
+# eDEX-Nova
 
-A customizable science-fiction terminal emulator and system monitor (Windows in 3.0).
+A customizable science-fiction terminal emulator and system monitor for Windows — a
+**Tauri 2 / WebView2** window shell on top of a **Rust `edexd` backend**, with **no Electron
+and no Node.js runtime**.
 
-This repository is a community fork of [eDEX-UI](https://github.com/GitSquared/edex-ui), originally archived in October 2021. It keeps the original look and feel, applies security fixes and modernizes the stack for current Electron/Node versions.
+**eDEX-Nova 4.0.0** is the Electron-free continuation of
+[creator-mine/eDEX-UI-security-patched](https://github.com/creator-mine/eDEX-UI-security-patched),
+a community fork of [eDEX-UI](https://github.com/GitSquared/edex-ui) originally created by
+Gabriel “Squared” Saillard (archived upstream in October 2021). The original look and feel,
+the GPLv3 license and attribution are preserved; the UI is the familiar eDEX terminal
+dashboard, now in a much smaller native shell.
 
-## What is new in this fork
+## What is new in 4.0
 
-- **3.0 — Rust backend (`edexd`) + thin Electron shell**: the backend moved out of Electron into a native Rust daemon. Electron now only creates the window and exposes window-shell primitives; telemetry, ConPTY terminals, filesystem, configuration, plugins storage, DPAPI secrets, HTTP proxy, network diagnostics, GPU and updates live in `edexd.exe` (≈4.7 MB). The renderer talks to it directly over an authenticated loopback WebSocket with a **domain, push-based API** (`telemetry.subscribe`, `system.info`, …). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- **Telemetry is push-based**: one sampler in `edexd` samples only subscribed topics and pushes snapshots; widgets no longer poll `systeminformation` (`window.si`, `_multithread.js`, `node-pty`, `systeminformation` are gone from Node).
-- **GeoIP disabled and globe off by default**: no GeoLite2 download, no `netstat.geoIP`; the network globe is opt-in (`globeMode: "live" | "beauty"` and add the `globe` module in Settings → Panel layout). Pre-3.0 settings are migrated automatically (`globeMode: "off"`).
-- **Electron 37 + secure renderer**: `contextIsolation: true`, `nodeIntegration: false`, a minimal `preload` shell bridge and no direct Node access from the UI.
-- **Module registry**: every panel is a module with an id, slot, order and settings; panels can be enabled/disabled and reordered from the settings editor.
-- **Plugin system**: install plugins from a folder, enable/disable them, inspect permissions and register widgets/commands. Plugin API 3.0: `api.telemetry.subscribe/snapshot` + `api.system.info()` instead of `api.systeminfo`. See [docs/PLUGINS.md](docs/PLUGINS.md).
-- **New system widgets**: GPU load/VRAM/temperature (NVIDIA via a persistent `nvidia-smi` stream in `edexd`), disk usage, thermal overview.
-- **Dynamic terminal tabs**: no 5-tab limit, each tab is a ConPTY session in `edexd` with its own authenticated WebSocket, close/rename, `Ctrl+T`, `Ctrl+Shift+W`, `Ctrl+1..9`.
-- **Command palette**: `Ctrl+Shift+O` — tabs, settings, themes, plugins and plugin commands.
-- **Theme editor**: live preview, save/duplicate/delete themes, `Ctrl+Shift+T`.
-- **Evangelion visual mode** (opt-in): three EVA-UI-inspired themes (`evangelion`, `evangelion-modern`, `evangelion-mono`) with editable palettes, a React-free port of EVA-UI telemetry components and a live `EVA HUD` module. See [docs/EVANGELION_MODE.md](docs/EVANGELION_MODE.md).
-- **RU localization**: `language` setting with English/Russian dictionaries; Russian on-screen keyboard with Alt+Shift following.
+- **Electron replaced by Tauri 2 + WebView2.** The installed app is ~20 MB, the NSIS installer
+  is ~11 MB instead of ~100 MB, the executable is `eDEX-Nova.exe`, the shortcut is
+  `eDEX-Nova.lnk`, and the renderer has no Node.js access at all.
+- **The Rust `edexd` backend is kept**: telemetry, ConPTY terminals, filesystem, config,
+  plugins, DPAPI secrets, network proxy/diagnostics, GPU and update checks are unchanged
+  (authenticated loopback WebSocket with a random 256-bit token).
+- **Same domain API**: `window.edex` and the plugin API 3.0 are unchanged. The Electron
+  `preload.js` bridge (`window.edexShell`) is reimplemented as a thin JS adapter
+  (`src/shell/adapter-tauri.js`) over Tauri commands/events; `path.*` is a Node-compatible
+  `path.win32` implementation tested against Node.
+- **New data directory with one-time migration**: `%APPDATA%\eDEX-Nova` is created by
+  atomically migrating settings, themes, keyboards, fonts, plugins, DPAPI secrets and window
+  state from `%APPDATA%\eDEX-UI`. The old directory is left untouched as a backup, Electron
+  3.0 can coexist with eDEX-Nova, and a failed migration falls back to the old directory for
+  that run.
+- **Hardened shell**: CSP with explicit origins, asset protocol scoped to the user
+  `fonts/` and `plugins/` directories, a fallback `edex://` protocol with canonical-path
+  whitelist, validated window arguments, and `openExternal` limited to `http`/`https`.
+- **Everything from 3.0 stays**: push-based telemetry (`telemetry.subscribe/snapshot`,
+  `system.info`), opt-in Evangelion mode with editable palettes and a live EVA HUD,
+  Russian localization and `ru-RU` keyboard with Alt+Shift layout following, dynamic
+  terminal tabs, command palette, theme editor, GPU/disk/thermal widgets, AI assistant
+  plugin, and **GeoIP disabled with the network globe off by default**.
+- **Electron 3.0.0 is still available** on the
+  [v3.0.0 release](https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v3.0.0)
+  if you need to roll back.
 
 ## Screenshots
 
-![eDEX-UI](media/screenshot_fork.png)
+![eDEX-Nova 4.0.0](media/screenshot_v4.png)
 ![eDEX-UI Blade](media/screenshot_blade.png)
 
 ## Download
 
-Pre-built Windows installer: [latest release](https://github.com/creator-mine/eDEX-UI-security-patched/releases/latest).
+Windows 10/11 x64 installer:
+[latest release](https://github.com/creator-mine/eDEX-UI-security-patched/releases/latest)
+(`eDEX-Nova-Windows-x64.exe`).
 
 ## Installation
+
+### Windows (end user)
+
+1. Run `eDEX-Nova-Windows-x64.exe`.
+2. If Microsoft Edge WebView2 Runtime is missing, the installer bootstraps it automatically
+   (Windows 11 and up-to-date Windows 10 already have it).
+3. Launch **eDEX-Nova** from the desktop or Start Menu shortcut.
+
+On first start eDEX-Nova migrates your eDEX-UI 3.0 profile from `%APPDATA%\eDEX-UI` to
+`%APPDATA%\eDEX-Nova`. The old directory is not modified or deleted; after checking that
+themes, plugins and secrets arrived, you may uninstall Electron eDEX-UI manually. If the
+migration fails, eDEX-Nova logs a warning and runs on the old directory this time.
+
+The installer is not code-signed, so Windows SmartScreen may ask for confirmation.
 
 ### Windows (from source)
 
 Requirements:
 
-- Node.js 20+ (Node 22/24 works)
-- Rust stable with the MSVC toolchain (`rustup`, `x86_64-pc-windows-msvc` + Visual Studio Build Tools C++ linker) to build `edexd.exe`. No native Node modules are compiled: `node-pty` and `systeminformation` are no longer used.
+- Windows 10/11 x64 with WebView2 Runtime (present on Windows 11).
+- Rust stable with the MSVC toolchain (`rustup`, `x86_64-pc-windows-msvc` + Visual Studio
+  Build Tools C++ linker) to build `edexd.exe` and the Tauri shell.
+- Node.js 20+ **only for build tooling** (staging, minification, `@tauri-apps/cli`). Node is
+  not shipped or required at runtime. NSIS is downloaded automatically by Tauri.
 
 ```powershell
 git clone https://github.com/creator-mine/eDEX-UI-security-patched.git
 cd eDEX-UI-security-patched
 npm install
-cd src
-npm install
-cd ..
-npm run build:backend   # cargo build --release --manifest-path backend/Cargo.toml
-npm start
+npm --prefix src install --omit=optional
+npm run package:windows   # backend + renderer staging + Tauri NSIS build + dist/eDEX-Nova-Windows-x64.exe
 ```
 
-`npm start` runs Electron from `src` and spawns `backend/target/release/edexd.exe`. For a packaged build see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#build) and [docs/RELEASE.md](docs/RELEASE.md).
+Useful scripts:
 
-### Linux / macOS
+| Script | Purpose |
+|---|---|
+| `npm run build:backend` | `cargo build --release --manifest-path backend/Cargo.toml` |
+| `npm run web:stage` | stage/minify the renderer into `prebuild-web/` |
+| `npm run shell:build` | backend + `tauri build` (leaves the installer under `src-tauri/target/release/bundle/nsis/`) |
+| `npm run package:windows` | `shell:build` + copy the NSIS installer to `dist/eDEX-Nova-Windows-x64.exe` |
+| `npm run test:shell` | Rust unit tests (migration, placement, protocol, open validation) |
+| `npm run test:path` | `path-win32.js` differential test against Node `path.win32` (4 922 cases) |
+| `npm run test:functional` / `test:eva` / `test:e2e` | launch the built exe with WebView2 remote debugging and run the CDP suites (32 + 28 checks) |
 
-3.0 is **Windows-first**: `edexd` currently implements Windows backends (ConPTY, DPAPI, `nvidia-smi`, `netstat.exe`, `GetSystemPowerStatus`). The protocol and renderer are portable, but Linux/macOS support requires a platform implementation of the daemon and is not available in this release.
+The app is **Windows-first**: `edexd` implements Windows backends (ConPTY, DPAPI,
+`nvidia-smi`, `netstat.exe`, `GetSystemPowerStatus`). The protocol and renderer are portable,
+but Linux/macOS are not part of the 4.0 release.
 
 ## Keyboard shortcuts
 
@@ -67,99 +114,134 @@ npm start
 | `Ctrl+Shift+W` | Close current tab |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+1..9` | Switch to tab |
-| `F11` | Toggle fullscreen (if windowed mode is allowed) |
+| `F11` | Toggle fullscreen (if windowed mode is allowed in Settings) |
 
-See [docs/SHORTCUTS.md](docs/SHORTCUTS.md) for the full list.
+Global shortcuts are registered by the Rust shell; see [docs/SHORTCUTS.md](docs/SHORTCUTS.md).
 
 ## Performance
 
-- **Single push-based sampler in Rust** (`edexd`): one task samples only the topics some widget subscribed to and pushes snapshots; there are no per-widget pollers and no Node `systeminformation` workers.
-- **Settings → performanceMode** — multiplies every telemetry cadence by 3 (for example CPU 1000 → 3000 ms), plus Electron background throttling.
-- **Settings → globeMode** — `off` by default (the globe module is not mounted, no GeoIP/connection polling); opt in with `live` (data) or `beauty` (baked low-FPS rotation) and add the `globe` module in Panel layout.
-- **GeoIP disabled** — no GeoLite2 database download and no `geoIP` lookups; `edexd` only performs external-IP and TCP-ping probes for the Netstat widget.
-- GPU metrics use one persistent `nvidia-smi --loop=2` stream in `edexd`.
-- Measured on this machine (i7-3770, 8 threads, Windows 10, performanceMode on, tron, no globe): **6 processes, ≈2.5 % of system CPU (≈20 % of one core), edexd ≈0.7 % of one core and ≈25 MB RSS, ≈490 MB total working set**. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- **Single push-based sampler in Rust** (`edexd`): one task samples only the topics some
+  widget subscribed to and pushes snapshots; there are no per-widget pollers and no Node
+  `systeminformation` workers.
+- **`performanceMode`** multiplies every telemetry cadence by 3 (for example CPU 1000 → 3000
+  ms).
+- **`globeMode`** is `off` by default (the globe module is not mounted, no GeoIP lookups);
+  opt in with `live` (data) or `beauty` (baked low-FPS rotation) and add the `globe` module
+  in Panel layout.
+- **GeoIP disabled** — no GeoLite2 database download, no `netstat.geoIP`; only external-IP
+  and TCP-ping probes remain for the Netstat widget.
+- **Tauri/WebView2 shell** removes Electron from the installer and runtime and roughly
+  halves idle CPU in the 30 s measurement; WebView2 still runs several helper processes
+  and the working set is comparable to the Electron 3.0 build (see
+  [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
+
+Measured numbers for 4.0.0 on this machine are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Evangelion visual mode
 
-The mode is opt-in (`tron` stays the default). Pick `evangelion`, `evangelion-modern` or `evangelion-mono` in **Settings → theme**, save and reload the UI. It restyles the whole interface after [EVA-UI](https://www.ff.bio/ui/evangelion) (amber/vermilion/cel-mint on warm black, instrument frames, hazard tape, halation; zinc/Geist Modern and flat Mono variants, Russian/English captions only) and mounts an **EVA HUD** module on top of the right column: a synchronization monitor built from vanilla ports of EVA-UI's `EvaStatusPlate`, `EvaStatTile`, `EvaScope` and `EvaLevelBars`, driven by real CPU/RAM telemetry. Other themes are unaffected.
+The mode is opt-in (`tron` stays the default). Pick `evangelion`, `evangelion-modern` or
+`evangelion-mono` in **Settings → theme**, save and reload the UI. It restyles the whole
+interface after [EVA-UI](https://www.ff.bio/ui/evangelion) (amber/vermilion/cel-mint on warm
+black, instrument frames, hazard tape, halation; zinc/Geist Modern and flat Mono variants,
+Russian/English captions only) and mounts an **EVA HUD** module on top of the right column:
+a synchronization monitor built from vanilla ports of EVA-UI's `EvaStatusPlate`,
+`EvaStatTile`, `EvaScope` and `EvaLevelBars`, driven by real CPU/RAM telemetry.
 
-Colours are adjustable: duplicate an EVA theme in the **theme editor** (`Ctrl+Shift+T`) and edit its **EVA-палитра** section with live preview, or set the `evaTokens` block in the theme JSON. Accent, alarm, nominal, surfaces, scanlines, glow and grid are all theme tokens.
-
-[![Evangelion mode](media/screenshot_evangelion.png)](docs/EVANGELION_MODE.md)
-
-Details, thresholds, the port mapping and licensing notes: [docs/EVANGELION_MODE.md](docs/EVANGELION_MODE.md).
+Colours are adjustable: duplicate an EVA theme in the **theme editor** (`Ctrl+Shift+T`) and
+edit its **EVA-палитра** section with live preview, or set the `evaTokens` block in the theme
+JSON. Accent, alarm, nominal, surfaces, scanlines, glow and grid are all theme tokens.
+Details: [docs/EVANGELION_MODE.md](docs/EVANGELION_MODE.md).
 
 ## Plugins
 
-Plugins live in `%APPDATA%\eDEX-UI\plugins\<id>\` (Windows) or the equivalent userData directory on Linux/macOS.
+Plugins live in `%APPDATA%\eDEX-Nova\plugins\<id>\` (migrated from `%APPDATA%\eDEX-UI`)
+and are loaded as trusted in-renderer code via the scoped asset protocol.
+
 1. Open the plugin manager (`Ctrl+Shift+E`).
 2. Click **Install from folder** and select a folder containing `plugin.json`.
 3. The UI reloads and the plugin widgets appear.
 
-An example plugin is available in [`src/plugins/examples/hello-world`](src/plugins/examples/hello-world). The plugin manager also includes **Install AI assistant** and **Install Hello World** buttons.
+Examples are in [`src/plugins/examples/hello-world`](src/plugins/examples/hello-world) and
+[`src/plugins/examples/ai-assistant`](src/plugins/examples/ai-assistant); the plugin manager
+also has **Install AI assistant** and **Install Hello World** buttons. API keys are encrypted
+by `edexd` with Windows DPAPI and never written in plain text. See
+[docs/AI_PLUGIN.md](docs/AI_PLUGIN.md) and [docs/PLUGINS.md](docs/PLUGINS.md).
 
-The AI assistant plugin supports OpenAI-compatible APIs, Ollama (`http://localhost:11434/v1`) and LM Studio (`http://localhost:1234/v1`). API keys are encrypted by `edexd` with Windows DPAPI and never written in plain text. See [docs/AI_PLUGIN.md](docs/AI_PLUGIN.md) for setup details.
+**Plugin API 3.0** (unchanged in 4.0): plugins with the `systeminfo` permission receive
+`api.telemetry.subscribe/snapshot` and `api.system.info()`; `api.systeminfo` and
+`api.netstat.geoIP` no longer exist; `window.si` is not available.
 
-**Plugin API 3.0** replaces the old polling `api.systeminfo` object: plugins with the `systeminfo` permission receive `api.telemetry` (`subscribe(topics, cb)` / `snapshot(topics)`) and `api.system.info()`; `api.netstat` no longer has `geoIP`. The full manifest/API reference is in [docs/PLUGINS.md](docs/PLUGINS.md).
-
-> Plugins are trusted code. They run inside the UI and receive the permissions listed in their manifest. Only install plugins you trust. A true sandbox is not implemented yet.
+> Plugins are trusted code. They run inside the UI and receive the permissions listed in
+> their manifest. Only install plugins you trust. A true sandbox is not implemented yet.
 
 ## Configuration
 
-Settings, themes, keyboard layouts and plugins are stored in the Electron `userData` directory:
+Settings, themes, keyboard layouts, plugins, fonts and secrets are stored in the eDEX-Nova
+data directory:
 
-- Windows: `%APPDATA%\eDEX-UI\`
-- Linux: `~/.config/eDEX-UI/`
-- macOS: `~/Library/Application Support/eDEX-UI/`
+- Windows: `%APPDATA%\eDEX-Nova\`
+- Migrated once from `%APPDATA%\eDEX-UI\` (legacy directory untouched; see
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#data-directory-and-migration))
 
-The settings editor is schema-driven (`src/settings.schema.js`). It includes a **Panel layout** section where modules can be enabled, disabled and reordered. Layout changes are applied after a UI reload. `settings.json` is owned by `edexd`: on startup it merges defaults, migrates pre-3.0 settings (globe off, `settingsVersion: 3`) and removes duplicate layout entries.
+The settings editor is schema-driven (`src/settings.schema.js`) and includes a **Panel
+layout** section where modules can be enabled, disabled and reordered (applied after UI
+reload). `settings.json` is owned by `edexd`: on startup it merges defaults, migrates
+pre-3.0 settings (globe off, `settingsVersion: 3`) and removes duplicate layout entries.
 
-**GeoIP is disabled in 3.0** and the **network globe is off by default**: the default layout no longer contains `globe`, `globeMode` defaults to `"off"`, and pre-3.0 settings are migrated once (the `globe` entry is removed and `globeMode` set to `"off"`). To bring the globe back, set `globeMode` to `"live"` or `"beauty"` and add the `globe` module in **Settings → Panel layout**; location pins are not available because GeoIP lookups were removed.
+**GeoIP is disabled and the network globe is off by default**: the default layout does not
+contain `globe`, `globeMode` defaults to `"off"`, and old settings are migrated once. To
+bring the globe back, set `globeMode` to `"live"` or `"beauty"` and add the `globe` module in
+**Settings → Panel layout**; location pins are unavailable because GeoIP was removed.
 
 ## Architecture
 
-3.0 splits the app into a thin Electron window shell and a Rust backend daemon (`edexd`):
+eDEX-Nova 4.0 is a thin Tauri 2 / WebView2 shell, a Rust `edexd` daemon, and a browser-only
+renderer:
 
-- `backend/crates/edexd/` — Rust backend: authenticated loopback WebSocket RPC, push telemetry sampler, ConPTY terminals, filesystem, config/themes/plugins storage, DPAPI secrets, HTTP proxy, external IP/TCP ping, GPU and update checks.
+- `src-tauri/src/` — Rust shell: one-time data migration, `edexd` spawn/handshake/watchdog,
+  physical-pixel monitor placement and window state, `shell_*` commands, global shortcuts,
+  `openPath`/`openExternal`, fallback `edex://` protocol.
+- `src/shell/adapter-tauri.js` — `window.edexShell` adapter using `window.__TAURI__` and the
+  bootstrap object injected by Rust; `src/shell/path-win32.js` — Windows path helpers.
+- `backend/crates/edexd/` — Rust backend: authenticated loopback WebSocket RPC, push
+  telemetry sampler, ConPTY terminals, filesystem, config/themes/plugins storage, DPAPI
+  secrets, HTTP proxy, external IP/TCP ping, GPU and update checks.
 - `backend/crates/edex-protocol/` — shared wire protocol constants/types.
-- `src/_boot.js` — thin Electron main: spawns `edexd`, reads the ready handshake, creates the window.
-- `src/services/ipc.service.js` — shell-only IPC (window, screens, global shortcuts, clipboard, `shell.open*`, folder dialog, last window state).
-- `src/preload.js` — `contextBridge` API exposed as `window.edexShell` (bootstrap + window primitives + bundled read-only assets).
-- `src/backend/client.js` — renderer domain client: JSON-RPC over WebSocket, fresh `config.bootstrap`, telemetry subscriptions, publishes `window.edex` and loads `i18n.js` + `_renderer.js`.
-- `src/_renderer.js` — UI bootstrap, tabs, settings, shortcuts.
-- `src/classes/*` — UI modules (clock, CPU, memory, network, filesystem, terminal client, theme editor, command palette); `evaUi.class.js` + `evaHud.class.js` are the vanilla port of EVA-UI's telemetry components and the EVA HUD module.
-- `src/classes/moduleRegistry.class.js` + `src/modules/manifest.js` — panel registry.
-- `src/classes/pluginHost.class.js` — plugin loader and permission-scoped API.
-- `src/i18n.js` + `src/assets/i18n/*` — localization.
+- `src/backend/client.js` — renderer domain client: JSON-RPC over WebSocket, fresh
+  `config.bootstrap`, telemetry subscriptions, publishes `window.edex` and loads `i18n.js` +
+  `_renderer.js`.
+- `src/_renderer.js`, `src/classes/*`, `src/modules/manifest.js` — UI bootstrap, widgets,
+  terminal client, filesystem, command palette, theme editor, EVA components, plugin host.
+- `scripts/prebuild-web.js` — stages/minifies the renderer, compiles large JSON assets to JS
+  globals, copies only runtime browser libraries under `vendor-runtime/`.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the protocol, data flow and plugin migration details.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for lifecycle, protocol, shell commands,
+migration details, security model and build layout;
+[docs/TAURI_SHELL_CONTRACT.md](docs/TAURI_SHELL_CONTRACT.md) documents the shell API.
 
 ## Security
 
-- The renderer runs with `contextIsolation: true`, `nodeIntegration: false` and no Node APIs in UI code; `sandbox: false` only because the preload reads bundled read-only assets and bootstrap values.
-- The backend is a per-user child process listening only on `127.0.0.1:<ephemeral>` with a random 256-bit token required on every WebSocket handshake; CSP restricts connections to `ws://127.0.0.1:*`. The old unauthenticated terminal ports (3000+n) are gone.
-- Plugin secrets are encrypted with Windows DPAPI per user.
-- Plugins are permission-scoped but are not sandboxed. Install only trusted plugins.
+- No Node.js runtime in the renderer; WebView2 loads only bundled assets from
+  `http://tauri.localhost`.
+- CSP is injected by Tauri (`src-tauri/tauri.conf.json`) and restricts scripts, styles,
+  fonts, media and connections to the frontend, asset protocol origins and `ws://127.0.0.1:*`.
+- User fonts and plugin files are served only from the scoped user data subdirectories;
+  fallback `edex://` rejects traversal and files outside them.
+- `openExternal` accepts only `http://` and `https://`; window bounds/dimensions are
+  validated before use.
+- Plugin secrets are encrypted with Windows DPAPI per user; the daemon WebSocket requires a
+  random 256-bit token and listens on loopback only.
+- Plugins are trusted in-process code with advisory permissions and are not sandboxed.
 
-Please report vulnerabilities according to [SECURITY.md](SECURITY.md).
+Report security issues as described in [SECURITY.md](SECURITY.md).
 
-## Known limitations
+## Credits and license
 
-- Windows only in 3.0: `edexd` currently implements Windows backends.
-- CPU temperature is often unavailable on Windows (no sensor driver); GPU temperature works through `nvidia-smi`.
-- Disk I/O rates are not reported by the `disks` telemetry topic (only usage); the disk widget shows usage bars.
-- GeoIP is disabled and the globe is off by default (opt-in, without GeoIP location pins).
-- Plugin UI is not sandboxed; permissions are advisory.
+- Original eDEX-UI by **Gabriel “Squared” Saillard** — https://github.com/GitSquared/edex-ui
+- Community fork lineage: `creator-mine/eDEX-UI-security-patched` (3.0.0 added the Rust
+  `edexd` backend; 4.0.0 replaced Electron with Tauri 2 / WebView2)
+- EVA visual mode is inspired by [EVA-UI](https://www.ff.bio/ui/evangelion); see
+  [docs/EVANGELION_MODE.md](docs/EVANGELION_MODE.md) for attribution.
 
-## Credits
-
-- Original eDEX-UI by [Gabriel "Squared" Saillard](https://github.com/GitSquared).
-- Security-patched fork by [theelderemo](https://github.com/theelderemo).
-- Sound effects by [IceWolf](https://soundcloud.com/iamicewolf).
-- Globe visualization by [Rob "Arscan" Scanlon](https://github.com/arscan).
-- Evangelion visual mode after [EVA-UI](https://www.ff.bio/ui/evangelion) by [spaces_sc](https://x.com/spaces_sc) (MIT); bundled fonts Barlow Condensed, Share Tech Mono, League Gothic, Geist and Geist Mono (SIL OFL 1.1).
-
-## License
-
-GPL-3.0. See [LICENSE](LICENSE).
+Licensed under **GPL-3.0** (see [LICENSE](LICENSE)); copyright and attribution notices are
+preserved.

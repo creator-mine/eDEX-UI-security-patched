@@ -18,11 +18,11 @@ class FilesystemDisplay {
                 "audio": "fs.audio",
                 "image": "fs.image",
                 "pdf": "fs.pdf",
-                "eDEX-UI theme": "fs.theme",
-                "eDEX-UI keyboard layout": "fs.kbLayout",
-                "eDEX-UI config file": "fs.config",
-                "eDEX-UI themes folder": "fs.themesDir",
-                "eDEX-UI keyboards folder": "fs.kbDir"
+                "eDEX-Nova theme": "fs.theme",
+                "eDEX-Nova keyboard layout": "fs.kbLayout",
+                "eDEX-Nova config file": "fs.config",
+                "eDEX-Nova themes folder": "fs.themesDir",
+                "eDEX-Nova keyboards folder": "fs.kbDir"
             };
             return map[type] ? window.t(map[type], type) : type;
         };
@@ -430,27 +430,27 @@ class FilesystemDisplay {
                         break;
                     case "edex-theme":
                         icon = this.edexIcons.theme;
-                        type = "eDEX-UI theme";
+                        type = "eDEX-Nova theme";
                         break;
                     case "edex-kblayout":
                         icon = this.edexIcons.kblayout;
-                        type = "eDEX-UI keyboard layout";
+                        type = "eDEX-Nova keyboard layout";
                         break;
                     case "edex-settings":
                     case "edex-shortcuts":
                         icon = this.edexIcons.settings;
-                        type = "eDEX-UI config file";
+                        type = "eDEX-Nova config file";
                         break;
                     case "system":
                         icon = this.edexIcons.settings;
                         break;
                     case "edex-themesDir":
                         icon = this.edexIcons.themesDir;
-                        type = "eDEX-UI themes folder";
+                        type = "eDEX-Nova themes folder";
                         break;
                     case "edex-kblayoutsDir":
                         icon = this.edexIcons.kblayoutsDir;
-                        type = "eDEX-UI keyboards folder";
+                        type = "eDEX-Nova keyboards folder";
                         break;
                     default:
                         let iconName = this.fileIconsMatcher(e.name);

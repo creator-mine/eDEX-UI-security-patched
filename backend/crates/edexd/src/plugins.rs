@@ -19,8 +19,14 @@ const KNOWN_PERMISSIONS: &[&str] = &[
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && !id.contains("..")
-        && id.chars().next().map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+        && id
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false)
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
 }
 
 fn valid_relative(path: &str) -> bool {
@@ -28,12 +34,19 @@ fn valid_relative(path: &str) -> bool {
 }
 
 pub fn validate_manifest(manifest: &Value) -> Result<Value, String> {
-    let obj = manifest.as_object().ok_or("plugin.json must be an object")?;
+    let obj = manifest
+        .as_object()
+        .ok_or("plugin.json must be an object")?;
     let id = obj.get("id").and_then(|v| v.as_str()).unwrap_or("");
     if !valid_id(id) {
         return Err("Invalid or missing plugin id".into());
     }
-    let name = obj.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let name = obj
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if name.is_empty() {
         return Err("Missing plugin name".into());
     }
@@ -55,7 +68,10 @@ pub fn validate_manifest(manifest: &Value) -> Result<Value, String> {
     }
     if let Some(styles) = obj.get("styles") {
         let arr = styles.as_array().ok_or("styles must be an array")?;
-        if arr.iter().any(|s| s.as_str().map(|s| !valid_relative(s)).unwrap_or(true)) {
+        if arr
+            .iter()
+            .any(|s| s.as_str().map(|s| !valid_relative(s)).unwrap_or(true))
+        {
             return Err("Invalid style path".into());
         }
     }
@@ -80,7 +96,9 @@ pub fn list(cfg: &Config) -> Value {
     let _ = fs::create_dir_all(&plugins_dir);
     let state = read_map(&cfg.plugins_state_path());
     let mut plugins = Vec::new();
-    let Ok(entries) = fs::read_dir(&plugins_dir) else { return Value::Array(plugins) };
+    let Ok(entries) = fs::read_dir(&plugins_dir) else {
+        return Value::Array(plugins);
+    };
     for entry in entries.flatten() {
         let dir = entry.path();
         if !dir.is_dir() {
@@ -90,13 +108,21 @@ pub fn list(cfg: &Config) -> Value {
         match read_manifest(&dir) {
             Ok(manifest) => {
                 let mut obj = manifest.as_object().cloned().unwrap_or_default();
-                let id = obj.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let id = obj
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 let enabled = state
                     .get(&id)
                     .and_then(|v| v.get("enabled"))
                     .map(|v| v.as_bool().unwrap_or(true))
                     .unwrap_or(true);
-                let installed_at = state.get(&id).and_then(|v| v.get("installedAt")).cloned().unwrap_or(Value::Null);
+                let installed_at = state
+                    .get(&id)
+                    .and_then(|v| v.get("installedAt"))
+                    .cloned()
+                    .unwrap_or(Value::Null);
                 let styles = obj
                     .get("styles")
                     .and_then(|v| v.as_array())
@@ -107,9 +133,19 @@ pub fn list(cfg: &Config) -> Value {
                     .filter_map(|s| s.as_str())
                     .map(|s| Value::String(dir.join(s).to_string_lossy().to_string()))
                     .collect();
-                let main = obj.get("main").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                obj.insert("dir".into(), Value::String(dir.to_string_lossy().to_string()));
-                obj.insert("mainPath".into(), Value::String(dir.join(main).to_string_lossy().to_string()));
+                let main = obj
+                    .get("main")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                obj.insert(
+                    "dir".into(),
+                    Value::String(dir.to_string_lossy().to_string()),
+                );
+                obj.insert(
+                    "mainPath".into(),
+                    Value::String(dir.join(main).to_string_lossy().to_string()),
+                );
                 obj.insert("stylePaths".into(), Value::Array(style_paths));
                 obj.insert("enabled".into(), Value::Bool(enabled));
                 obj.insert("installedAt".into(), installed_at);
@@ -174,7 +210,11 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
 
 fn install_source(cfg: &Config, source: &Path) -> Result<Value, String> {
     let manifest = read_manifest(source)?;
-    let id = manifest.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let id = manifest
+        .get("id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let plugins_dir = cfg.plugins_dir();
     fs::create_dir_all(&plugins_dir).map_err(|e| e.to_string())?;
     let destination: PathBuf = plugins_dir.join(&id);
@@ -184,13 +224,23 @@ fn install_source(cfg: &Config, source: &Path) -> Result<Value, String> {
     copy_dir_recursive(source, &destination)?;
 
     let mut state = read_map(&cfg.plugins_state_path());
-    state.insert(id.clone(), json!({ "enabled": true, "installedAt": now_ms() }));
+    state.insert(
+        id.clone(),
+        json!({ "enabled": true, "installedAt": now_ms() }),
+    );
     write_pretty(&cfg.plugins_state_path(), &Value::Object(state))?;
 
     let mut obj = manifest.as_object().cloned().unwrap_or_default();
-    obj.insert("dir".into(), Value::String(destination.to_string_lossy().to_string()));
+    obj.insert(
+        "dir".into(),
+        Value::String(destination.to_string_lossy().to_string()),
+    );
     obj.insert("enabled".into(), Value::Bool(true));
-    let main = obj.get("main").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let main = obj
+        .get("main")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let style_paths: Vec<Value> = obj
         .get("styles")
         .and_then(|v| v.as_array())
@@ -200,7 +250,10 @@ fn install_source(cfg: &Config, source: &Path) -> Result<Value, String> {
         .filter_map(|s| s.as_str())
         .map(|s| Value::String(destination.join(s).to_string_lossy().to_string()))
         .collect();
-    obj.insert("mainPath".into(), Value::String(destination.join(main).to_string_lossy().to_string()));
+    obj.insert(
+        "mainPath".into(),
+        Value::String(destination.join(main).to_string_lossy().to_string()),
+    );
     obj.insert("stylePaths".into(), Value::Array(style_paths));
     Ok(Value::Object(obj))
 }
@@ -213,11 +266,14 @@ pub fn install_bundled(cfg: &Config, name: &str) -> Result<Value, String> {
     if !valid_id(name) {
         return Err("Invalid example name".into());
     }
-    let root = cfg.examples_dir.clone().ok_or("Bundled plugins directory is not configured")?;
+    let root = cfg
+        .examples_dir
+        .clone()
+        .ok_or("Bundled plugins directory is not configured")?;
     install_source(cfg, &root.join(name))
 }
 
-pub fn get_map_entry(cfg: &Config, file: PathBuf, id: &str) -> Result<Value, String> {
+pub fn get_map_entry(_cfg: &Config, file: PathBuf, id: &str) -> Result<Value, String> {
     if !valid_id(id) {
         return Err("Invalid plugin id".into());
     }
