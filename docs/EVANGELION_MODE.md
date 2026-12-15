@@ -139,6 +139,8 @@ or editing the JSON directly.
 The theme editor's field list scrolls inside the dialog (its header, theme
 selector and buttons stay visible), so the 20 EVA palette fields fit any screen.
 
+![EVA palette in the theme editor](media/screenshot_evangelion_editor.png)
+
 ### In the theme JSON
 
 EVA themes live in `%APPDATA%\eDEX-UI\themes\*.json` on Windows (the `userData`
@@ -179,6 +181,13 @@ a **copy** with a new file name (or use **Дублировать** in the editor
 (`colors.r/g/b` are derived from `evaTokens.accent` automatically when saving
 from the editor; the `"..."` entry above only marks the rest of the usual
 theme fields: `colors`, `cssvars`, `terminal`, `globe`.)
+
+![Custom blue palette built from evaTokens](media/screenshot_evangelion_custom.png)
+
+*Example: the `evangelion` theme with the blue `evaTokens` shown above (the
+test machine was busy, hence the overload state in the HUD). Only the palette,
+globe and terminal colours differ from Original — layout and components are
+the same.*
 
 | Token | CSS variable | What it paints | Original / Modern / Mono default |
 | --- | --- | --- | --- |

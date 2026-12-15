@@ -87,5 +87,11 @@ Windows SmartScreen may warn.
 ## SHA256
 
 ```
-PENDING
+2A7BD179C1CBF8E3AE31D93486BAF48255AB0F1F9AC4DDB40D0419704EAC1DBE  eDEX-UI-Windows-x64.exe
 ```
+
+## Links
+
+- Release: <https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v2.6.0>
+- Mode documentation: [docs/EVANGELION_MODE.md](EVANGELION_MODE.md)
+- EVA-UI: <https://www.ff.bio/ui/evangelion> (MIT, by spaces_sc)
