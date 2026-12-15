@@ -1,6 +1,6 @@
 # TODO — eDEX-Nova 4.0.0 (отказ от Electron в пользу Tauri 2 / WebView2)
 
-Статус: **реализовано и проверено; публикация релиза v4.0.0 — финальный шаг.**
+Статус: **реализовано, проверено и опубликовано как v4.0.0** (см. `docs/AUDIT_4.0.0.md`, `docs/RELEASE_NOTES_4.0.0.md`).
 
 ## Зафиксированные решения
 
@@ -60,7 +60,7 @@
 - [x] Документация: `README.md`, `docs/ARCHITECTURE.md`, `docs/PERFORMANCE.md`, `docs/RELEASE.md`, `docs/PLUGINS.md`, `docs/AI_PLUGIN.md`, `docs/EVANGELION_MODE.md`, `docs/SHORTCUTS.md`, `SECURITY.md`, `CHANGELOG.md` (4.0.0), `docs/RELEASE_NOTES_4.0.0.md`, `docs/AUDIT_4.0.0.md`, `media/screenshot_v4.png`.
 - [x] Версии `4.0.0`: `package.json`, `src/package.json`, lock-файлы, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `backend` crates (`edexd`, `edex-protocol`), `edexd --version 4.0.0`.
 - [x] Сборка установщика: `dist/eDEX-Nova-Windows-x64.exe`, 11 459 123 байт, SHA256 `3610F2EDC8F0EF0DDDA5D6B07982DC0360B3F667A67E8783A4B926A160BC48B6`; установлен в `%LOCALAPPDATA%\eDEX-Nova`, ярлык `eDEX-Nova.lnk`; миграция с реального `%APPDATA%\eDEX-UI` проверена; данные/темы/плагины/секреты на месте; приложение оставлено запущенным с ярлыка (fullscreen 1920×1080). Electron 3.0 ещё не удалён — удалить вручную после проверки.
-- [ ] Коммиты в `develop` и `master`, `gh release create v4.0.0 dist/eDEX-Nova-Windows-x64.exe --target master --title "eDEX-Nova 4.0.0 — Tauri/WebView2 shell, Rust edexd backend" --notes-file docs/RELEASE_NOTES_4.0.0.md`; проверить digest ассета.
+- [x] Коммиты в `develop` и `master` (`1005d8b`), `gh release create v4.0.0 ... --target master` — опубликовано: https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v4.0.0 ; digest ассета `sha256:3610f2edc8f0ef0ddda5d6b07982dc0360b3f667a67e8783a4b926a160bc48b6` совпадает с локальным SHA256, размер 11 459 123 байт.
 
 ## Фаза 6 — обязательный аудит кода
 
