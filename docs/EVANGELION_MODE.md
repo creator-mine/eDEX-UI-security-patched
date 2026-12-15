@@ -16,7 +16,11 @@ it uses the same **Settings → theme** mechanism as every other theme:
 | `evangelion-modern` | Modern | zinc `#09090b` / `#0f0f12` / `#18181b`, yellow-gold live data `#d5b465`, red `#e0361c`, muted blue `#5a69c4`, square flat cards, no halation | Geist, Geist Mono |
 | `evangelion-mono` | Mono | zero-hue greys `#0a0a0a` … `#ffffff`; alarms are white, no glow | Geist, Geist Mono |
 
-![Evangelion mode](media/screenshot_evangelion.png)
+![Evangelion mode — Original](media/screenshot_evangelion.png)
+
+| Modern (`evangelion-modern`) | Mono (`evangelion-mono`) |
+| --- | --- |
+| ![Evangelion mode — Modern](media/screenshot_evangelion_modern.png) | ![Evangelion mode — Mono](media/screenshot_evangelion_mono.png) |
 
 ## Enabling it
 
