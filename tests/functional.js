@@ -109,6 +109,30 @@ function getTargets() {
         await ev(`window.term[${tabInfo.id}].writelr('Write-Output ("TABT-" + (6*7))'); true`);
         await waitFor(`(() => { try { const b = window.term[${tabInfo.id}].term.buffer.active; let out = []; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); if (l) out.push(l.translateToString(true)); } return out.join("\\n").includes("TABT-42"); } catch (e) { return false; } })()`, 15000, "second terminal output");
         record("Second terminal tab executes commands independently", true, { tab: tabInfo.id });
+        const themePreview = await ev(`(async () => {
+            const tabs = [window.term[0], window.term[${tabInfo.id}]];
+            const sessions = tabs.map(tab => [tab.sessionId, tab.socket, tab.term, tab.term.buffer.active]);
+            const previous = tabs.map(tab => tab.term.options.theme.foreground);
+            document.getElementById("openThemesButton").click();
+            const field = document.querySelector('#themeEditor [data-theme-path="terminal.foreground"]');
+            if (!field) return { editorOpened: false };
+            const picker = field.closest("[data-color-field]").querySelector('input[type=color]');
+            const testColor = previous[0]?.toLowerCase() === "#124578" ? "#a24578" : "#124578";
+            picker.value = testColor;
+            picker.dispatchEvent(new Event("input", { bubbles: true }));
+            await new Promise(resolve => setTimeout(resolve, 220));
+            const previewed = tabs.every(tab => tab.term.options.theme.foreground === testColor);
+            const modal = document.getElementById("themeEditor").closest(".modal_popup");
+            window.modals[modal.id.slice(6)].close();
+            await new Promise(resolve => setTimeout(resolve, 180));
+            const restored = tabs.every((tab, i) => tab.term.options.theme.foreground === previous[i]);
+            const intact = tabs.every((tab, i) => tab.sessionId === sessions[i][0] && tab.socket === sessions[i][1]
+                && tab.term === sessions[i][2] && tab.term.buffer.active === sessions[i][3] && tab.socket.readyState === 1);
+            return { editorOpened: true, previewed, restored, intact };
+        })()`);
+        record("Theme preview recolors two live terminals and cancel restores both without reconnecting",
+            themePreview.editorOpened && themePreview.previewed && themePreview.restored && themePreview.intact,
+            themePreview);
         const closed = await ev(`(async () => { window.closeTab(${tabInfo.id}); await new Promise(r => setTimeout(r, 400)); return { gone: window.term[${tabInfo.id}] === undefined, tabGone: !document.getElementById("shell_tab${tabInfo.id}"), current: window.currentTerm, primaryAlive: !!(window.term[0] && window.term[0].socket && window.term[0].socket.readyState === 1) }; })()`);
         record("Closing a tab disposes it and returns focus to the main shell", closed.gone && closed.tabGone && closed.current === 0 && closed.primaryAlive, closed);
 

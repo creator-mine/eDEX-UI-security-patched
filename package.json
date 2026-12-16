@@ -19,6 +19,7 @@
         "package:windows": "npm run shell:build && node scripts/collect-artifact.js",
         "test:shell": "cargo test --manifest-path src-tauri/Cargo.toml",
         "test:path": "node scripts/test-path-win32.js",
+        "test:theme": "node scripts/test-theme-palette.js",
         "test:release-ui": "node scripts/test-release-ui.js",
         "test:functional": "node tests/run-tests.js --suite=functional",
         "test:eva": "node tests/run-tests.js --suite=eva",

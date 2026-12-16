@@ -39,6 +39,9 @@ jobs:
         # --omit=optional skips pdfjs-dist's Node-only optional `canvas` dependency.
         run: npm ci --prefix src --omit=optional
 
+      - name: Test theme palettes
+        run: npm run test:theme
+
       - name: Build Windows installer (eDEX-Nova 4.1.1)
         run: npm run package:windows
 

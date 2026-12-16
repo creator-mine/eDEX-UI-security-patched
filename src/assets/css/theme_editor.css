@@ -52,7 +52,7 @@
 }
 
 /* Glow / rgba values are long strings: give EVA token inputs more room. */
-#themeEditor .theme-field input[data-theme-path^="evaTokens."] {
+#themeEditor .theme-field:not([data-color-field]) input[data-theme-path^="evaTokens."] {
     width: 24em;
     max-width: 100%;
 }
@@ -89,4 +89,108 @@
 
 .layout-item span {
     flex: 1;
+}
+
+
+#themeEditor .theme-field {
+    flex-wrap: wrap;
+}
+
+#themeEditor .theme-field input[type="color"] {
+    width: 3em;
+    min-width: 3em;
+    height: 2em;
+    padding: 2px;
+    cursor: pointer;
+}
+
+#themeEditor .theme-field input[type="range"] {
+    width: 8em;
+    cursor: pointer;
+}
+
+#themeEditor .theme-field[data-color-field] input[data-theme-path] {
+    width: 12em;
+    max-width: 100%;
+}
+
+#themeEditor .theme-gallery {
+    margin: 0.6em 0;
+}
+
+#themeEditor .theme-gallery summary {
+    cursor: pointer;
+    margin-bottom: 0.4em;
+}
+
+#themeEditor .theme-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+}
+
+#themeEditor .theme-presets button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+}
+
+#themeEditor .theme-presets button[aria-pressed="true"] {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+}
+
+#openThemesButton {
+    background: transparent;
+    border: 0;
+    padding: 0.35em 0.55em;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+#openThemesButton:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+}
+
+
+.theme-color-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+    align-items: center;
+    gap: 0.45em;
+}
+
+#themeEditor-wheel {
+    position: relative;
+    width: 7em;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    cursor: crosshair;
+    touch-action: none;
+    background: radial-gradient(circle closest-side, #fff, transparent),
+        conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+
+#themeEditor-wheel i {
+    position: absolute;
+    pointer-events: none;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px black;
+    border-radius: 50%;
+    width: 0.55em;
+    height: 0.55em;
+    transform: translate(-50%, -50%);
+}
+
+ul#main_shell_tabs > li.tab-theme {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 0.2em 0.75em;
+    transform: none;
+}
+
+#themeEditor [hidden] {
+    display: none !important;
 }

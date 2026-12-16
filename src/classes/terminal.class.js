@@ -1,8 +1,67 @@
+const ANSI_COLORS = Object.freeze({
+    black: "#2e3436",
+    red: "#cc0000",
+    green: "#4e9a06",
+    yellow: "#c4a000",
+    blue: "#3465a4",
+    magenta: "#75507b",
+    cyan: "#06989a",
+    white: "#d3d7cf",
+    brightBlack: "#555753",
+    brightRed: "#ef2929",
+    brightGreen: "#8ae234",
+    brightYellow: "#fce94f",
+    brightBlue: "#729fcf",
+    brightMagenta: "#ad7fa8",
+    brightCyan: "#34e2e2",
+    brightWhite: "#eeeeec"
+});
+const FILTERS = new Set(["lighten", "darken", "saturate", "desaturate", "whiten",
+    "blacken", "fade", "opaquer", "rotate", "mix"]);
+
+function terminalPalette(theme, color) {
+    const { terminal = {}, colors = {} } = theme;
+    const accent = color.rgb(theme.r ?? colors.r, theme.g ?? colors.g, theme.b ?? colors.b);
+    const filters = Array.isArray(terminal.colorFilter) ? terminal.colorFilter.map(step => {
+        const match = /^(\w+)\(([^()]*)\)$/.exec(step);
+        if (!match) return null;
+        const [, method, raw] = match;
+        if ((method === "negate" || method === "grayscale") && !raw.trim()) return [method, []];
+        const amount = Number(raw);
+        if (!FILTERS.has(method) || !raw.trim() || !Number.isFinite(amount)) return null;
+        return [method, method === "mix" ? [accent, amount] : [amount]];
+    }) : [];
+    function colorify(base) {
+        const original = color(base);
+        if (filters.length && filters.every(Boolean)) {
+            return filters.reduce((value, [method, args]) => value[method](...args), original).hex();
+        }
+        return original.grayscale().mix(accent, 0.3).hex();
+    }
+    const palette = {
+        foreground: terminal.foreground,
+        background: terminal.background,
+        cursor: terminal.cursor,
+        cursorAccent: terminal.cursorAccent,
+        selectionBackground: terminal.selectionBackground || terminal.selection
+    };
+    for (const [key, base] of Object.entries(ANSI_COLORS)) {
+        palette[key] = terminal.ansi?.[key] || colors[key] || colorify(base);
+    }
+    return palette;
+}
+
 // xterm.js terminal client. The PTY lives in the Rust daemon (edexd):
 // `window.edex.terminal.create()` returns a session id + authenticated WebSocket URL.
 // Binary frames carry raw PTY output/input; text frames carry JSON control messages
 // (`cwd` / `exit` from the daemon, `\0`-prefixed `resize` from the renderer).
 class Terminal {
+    applyTheme(theme) {
+        // Only change xterm's palette. The PTY, WebSocket, scrollback and input
+        // handlers remain attached, for both the current tab and hidden tabs.
+        this.term.options.theme = terminalPalette(theme, window.color);
+    }
+
     constructor(opts) {
         if (opts.role !== "client") throw "Unknown purpose";
         if (!opts.parentId) throw "Missing options";
@@ -28,77 +87,6 @@ class Terminal {
             this._control({ type: "resize", cols: this.term.cols, rows: this.term.rows });
         };
 
-        // Support for custom color filters on the terminal - see #483
-        let doCustomFilter = (window.isTermFilterValidated) ? true : false;
-
-        // Parse & validate color filter
-        if (window.isTermFilterValidated !== true && typeof window.theme.terminal.colorFilter === "object" && window.theme.terminal.colorFilter.length > 0) {
-            doCustomFilter = window.theme.terminal.colorFilter.every((step, i, a) => {
-                let func = step.slice(0, step.indexOf("("));
-
-                switch(func) {
-                    case "negate":
-                    case "grayscale":
-                        a[i] = {
-                            func,
-                            arg: []
-                        };
-                        return true;
-                    case "lighten":
-                    case "darken":
-                    case "saturate":
-                    case "desaturate":
-                    case "whiten":
-                    case "blacken":
-                    case "fade":
-                    case "opaquer":
-                    case "rotate":
-                    case "mix":
-                        break;
-                    default:
-                        return false;
-                }
-
-                let arg = step.slice(step.indexOf("(")+1, step.indexOf(")"));
-
-                if (typeof Number(arg) === "number") {
-                    a[i] = {
-                        func,
-                        arg: [Number(arg)]
-                    };
-                    window.isTermFilterValidated = true;
-                    return true;
-                }
-
-                return false;
-            });
-        }
-
-        let color = window.color;
-        let colorify;
-        if (doCustomFilter) {
-            colorify = (base, target) => {
-                let newColor = color(base);
-                target = color(target);
-
-                for (let i = 0; i < window.theme.terminal.colorFilter.length; i++) {
-                    if (window.theme.terminal.colorFilter[i].func === "mix") {
-                        newColor = newColor[window.theme.terminal.colorFilter[i].func](target, ...window.theme.terminal.colorFilter[i].arg);
-                    } else {
-                        newColor = newColor[window.theme.terminal.colorFilter[i].func](...window.theme.terminal.colorFilter[i].arg);
-                    }
-                }
-
-                return newColor.hex();
-            };
-        } else {
-            colorify = (base, target) => {
-                return color(base).grayscale().mix(color(target), 0.3).hex();
-            };
-        }
-
-        let themeColor = `rgb(${window.theme.r}, ${window.theme.g}, ${window.theme.b})`;
-
         this.term = new this.xTerm({
             cols: 80,
             rows: 24,
@@ -114,29 +102,7 @@ class Terminal {
             lineHeight: window.theme.terminal.lineHeight || 1,
             scrollback: 1500,
             bellStyle: "none",
-            theme: {
-                foreground: window.theme.terminal.foreground,
-                background: window.theme.terminal.background,
-                cursor: window.theme.terminal.cursor,
-                cursorAccent: window.theme.terminal.cursorAccent,
-                selection: window.theme.terminal.selection,
-                black: window.theme.colors.black || colorify("#2e3436", themeColor),
-                red: window.theme.colors.red || colorify("#cc0000", themeColor),
-                green: window.theme.colors.green || colorify("#4e9a06", themeColor),
-                yellow: window.theme.colors.yellow || colorify("#c4a000", themeColor),
-                blue: window.theme.colors.blue || colorify("#3465a4", themeColor),
-                magenta: window.theme.colors.magenta || colorify("#75507b", themeColor),
-                cyan: window.theme.colors.cyan || colorify("#06989a", themeColor),
-                white: window.theme.colors.white || colorify("#d3d7cf", themeColor),
-                brightBlack: window.theme.colors.brightBlack || colorify("#555753", themeColor),
-                brightRed: window.theme.colors.brightRed || colorify("#ef2929", themeColor),
-                brightGreen: window.theme.colors.brightGreen || colorify("#8ae234", themeColor),
-                brightYellow: window.theme.colors.brightYellow || colorify("#fce94f", themeColor),
-                brightBlue: window.theme.colors.brightBlue || colorify("#729fcf", themeColor),
-                brightMagenta: window.theme.colors.brightMagenta || colorify("#ad7fa8", themeColor),
-                brightCyan: window.theme.colors.brightCyan || colorify("#34e2e2", themeColor),
-                brightWhite: window.theme.colors.brightWhite || colorify("#eeeeec", themeColor)
-            }
+            theme: terminalPalette(window.theme, window.color)
         });
         let fitAddon = new FitAddon();
         this.term.loadAddon(fitAddon);
@@ -374,5 +340,5 @@ class Terminal {
 }
 
 module.exports = {
-    Terminal
+    Terminal, terminalPalette
 };

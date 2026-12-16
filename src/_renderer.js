@@ -129,11 +129,22 @@ function evaHexToRgb(value) {
     return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
 }
 
+const loadedThemeFonts = new Set();
+function loadThemeFont(name) {
+    if (!name || loadedThemeFonts.has(name)) return;
+    loadedThemeFonts.add(name);
+    const file = name.toLowerCase().replace(/ /g, "_") + ".woff2";
+    const face = new FontFace(name, `url("${window.edex.fonts.url(file)}")`);
+    document.fonts.add(face);
+    face.load().catch(() => {
+        document.fonts.delete(face);
+        loadedThemeFonts.delete(name);
+    });
+}
+
 // Load UI theme
 window._loadTheme = theme => {
     if (!theme) return;
-
-    document.querySelectorAll("style.theming, link.theming-asset").forEach(node => node.remove());
 
     // "EVA mode": themes can request the Evangelion visual layer (see assets/css/evangelion.css).
     // The JSON only carries the palette and the mode name; the stylesheet is shared by all variants.
@@ -155,6 +166,7 @@ window._loadTheme = theme => {
         if (value) root.style.setProperty(EVA_TOKEN_MAP[key], value);
     });
     // eDEX-UI's own accent triple (rgb(var(--color_r), ...)) follows the EVA accent.
+    ["--color_r", "--color_g", "--color_b"].forEach(property => root.style.removeProperty(property));
     const evaAccentRgb = evaHexToRgb(evaTokens.accent);
     if (evaAccentRgb) {
         root.style.setProperty("--color_r", String(evaAccentRgb[0]));
@@ -166,29 +178,28 @@ window._loadTheme = theme => {
     const evaHudNode = document.getElementById("mod_evaHud");
     if (evaHudNode) evaHudNode.style.display = evaVariant ? "" : "none";
 
-    (Array.isArray(theme.css) ? theme.css : []).forEach(file => {
-        const safe = String(file).replace(/[^a-z0-9_.-]/gi, "");
-        if (!safe) return;
-        const link = document.createElement("link");
-        link.rel = "stylesheet";
-        link.className = "theming theming-asset";
-        link.href = `assets/css/${safe}`;
-        document.head.appendChild(link);
-    });
+    const cssFiles = (Array.isArray(theme.css) ? theme.css : [])
+        .map(file => String(file).replace(/[^a-z0-9_.-]/gi, "")).filter(Boolean);
+    const links = Array.from(document.querySelectorAll("link.theming-asset"));
+    if (links.length !== cssFiles.length || links.some((link, i) => link.dataset.themeCss !== cssFiles[i])) {
+        links.forEach(link => link.remove());
+        cssFiles.forEach(file => {
+            const link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.className = "theming theming-asset";
+            link.dataset.themeCss = file;
+            link.href = `assets/css/${file}`;
+            document.head.appendChild(link);
+        });
+    }
 
     // Load fonts
-    let mainFont = new FontFace(theme.cssvars.font_main, `url("${window.edex.fonts.url(theme.cssvars.font_main.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
-    let lightFont = new FontFace(theme.cssvars.font_main_light, `url("${window.edex.fonts.url(theme.cssvars.font_main_light.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
-    let termFont = new FontFace(theme.terminal.fontFamily, `url("${window.edex.fonts.url(theme.terminal.fontFamily.toLowerCase().replace(/ /g, '_')+'.woff2')}")`);
+    [theme.cssvars.font_main, theme.cssvars.font_main_light, theme.terminal.fontFamily]
+        .forEach(loadThemeFont);
 
-    document.fonts.add(mainFont);
-    document.fonts.load("12px "+theme.cssvars.font_main);
-    document.fonts.add(lightFont);
-    document.fonts.load("12px "+theme.cssvars.font_main_light);
-    document.fonts.add(termFont);
-    document.fonts.load("12px "+theme.terminal.fontFamily);
-
-    document.querySelector("head").innerHTML += `<style class="theming">
+    const stylesheet = document.querySelector("style.theming") || document.createElement("style");
+    stylesheet.className = "theming";
+    stylesheet.textContent = `
     :root {
         --font_main: "${window._purifyCSS(theme.cssvars.font_main)}";
         --font_main_light: "${window._purifyCSS(theme.cssvars.font_main_light)}";
@@ -215,12 +226,14 @@ window._loadTheme = theme => {
 	}
 
     ${window._purifyCSS(theme.injectCSS || "")}
-    </style>`;
+    `;
+    document.head.appendChild(stylesheet);
 
-    window.theme = theme;
+    window.theme = { ...theme };
     window.theme.r = evaAccentRgb ? evaAccentRgb[0] : theme.colors.r;
     window.theme.g = evaAccentRgb ? evaAccentRgb[1] : theme.colors.g;
     window.theme.b = evaAccentRgb ? evaAccentRgb[2] : theme.colors.b;
+    Object.values(window.term || {}).forEach(terminal => terminal?.applyTheme?.(window.theme));
 };
 
 function initGraphicalErrorHandling() {
@@ -544,6 +557,7 @@ async function initUI() {
         <ul id="main_shell_tabs">
             <li id="shell_tab0" class="active"><p>${window.t("term.mainShell", "MAIN SHELL")}</p></li>
             <li id="shell_tab_new" class="tab-new" title="New tab">+</li>
+            <li class="tab-theme"><button type="button" id="openThemesButton" title="Ctrl+Shift+T">${window.t("themeEditor.launch", "THEMES")}</button></li>
         </ul>
         <div id="main_shell_innercontainer">
             <pre id="terminal0" class="active"></pre>
@@ -556,6 +570,7 @@ async function initUI() {
         }
         const newTab = document.getElementById("shell_tab_new");
         if (newTab) newTab.addEventListener("click", () => window.createTab());
+        document.getElementById("openThemesButton").addEventListener("click", () => window.openThemeEditor());
     }
 
     window.term = {};
