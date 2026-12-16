@@ -24,6 +24,10 @@
     // --- WebSocket JSON-RPC --------------------------------------------------
     let ws = null;
     let open = false;
+    const journal = event => shell.dashboard?.record(event);
+    function recorded(promise, event) {
+        return promise.then(result => { journal(event); return result; });
+    }
     let seq = 0;
     let reconnectTimer = null;
     const pending = new Map();
@@ -95,6 +99,7 @@
         }
         ws.onopen = () => {
             open = true;
+            journal("backend_connected");
             while (outbox.length) {
                 try { ws.send(outbox.shift()); } catch (error) { break; }
             }
@@ -114,6 +119,7 @@
             if (message.method && message.params !== undefined) dispatchNotification(message.method, message.params);
         };
         ws.onclose = () => {
+            if (open) journal("backend_disconnected");
             open = false;
             failPending(new Error("Backend connection closed"));
             scheduleReconnect();
@@ -234,7 +240,7 @@
         load: () => clone(state.settings),
         save: obj => {
             state.settings = clone(obj);
-            return rpc("settings.save", { settings: obj });
+            return recorded(rpc("settings.save", { settings: obj }), "settings_saved");
         }
     };
 
@@ -243,6 +249,7 @@
         read: name => (Object.prototype.hasOwnProperty.call(state.themes, name) ? clone(state.themes[name]) : null),
         save: (name, data) => rpc("themes.save", { name, data }).then(result => {
             state.themes[name] = clone(data);
+            journal("theme_saved");
             return result;
         }),
         remove: name => rpc("themes.remove", { name }).then(result => {
@@ -277,17 +284,17 @@
 
     const plugins = {
         list: () => rpc("plugins.list"),
-        setEnabled: (id, enabled) => rpc("plugins.setEnabled", { id, enabled: !!enabled }),
+        setEnabled: (id, enabled) => recorded(rpc("plugins.setEnabled", { id, enabled: !!enabled }), enabled ? "plugin_enabled" : "plugin_disabled"),
         openFolder: id => rpc("plugins.folder", { id: id || null }).then(folder => shell.shell.openPath(folder)),
         installFromFolder: async () => {
             const title = (window.t && window.t("plugins.selectFolder", "Select a plugin folder")) || "Select a plugin folder";
             const source = await shell.dialog.pickFolder(title);
             if (!source) return null;
-            return rpc("plugins.installFromFolder", { source });
+            return recorded(rpc("plugins.installFromFolder", { source }), "plugin_installed");
         },
-        installBundled: name => rpc("plugins.installBundled", { name }),
+        installBundled: name => recorded(rpc("plugins.installBundled", { name }), "plugin_installed"),
         getSettings: id => rpc("plugins.getSettings", { id }),
-        setSettings: (id, data) => rpc("plugins.setSettings", { id, data }),
+        setSettings: (id, data) => recorded(rpc("plugins.setSettings", { id, data }), "plugin_settings_changed"),
         getData: id => rpc("plugins.getData", { id }),
         setData: (id, data) => rpc("plugins.setData", { id, data })
     };
@@ -393,6 +400,7 @@
 
         window.edex = Object.assign({}, domain, {
             paths,
+            dashboard: shell.dashboard,
             path: shell.path,
             app: shell.app,
             win: shell.win,

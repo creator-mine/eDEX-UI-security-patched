@@ -140,7 +140,7 @@
     outline-offset: -2px;
 }
 
-#openThemesButton {
+ul#main_shell_tabs > li.tab-theme button {
     background: transparent;
     border: 0;
     padding: 0.35em 0.55em;
@@ -149,7 +149,7 @@
     cursor: pointer;
 }
 
-#openThemesButton:focus-visible {
+ul#main_shell_tabs > li.tab-theme button:focus-visible {
     outline: 1px solid currentColor;
     outline-offset: -2px;
 }

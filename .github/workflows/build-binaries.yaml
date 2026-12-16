@@ -39,11 +39,18 @@ jobs:
         # --omit=optional skips pdfjs-dist's Node-only optional `canvas` dependency.
         run: npm ci --prefix src --omit=optional
 
-      - name: Test theme palettes
-        run: npm run test:theme
+      - name: Test theme palettes and dashboards
+        run: |
+          npm run test:theme
+          npm run test:dashboards
 
       - name: Build Windows installer (eDEX-Nova 4.1.1)
         run: npm run package:windows
+
+      - name: Test daemon and shell on Windows
+        run: |
+          cargo test --locked --manifest-path backend/Cargo.toml
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
 
       - name: Generate SHA-256 checksum
         shell: pwsh

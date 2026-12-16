@@ -11,6 +11,7 @@
 mod config;
 mod fsops;
 mod gpu;
+mod hardware;
 mod net;
 mod plugins;
 mod rpc;

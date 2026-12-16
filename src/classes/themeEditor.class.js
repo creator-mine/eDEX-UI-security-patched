@@ -347,6 +347,20 @@
                 themeField("colors.red", "Red", colors.red, "color"),
                 themeField("colors.yellow", "Yellow", colors.yellow, "color")
             ])}
+            ${section(t("independent", "Independent interface colors"), [
+                ["background", "Page background", terminal.background, "color"],
+                ["panel", "Panel color and opacity", colors.light_black, "alpha"],
+                ["border", "Panel border", accentValue(theme), "alpha"],
+                ["divider", "Dividers", accentValue(theme), "alpha"],
+                ["text", "Interface text", terminal.foreground, "color"],
+                ["heading", "Headings", accentValue(theme), "color"],
+                ["keyboard", "Virtual keyboard", accentValue(theme), "color"],
+                ["notice", "Information notice", accentValue(theme), "color"],
+                ["warning", "Warning notice", colors.yellow || "#ffd078", "color"],
+                ["chart", "Hardware history chart", accentValue(theme), "color"]
+            ].map(([key, label, fallback, type]) =>
+                themeField("uiColors." + key, label, theme.uiColors?.[key], type, fallback)
+            ))}
             ${section(window.t("themeEditor.terminal", "Terminal"), [
                 themeField("terminal.fontFamily", "Font", terminal.fontFamily),
                 themeField("terminal.foreground", "Foreground", terminal.foreground, "color"),

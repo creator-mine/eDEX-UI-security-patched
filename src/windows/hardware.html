@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>eDEX-Nova · HARDWARE</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script defer src="history.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body data-panel="hardware">
+ <header><div><small>eDEX-Nova</small><h1 id="page-title">HARDWARE</h1></div><button id="peer" type="button" hidden></button></header>
+ <details id="window-panel"><summary id="window-title">Window controls</summary>
+   <form id="window-form">
+     <label><span id="display-label">Display</span><select id="display"></select></label>
+     <label><span id="layout-label">Layout</span><select id="layout">
+       <option value="free">Window</option><option value="horizontal">Side by side</option>
+       <option value="vertical">Top/bottom</option><option value="stack">Tabbed switch</option>
+     </select></label>
+     <label><span id="zoom-label">Zoom</span><select id="zoom">
+       <option value="0.75">75%</option><option value="0.9">90%</option><option value="1">100%</option>
+       <option value="1.1">110%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option>
+     </select></label>
+     <label class="check"><input id="fullscreen" type="checkbox"><span>Full screen</span></label>
+     <label class="check"><input id="topmost" type="checkbox"><span>Always on top</span></label>
+     <label class="check"><input id="restore" type="checkbox"><span>Open on next launch</span></label>
+     <button id="apply" type="submit">Apply</button>
+     <p id="window-feedback" role="status"></p>
+   </form>
+ </details>
+ <p id="connection" role="status"></p>
+ <main id="dashboard"></main>
+</body>
+</html>

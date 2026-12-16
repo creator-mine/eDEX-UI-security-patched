@@ -10,6 +10,8 @@
 // an authenticated loopback WebSocket.
 
 mod commands;
+mod dashboard;
+mod security_dashboard;
 mod daemon;
 mod data_migration;
 mod open;
@@ -153,8 +155,19 @@ fn focus_main(app: &AppHandle) {
 
 fn main() {
     // Migration must run before the daemon is started or lastWindowState is read.
-    let resolution = data_migration::prepare();
-    let data_dir = resolution.path.clone();
+    let isolated = option_env!("EDEX_ISOLATED_PREVIEW") == Some("1")
+        || std::env::args().any(|arg| arg == "--preview-profile");
+    let data_dir = if isolated {
+        match data_migration::prepare_preview() {
+            Ok(dir) => dir,
+            Err(error) => {
+                show_fatal_error(&format!("Could not prepare the isolated preview profile: {error}"));
+                std::process::exit(1);
+            }
+        }
+    } else {
+        data_migration::prepare().path
+    };
     let last_state_file = data_dir.join("lastWindowState.json");
 
     let data_dir_for_setup = data_dir.clone();
@@ -194,6 +207,15 @@ fn main() {
             commands::shell_app_focus,
             commands::shell_app_quit,
             commands::shell_app_relaunch,
+            dashboard::shell_dash_open,
+            dashboard::shell_dash_presence,
+            dashboard::shell_dash_publish,
+            dashboard::shell_dash_record,
+            dashboard::shell_dash_snapshot,
+            dashboard::shell_dash_window,
+            dashboard::shell_dash_configure,
+            dashboard::shell_dash_peer,
+            dashboard::shell_dash_security,
         ])
         .setup(move |app| {
             let setup_result: Result<(), Box<dyn std::error::Error>> = (|| {
@@ -286,6 +308,16 @@ fn main() {
                 daemon,
                 last_state_file: last_state_file_for_setup.clone(),
             });
+            let dashboards = dashboard::Dashboards::new(data_dir_for_setup.clone(), layout.daemon_exe);
+            dashboards.security.record("app_start");
+            app.manage(dashboards);
+            let handle_for_close = handle.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Destroyed) {
+                    handle_for_close.exit(0);
+                }
+            });
+            dashboard::restore(&handle);
             eprintln!("[eDEX-Nova] shell ready (data dir: {})", data_dir_for_setup.display());
             Ok(())
             })();
@@ -306,6 +338,7 @@ fn main() {
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
+            dashboard::shutdown(handle);
             if let Some(state) = handle.try_state::<AppState>() {
                 state.daemon.shutdown();
             }

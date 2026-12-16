@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "security-dashboard",
+  "description": "No shell, daemon, filesystem or clipboard commands; dashboard data and own window controls only.",
+  "windows": [
+    "security"
+  ],
+  "permissions": [
+    "allow-shell-dash-snapshot",
+    "allow-shell-dash-window",
+    "allow-shell-dash-configure",
+    "allow-shell-dash-peer",
+    "allow-shell-dash-security"
+  ]
+}

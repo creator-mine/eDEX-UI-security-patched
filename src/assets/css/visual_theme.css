@@ -1,0 +1,35 @@
+/* Each independently editable token is opt-in. Existing themes keep the
+   original cascade when they do not declare a token. */
+html[data-nova-ui~="background"] body { background-color: var(--nova-ui-background); }
+html[data-nova-ui~="panel"] :is(section.mod_column, section#filesystem, section#main_shell, div.modal_popup) {
+    background-color: var(--nova-ui-panel);
+}
+html[data-nova-ui~="border"] :is(section.mod_column, section#filesystem, section#main_shell, div.modal_popup) {
+    border-color: var(--nova-ui-border);
+    --aug-border-bg: var(--nova-ui-border);
+}
+html[data-nova-ui~="divider"] :is(section > h3.title, #main_shell_tabs, #themeEditor fieldset) {
+    border-color: var(--nova-ui-divider);
+}
+html[data-nova-ui~="text"] :is(body, section.mod_column, section#filesystem, div.modal_popup) {
+    color: var(--nova-ui-text);
+}
+html[data-nova-ui~="heading"] :is(h1, h2, h3, .title) {
+    color: var(--nova-ui-heading);
+}
+html[data-nova-ui~="keyboard"] #keyboard {
+    color: var(--nova-ui-keyboard);
+    --color_r: var(--nova-ui-keyboard-r);
+    --color_g: var(--nova-ui-keyboard-g);
+    --color_b: var(--nova-ui-keyboard-b);
+    --eu-accent: var(--nova-ui-keyboard);
+}
+html[data-nova-ui~="notice"] div.modal_popup.info {
+    --aug-border-bg: var(--nova-ui-notice);
+    color: var(--nova-ui-notice);
+}
+html[data-nova-ui~="warning"] div.modal_popup.warning {
+    --color_yellow: var(--nova-ui-warning);
+    --aug-border-bg: var(--nova-ui-warning);
+    color: var(--nova-ui-warning);
+}

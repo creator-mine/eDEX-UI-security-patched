@@ -1,7 +1,37 @@
 {
-    "$schema": "../gen/schemas/desktop-schema.json",
-    "identifier": "default",
-    "description": "Core permissions for the eDEX-Nova main window (shell APIs are custom Rust commands).",
-    "windows": ["main"],
-    "permissions": ["core:event:default"]
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Core permissions for the eDEX-Nova main window (shell APIs are custom Rust commands).",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:default",
+    "allow-shell-win-minimize",
+    "allow-shell-win-is-fullscreen",
+    "allow-shell-win-set-fullscreen",
+    "allow-shell-win-is-maximized",
+    "allow-shell-win-unmaximize",
+    "allow-shell-win-get-size",
+    "allow-shell-win-set-size",
+    "allow-shell-win-get-bounds",
+    "allow-shell-win-set-bounds",
+    "allow-shell-win-toggle-devtools",
+    "allow-shell-get-displays",
+    "allow-shell-clipboard-read-text",
+    "allow-shell-clipboard-write-text",
+    "allow-shell-open-path",
+    "allow-shell-open-external",
+    "allow-shell-pick-folder",
+    "allow-shell-shortcuts-register",
+    "allow-shell-shortcuts-unregister-all",
+    "allow-shell-last-window-state-save",
+    "allow-shell-app-focus",
+    "allow-shell-app-quit",
+    "allow-shell-app-relaunch",
+    "allow-shell-dash-open",
+    "allow-shell-dash-presence",
+    "allow-shell-dash-publish",
+    "allow-shell-dash-record"
+  ]
 }

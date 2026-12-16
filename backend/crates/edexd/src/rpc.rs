@@ -921,6 +921,7 @@ async fn dispatch(
             Ok(state.telemetry.snapshot(topics).await)
         }
         "system.info" => Ok(telemetry::system_info(&state.gpu).await),
+        "hardware.inventory" => Ok(crate::hardware::inventory().await),
         "gpu.info" => {
             Ok(serde_json::to_value(state.gpu.info().await).unwrap_or(Value::Array(vec![])))
         }

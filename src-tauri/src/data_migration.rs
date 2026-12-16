@@ -69,6 +69,25 @@ pub fn appdata_dir() -> PathBuf {
     PathBuf::from(".")
 }
 
+pub fn prepare_preview() -> io::Result<PathBuf> {
+    let path = appdata_dir().join("eDEX-Nova-Preview");
+    fs::create_dir_all(&path)?;
+    // Reject a preview profile redirected to other application data.
+    let metadata = fs::symlink_metadata(&path)?;
+    if !metadata.file_type().is_dir() || metadata.file_type().is_symlink() {
+        return Err(io::Error::other("preview profile must be an ordinary directory"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(io::Error::other("preview profile must not be a junction"));
+        }
+    }
+    Ok(path)
+}
+
 pub fn prepare() -> DataDirResolution {
     let appdata = appdata_dir();
     let resolution = resolve(&appdata);

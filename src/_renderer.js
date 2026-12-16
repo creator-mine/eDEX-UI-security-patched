@@ -142,6 +142,30 @@ function loadThemeFont(name) {
     });
 }
 
+const VISUAL_THEME_FIELDS = ["background", "panel", "border", "divider", "text", "heading", "keyboard", "notice", "warning", "chart"];
+function applyVisualTheme(root, theme) {
+    const active = [];
+    for (const key of VISUAL_THEME_FIELDS) {
+        const name = "--nova-ui-" + key;
+        root.style.removeProperty(name);
+        const value = theme.uiColors?.[key];
+        if (typeof value !== "string" || !value.trim() || value.length > 100) continue;
+        try {
+            const color = window.color(value);
+            root.style.setProperty(name, color.rgb().string());
+            active.push(key);
+            if (key === "keyboard") {
+                const [r, g, b] = color.rgb().array();
+                root.style.setProperty(name + "-r", String(r));
+                root.style.setProperty(name + "-g", String(g));
+                root.style.setProperty(name + "-b", String(b));
+            }
+        } catch { /* Leave invalid custom colors unset and use the original theme. */ }
+    }
+    if (active.length) root.dataset.novaUi = active.join(" ");
+    else delete root.dataset.novaUi;
+}
+
 // Load UI theme
 window._loadTheme = theme => {
     if (!theme) return;
@@ -149,6 +173,7 @@ window._loadTheme = theme => {
     // "EVA mode": themes can request the Evangelion visual layer (see assets/css/evangelion.css).
     // The JSON only carries the palette and the mode name; the stylesheet is shared by all variants.
     const root = document.documentElement;
+    applyVisualTheme(root, theme);
     const evaVariant = theme.eva ? String(theme.eva).replace(/[^a-z0-9-]/gi, "") : "";
     root.classList.toggle("eva-mode", Boolean(evaVariant));
     if (evaVariant) {
@@ -234,6 +259,7 @@ window._loadTheme = theme => {
     window.theme.g = evaAccentRgb ? evaAccentRgb[1] : theme.colors.g;
     window.theme.b = evaAccentRgb ? evaAccentRgb[2] : theme.colors.b;
     Object.values(window.term || {}).forEach(terminal => terminal?.applyTheme?.(window.theme));
+    window.dashboardBridge?.theme(window.theme);
 };
 
 function initGraphicalErrorHandling() {
@@ -558,6 +584,8 @@ async function initUI() {
             <li id="shell_tab0" class="active"><p>${window.t("term.mainShell", "MAIN SHELL")}</p></li>
             <li id="shell_tab_new" class="tab-new" title="New tab">+</li>
             <li class="tab-theme"><button type="button" id="openThemesButton" title="Ctrl+Shift+T">${window.t("themeEditor.launch", "THEMES")}</button></li>
+            <li class="tab-theme"><button type="button" id="openHardwareButton">${window.t("dashboard.hardware", "HARDWARE")}</button></li>
+            <li class="tab-theme"><button type="button" id="openSecurityButton">${window.t("dashboard.security", "SECURITY")}</button></li>
         </ul>
         <div id="main_shell_innercontainer">
             <pre id="terminal0" class="active"></pre>
@@ -571,6 +599,9 @@ async function initUI() {
         const newTab = document.getElementById("shell_tab_new");
         if (newTab) newTab.addEventListener("click", () => window.createTab());
         document.getElementById("openThemesButton").addEventListener("click", () => window.openThemeEditor());
+        document.getElementById("openHardwareButton").addEventListener("click", () => window.dashboardBridge.open("hardware"));
+        document.getElementById("openSecurityButton").addEventListener("click", () => window.dashboardBridge.open("security"));
+        window.dashboardBridge.start();
     }
 
     window.term = {};

@@ -1,0 +1,13 @@
+{
+  "productName": "eDEX-Nova Preview",
+  "identifier": "com.creatormine.edex-nova.preview",
+  "bundle": {
+    "shortDescription": "eDEX-Nova roadmap integration preview",
+    "publisher": "creator-mine",
+    "windows": {
+      "nsis": {
+        "startMenuFolder": "eDEX-Nova Preview"
+      }
+    }
+  }
+}

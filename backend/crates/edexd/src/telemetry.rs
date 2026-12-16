@@ -41,7 +41,7 @@ fn cadence_ms(topic: &str) -> u64 {
         "cpu" => 1000,
         "mem" => 1500,
         "processes" => 2000,
-        "disks" => 5000,
+        "disks" => 2000,
         "net" => 1000,
         "connections" => 3000,
         "gpu" => 2000,
@@ -169,6 +169,7 @@ struct Sampler {
     gpu: GpuService,
     next_due: HashMap<String, tokio::time::Instant>,
     last_net: HashMap<String, (u64, u64, tokio::time::Instant)>,
+    last_disk: HashMap<String, (u64, u64, tokio::time::Instant)>,
     perf: Arc<AtomicBool>,
 }
 
@@ -308,6 +309,8 @@ impl Sampler {
 
     fn sample_disks(&mut self) -> Value {
         self.disks.refresh(true);
+        let now = tokio::time::Instant::now();
+        let mut history = HashMap::new();
         let fs_size: Vec<Value> = self
             .disks
             .list()
@@ -323,15 +326,30 @@ impl Sampler {
                         name
                     }
                 };
+                let mount = d.mount_point().to_string_lossy().to_string();
+                let usage = d.usage();
+                let read = usage.total_read_bytes;
+                let written = usage.total_written_bytes;
+                let (read_rate, write_rate) = self.last_disk.get(&mount)
+                    .filter(|(r, w, _)| read >= *r && written >= *w && (read > 0 || written > 0))
+                    .map(|(r, w, then)| {
+                        let elapsed = now.duration_since(*then).as_secs_f64();
+                        if elapsed >= 0.1 { (Some(round1((read-r) as f64 / elapsed)), Some(round1((written-w) as f64 / elapsed))) }
+                        else { (None, None) }
+                    }).unwrap_or((None, None));
+                history.insert(mount.clone(), (read, written, now));
                 json!({
                     "fs": fs,
-                    "mount": d.mount_point().to_string_lossy(),
+                    "mount": mount,
+                    "readPerSec": read_rate,
+                    "writePerSec": write_rate,
                     "size": size,
                     "used": used,
                     "use": if size > 0 { round1(used as f64 / size as f64 * 100.0) } else { 0.0 }
                 })
             })
             .collect();
+        self.last_disk = history;
         json!({ "fsSize": fs_size, "fsStats": Value::Null })
     }
 
@@ -468,8 +486,12 @@ impl Sampler {
     async fn sample_thermals(&mut self) -> Value {
         self.components.refresh(true);
         let mut cpu_values: Vec<f32> = Vec::new();
+        let mut components = Vec::new();
         for c in self.components.list() {
             let label = c.label().to_ascii_lowercase();
+            if components.len() < 64 {
+                components.push(json!({ "label": c.label(), "temperature": c.temperature().filter(|v| v.is_finite()) }));
+            }
             let is_cpu = [
                 "cpu", "core", "package", "tctl", "tccd", "k10temp", "soc", "tdie",
             ]
@@ -497,7 +519,7 @@ impl Sampler {
             json!({ "main": main, "max": max, "cores": cpu_values })
         };
         let gpu_temp = self.gpu.latest().await.first().and_then(|g| g.temperature);
-        json!({ "cpu": cpu, "gpuTemp": gpu_temp })
+        json!({ "cpu": cpu, "gpuTemp": gpu_temp, "components": components })
     }
 }
 
@@ -517,6 +539,7 @@ async fn sampler_loop(
         gpu,
         next_due: HashMap::new(),
         last_net: HashMap::new(),
+        last_disk: HashMap::new(),
         perf,
     };
     let mut ticker = tokio::time::interval(std::time::Duration::from_millis(200));

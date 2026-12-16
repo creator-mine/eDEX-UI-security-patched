@@ -226,7 +226,13 @@
         clipboard: clipboardApi,
         shell: shellApi,
         shortcuts: shortcutsApi,
-        dialog: dialogApi
+        dialog: dialogApi,
+        dashboard: {
+            open: panel => invoke("shell_dash_open", { panel }),
+            presence: () => invoke("shell_dash_presence"),
+            publish: (channel, data) => invoke("shell_dash_publish", { channel, data }),
+            record: event => invoke("shell_dash_record", { event }).catch(() => {})
+        }
     };
 
     window.edexShell = api;

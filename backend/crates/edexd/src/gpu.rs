@@ -2,6 +2,7 @@
 //! fallback and a cached PowerShell/WMI inventory fallback for non-NVIDIA systems.
 
 use crate::config::now_ms;
+#[cfg(windows)]
 use crate::win::CREATE_NO_WINDOW;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,6 +21,11 @@ pub struct GpuInfo {
     pub memory_used: Option<f64>,
     pub memory_total: Option<f64>,
     pub temperature: Option<f64>,
+    pub hotspot: Option<f64>,
+    pub graphics_clock: Option<f64>,
+    pub memory_clock: Option<f64>,
+    pub fan_percent: Option<f64>,
+    pub power_watts: Option<f64>,
     pub source: String,
 }
 
@@ -50,6 +56,9 @@ fn hidden_command(program: &str) -> Command {
     cmd
 }
 
+const BASE_QUERY: &str = "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu";
+const EXTENDED_QUERY: &str = "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,clocks.gr,clocks.mem,fan.speed,power.draw";
+
 fn parse_nvidia_line(line: &str) -> Option<GpuInfo> {
     let trimmed = line.trim();
     if trimmed.is_empty() || trimmed.to_ascii_lowercase().contains("utilization") {
@@ -67,6 +76,11 @@ fn parse_nvidia_line(line: &str) -> Option<GpuInfo> {
         memory_used: num(parts[2]),
         memory_total: num(parts[3]),
         temperature: num(parts[4]),
+        hotspot: None,
+        graphics_clock: parts.get(5).and_then(|v| num(v)),
+        memory_clock: parts.get(6).and_then(|v| num(v)),
+        fan_percent: parts.get(7).and_then(|v| num(v)),
+        power_watts: parts.get(8).and_then(|v| num(v)),
         source: "nvidia-smi-stream".into(),
     })
 }
@@ -104,10 +118,11 @@ impl GpuService {
         }
         let inner = self.inner.clone();
         tokio::spawn(async move {
+            let mut query = EXTENDED_QUERY;
             loop {
                 let mut cmd = hidden_command("nvidia-smi");
                 cmd.args([
-                    "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                    query,
                     "--format=csv,noheader,nounits",
                     "--loop=2",
                 ]);
@@ -166,6 +181,10 @@ impl GpuService {
                     Err(_) => false,
                 };
                 if !had_data {
+                    if query == EXTENDED_QUERY {
+                        query = BASE_QUERY;
+                        continue;
+                    }
                     break;
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(5)).await;
@@ -174,25 +193,20 @@ impl GpuService {
     }
 
     async fn query_nvidia_smi() -> Option<Vec<GpuInfo>> {
-        let mut cmd = hidden_command("nvidia-smi");
-        cmd.args([
-            "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
-            "--format=csv,noheader,nounits",
-        ]);
-        let output = tokio::time::timeout(std::time::Duration::from_millis(2500), cmd.output())
-            .await
-            .ok()?
-            .ok()?;
-        if !output.status.success() {
-            return None;
+        for query in [EXTENDED_QUERY, BASE_QUERY] {
+            let mut cmd = hidden_command("nvidia-smi");
+            cmd.kill_on_drop(true).args([query, "--format=csv,noheader,nounits"]);
+            match tokio::time::timeout(std::time::Duration::from_millis(1600), cmd.output()).await {
+                Ok(Ok(output)) if output.status.success() => {
+                    let text = String::from_utf8_lossy(&output.stdout);
+                    let gpus = parse_nvidia_output(&text, "nvidia-smi");
+                    if !gpus.is_empty() { return Some(gpus); }
+                }
+                Ok(Err(_)) => break,
+                _ => {}
+            }
         }
-        let text = String::from_utf8_lossy(&output.stdout);
-        let gpus = parse_nvidia_output(&text, "nvidia-smi");
-        if gpus.is_empty() {
-            None
-        } else {
-            Some(gpus)
-        }
+        None
     }
 
     async fn wmi_fallback(&self) -> Vec<GpuInfo> {
@@ -200,7 +214,7 @@ impl GpuService {
             .fallback
             .get_or_init(|| async {
                 let mut cmd = hidden_command("powershell.exe");
-                cmd.args([
+                cmd.kill_on_drop(true).args([
                     "-NoProfile",
                     "-NonInteractive",
                     "-Command",
@@ -243,6 +257,7 @@ impl GpuService {
                         memory_used: None,
                         memory_total: vram,
                         temperature: None,
+                        hotspot: None, graphics_clock: None, memory_clock: None, fan_percent: None, power_watts: None,
                         source: "wmi".into(),
                     });
                 }
@@ -252,9 +267,24 @@ impl GpuService {
             .clone()
     }
 
+    fn merge_inventory(&self, mut live: Vec<GpuInfo>) -> Vec<GpuInfo> {
+        if let Some(inventory) = self.inner.fallback.get() {
+            let names: Vec<_> = live.iter().filter_map(|gpu| gpu.name.as_ref())
+                .map(|name| name.to_ascii_lowercase()).collect();
+            live.extend(inventory.iter().filter(|gpu| gpu.name.as_ref().is_some_and(|name|
+                !names.iter().any(|known| known == &name.to_ascii_lowercase())))
+                .cloned());
+        }
+        live
+    }
+
     /// Fresh-enough GPU list for RPC `gpu.info`.
     pub async fn info(&self) -> Vec<GpuInfo> {
         self.ensure_stream();
+        if self.inner.fallback.get().is_none() {
+            let service = self.clone();
+            tokio::spawn(async move { let _ = service.wmi_fallback().await; });
+        }
         let (data, age, from_stream) = {
             let lock = self.inner.cache.lock().unwrap();
             (
@@ -264,14 +294,14 @@ impl GpuService {
             )
         };
         if !data.is_empty() && age < if from_stream { 10_000 } else { 2_500 } {
-            return data;
+            return self.merge_inventory(data);
         }
         if let Some(nvidia) = Self::query_nvidia_smi().await {
             let mut lock = self.inner.cache.lock().unwrap();
             lock.data = nvidia.clone();
             lock.time = now_ms();
             lock.from_stream = false;
-            return nvidia;
+            return self.merge_inventory(nvidia);
         }
         let fallback = self.wmi_fallback().await;
         let mut lock = self.inner.cache.lock().unwrap();
@@ -279,10 +309,10 @@ impl GpuService {
             lock.data = fallback.clone();
             lock.time = now_ms();
         }
-        if lock.data.is_empty() {
+        if lock.data.is_empty() || age > 10_000 {
             fallback
         } else {
-            lock.data.clone()
+            self.merge_inventory(lock.data.clone())
         }
     }
 
@@ -298,8 +328,25 @@ impl GpuService {
             )
         };
         if !data.is_empty() && (from_stream && age < 10_000 || age < 5_000) {
-            return data;
+            return self.merge_inventory(data);
         }
         self.info().await
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn extended_and_legacy_nvidia_rows_keep_unknowns_null() {
+        let rows = parse_nvidia_output("GPU A, 14, 30, 4096, 48, 1200, 4000, N/A, 35.5\nGPU B, 0, N/A, 2048, N/A", "test");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].graphics_clock, Some(1200.0));
+        assert_eq!(rows[0].power_watts, Some(35.5));
+        assert!(rows[0].fan_percent.is_none());
+        assert_eq!(rows[1].utilization, Some(0.0));
+        assert!(rows[1].power_watts.is_none());
+        assert!(rows[1].temperature.is_none());
     }
 }
