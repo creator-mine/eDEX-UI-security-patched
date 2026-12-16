@@ -1,6 +1,6 @@
 # TODO — eDEX-Nova 4.1.0 (отказ от Electron в пользу Tauri 2 / WebView2; Phase 8 — усиление безопасности)
 
-Статус: **v4.1.0 подготовлен, собран, проверен; релиз публикуется** (см. `docs/RELEASE_NOTES_4.1.0.md`, `docs/AUDIT_4.0.0.md`). Предыдущий релиз v4.0.0 опубликован 15.12.2026.
+Статус: **v4.1.0 собран, проверен и опубликован** (см. `docs/RELEASE_NOTES_4.1.0.md`, `docs/AUDIT_4.0.0.md`, https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v4.1.0). Предыдущий релиз v4.0.0 опубликован 15.12.2026.
 
 ## Релиз 4.1.0 (16.12.2026)
 
@@ -9,12 +9,12 @@
 - [x] Проверка 4.1.0: `cargo test` backend 10/10, src-tauri 15/15; `cargo clippy -- -D warnings` и `cargo fmt --check` — pass; `node --check` всех JS — pass; `test-path-win32` 4922/4922; functional CDP 34/34; EVA CDP 28/28; `npm audit` root/renderer 0; `cargo audit` backend 0, src-tauri 0 уязвимостей (3 `unmaintained` предупреждения).
 - [x] Собран установщик `dist/eDEX-Nova-Windows-x64.exe`: 11 401 226 байт, SHA256 `C01459CBEADA40A9A6F3748DF9E7BCB1893718086C09C25C60F2D34C1EB24566`; checksum-файл `dist/eDEX-Nova-Windows-x64.exe.sha256`; версия файла/продукта 4.1.0.
 - [x] Обновлены `docs/RELEASE_NOTES_4.1.0.md`, `CHANGELOG.md`, `README.md`, `SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/PLUGINS.md`, `docs/RELEASE.md`, `docs/AUDIT_4.0.0.md`, workflow-имена.
-- [ ] Коммит `develop`/`master`, push `origin`, `gh release create v4.1.0` с установщиком и checksum, проверка digest ассета; обновить статус релиза.
-- [ ] Опционально: установить 4.1.0 поверх 4.0.0 и проверить запуск с ярлыка (данные `%APPDATA%\eDEX-Nova` сохраняются; Electron 3.0 не трогать).
+- [x] Коммит `develop`/`master` (`2afc4f0`), push `origin`, `gh release create v4.1.0` (target `master`, not draft/prerelease): https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v4.1.0 . Ассеты: `eDEX-Nova-Windows-x64.exe` (11 401 226 байт, digest `sha256:c01459cbeada40a9a6f3748df9e7bcb1893718086c09c25c60f2d34c1eb24566` совпадает с локальным SHA256) и `eDEX-Nova-Windows-x64.exe.sha256`; метаданные релиза обновлены.
+- [x] Установлен 4.1.0 поверх 4.0.0 (`%LOCALAPPDATA%\eDEX-Nova\eDEX-Nova.exe` → FileVersion/ProductVersion 4.1.0, `edexd.exe` обновлён, ярлык `eDEX-Nova.lnk` пересоздан, данные `%APPDATA%\eDEX-Nova` и Electron 3.0 не затронуты). На установленной сборке с изолированной копией профиля: functional **34/34**, EVA **28/28**.
 
 ## Зафиксированные решения
 
-- Продукт: **eDEX-Nova**, версия **4.0.0**.
+- Продукт: **eDEX-Nova**, версия **4.1.0**.
 - Оболочка: **Tauri 2 + WebView2**, Windows-first. Бэкенд остаётся отдельным Rust-сайдкаром **`edexd`** (протокол, `window.edex`, плагины, темы, EVA, RU-локализация, Alt+Shift не переписаны).
 - Имена: `productName: "eDEX-Nova"`, exe `eDEX-Nova.exe`, установщик `dist/eDEX-Nova-Windows-x64.exe`, ярлык `eDEX-Nova.lnk`, Tauri `identifier: "com.creatormine.edex-nova"`, Rust-пакет шелла `edex-nova`.
 - Каталог данных: **`%APPDATA%\eDEX-Nova`** с однократной атомарной миграцией из `%APPDATA%\eDEX-UI` (старый каталог не изменяется и не удаляется).
@@ -219,6 +219,6 @@
 - [x] **SEC-03.** Tauri feature `devtools` стал opt-in (`--features devtools`), release-сборка без DevTools; capabilities сужены до `core:event:default`; `withGlobalTauri` оставлен для shell-адаптера (sandbox-iframe не имеет доступа к Tauri IPC/секретам).
 - [ ] **SEC-04 (блокер).** Добавлены `SHA256SUMS` и `actions/attest-build-provenance@v2` в build workflow (actions прибиты к SHA); Authenticode-подпись не настроена — требуется сертификат/HSM и секрет CI.
 - [ ] **SEC-02 style-src.** Убрать `'unsafe-inline'` из `style-src` (нужны nonce/хэши для xterm и вынос inline style-атрибутов) — отдельная задача.
-- [ ] **Проверка на GitHub/релиз.** Workflow не запускались на GitHub Actions; установщик не пересобирался и не публиковался. После решения SEC-04/SEC-02 пересобрать установщик, прогнать SCA/CI и обновить SHA256/README/release notes.
+- [ ] **GitHub Actions.** Workflow не запускались на GitHub Actions (локальные SCA-проверки и сборка 4.1.0 прошли). После появления фиксов/решения SEC-04/SEC-02 пересобрать установщик, прогнать CI и обновить SHA256/README/release notes.
 
 **Проверка 16.12.2026 (Windows, изолированная копия профиля):** `cargo test backend` — 10/10; `cargo test src-tauri` — 15/15; `cargo clippy -- -D warnings` backend/src-tauri — pass; `cargo fmt --check` — pass; `node --check` всех JS — pass; `scripts/test-path-win32.js` — 4922/4922; functional CDP — **34/34** (добавлены проверки sandbox/capability/privacy/install-disabled), EVA — **28/28**. Ручная CDP-проверка sandbox: `__EDEX_SHELL__`/`__TAURI__` отсутствуют, parent DOM/localStorage недоступны, Tauri IPC не выполняется, AI-чат открывается и закрывается в iframe.

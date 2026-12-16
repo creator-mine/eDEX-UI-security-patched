@@ -146,5 +146,5 @@ re-verified against 4.0.0 (`acff66f`) and fixed in 4.1.0 (see `TODO.md` and
 - **SEC-02 residual:** `style-src 'unsafe-inline'` due to inline style attributes and
   xterm's dynamic `<style>`; move to nonces/hashes in a follow-up.
 - GitHub Actions workflows were updated/pinned but not executed on GitHub. The installer was
-  rebuilt, verified and released as `v4.1.0` (SHA256
+  rebuilt, verified, installed and released as `v4.1.0` (SHA256
   `C01459CBEADA40A9A6F3748DF9E7BCB1893718086C09C25C60F2D34C1EB24566`, 11,401,226 bytes).
