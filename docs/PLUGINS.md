@@ -1,6 +1,6 @@
 # eDEX-Nova plugins (API 3.0)
 
-Plugins live in `%APPDATA%\eDEX-Nova\plugins\<plugin-id>\` (migrated from `%APPDATA%\eDEX-UI` on first start) and are loaded at UI startup. Plugin CSS and entry scripts are served by the Tauri asset protocol, which is scoped to the user `plugins/` directory.
+Plugins live in `%APPDATA%\eDEX-Nova\plugins\<plugin-id>\` (migrated from `%APPDATA%\eDEX-UI` on first start) and are loaded at UI startup only when enabled. New installs are `enabled:false` until explicitly enabled in the Plugin Manager. Plugin CSS and entry scripts are served by the scoped asset protocol inside an opaque-origin sandboxed iframe (`sandbox="allow-scripts allow-modals"`, own CSP with `connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`).
 
 ## Install
 
@@ -8,7 +8,7 @@ Plugins live in `%APPDATA%\eDEX-Nova\plugins\<plugin-id>\` (migrated from `%APPD
 2. Click **Install from folder** and select a folder containing `plugin.json`.
 3. The UI reloads and the plugin's widgets appear in the configured panel slot.
 
-Plugins are trusted code: only install plugins you trust. The plugin manager shows the permissions a plugin requests.
+Plugins run in an isolated iframe with no access to the parent DOM, `window.edex`, Tauri IPC or the backend token. All API calls are proxied via postMessage through a per-plugin capability session issued by `edexd`; the server enforces permissions, forces secret/settings/data scopes to the plugin id and confines `fs.*` to the plugin directory. Clipboard read is not exposed to plugins. Only install plugins you trust.
 
 ## Manifest (`plugin.json`)
 
@@ -33,7 +33,7 @@ Plugins are trusted code: only install plugins you trust. The plugin manager sho
 
 ## Entry script
 
-The entry script must call the global `registerEdexPlugin(factory)`:
+The entry script runs inside the sandbox iframe and must call `registerEdexPlugin(factory)` (the hook exists only inside the sandbox, not in the main window):
 
 ```js
 registerEdexPlugin(api => {
@@ -107,3 +107,10 @@ See `src/plugins/examples/ai-assistant/` for a complete chat plugin that uses `a
 ## Example
 
 See `src/plugins/examples/hello-world/` for a complete plugin with a widget, a command and CSS.
+
+## Sandbox notes (Phase 8, 16.12.2026)
+
+- Plugin globals are restricted to the sandbox iframe; `window.__EDEX_SHELL__`, `window.__TAURI__`, `window.edex` (except a write-only clipboard shim and `shell.openExternal`), direct network APIs, nested frames and workers are blocked. Plugins must use the documented `api.*` bridge.
+- New plugins install disabled; migrated/legacy plugins from `%APPDATA%\eDEX-UI` are disabled and require confirmation.
+- `api.fs.*` paths are relative and confined to the plugin's own directory; `api.secrets.*`/`api.data.*` scopes are bound to the plugin id server-side.
+- Local AI providers over HTTP require an origin in `settings.json` `localNetworkAllowlist`; remote providers require HTTPS.

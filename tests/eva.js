@@ -1,4 +1,4 @@
-// eDEX-Nova 4.0.0 Evangelion mode suite: EVA themes, evaTokens, theme editor, cleanup.
+// eDEX-Nova 4.1.0 Evangelion mode suite: EVA themes, evaTokens, theme editor, cleanup.
 // Usage: CDP_PORT=<port> node tests/eva.js (leaves the app on theme tron with overrides cleared).
 const http = require("http");
 const path = require("path");
@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
     const targets = await getTargets();
-    const page = targets.find(t => t.type === "page");
+    const page = targets.find(t => t.type === "page" && /tauri\.localhost/.test(t.url || "")) || targets.find(t => t.type === "page");
     const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 200 * 1024 * 1024 });
     let seq = 0;
     const pending = new Map();

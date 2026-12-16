@@ -29,11 +29,22 @@ fn mime_for(path: &Path) -> String {
     }
 }
 
+const MAX_PROTOCOL_FILE_BYTES: usize = 16 * 1024 * 1024;
+const ALLOWED_ORIGINS: &[&str] = &[
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+];
+
 fn respond(status: StatusCode, mime: &str, body: impl Into<Vec<u8>>) -> ProtocolResponse {
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, mime)
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            "http://tauri.localhost",
+        )
+        .header(header::VARY, "Origin")
         .header("Cross-Origin-Resource-Policy", "cross-origin")
         .header(header::CACHE_CONTROL, "no-store")
         .body(Cow::Owned(body.into()))
@@ -47,6 +58,19 @@ pub fn handle(roots: &[PathBuf], request: &Request<Vec<u8>>) -> ProtocolResponse
             "text/plain; charset=utf-8",
             "method not allowed",
         );
+    }
+    if let Some(origin) = request.headers().get(header::ORIGIN) {
+        let allowed = origin
+            .to_str()
+            .map(|value| ALLOWED_ORIGINS.contains(&value))
+            .unwrap_or(false);
+        if !allowed {
+            return respond(
+                StatusCode::FORBIDDEN,
+                "text/plain; charset=utf-8",
+                "forbidden origin",
+            );
+        }
     }
 
     let raw = request.uri().path().trim_start_matches('/');
@@ -101,7 +125,27 @@ pub fn handle(roots: &[PathBuf], request: &Request<Vec<u8>>) -> ProtocolResponse
         );
     }
 
-    match fs::read(&canonical) {
+    use std::io::Read;
+    let result = (|| -> Result<Vec<u8>, std::io::Error> {
+        let file = fs::File::open(&canonical)?;
+        if !file.metadata()?.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "not a regular file",
+            ));
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_PROTOCOL_FILE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > MAX_PROTOCOL_FILE_BYTES {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "asset too large",
+            ));
+        }
+        Ok(bytes)
+    })();
+    match result {
         Ok(bytes) => {
             let mime = mime_for(&canonical);
             if request.method() == Method::HEAD {
@@ -110,6 +154,11 @@ pub fn handle(roots: &[PathBuf], request: &Request<Vec<u8>>) -> ProtocolResponse
                 respond(StatusCode::OK, &mime, bytes)
             }
         }
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => respond(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "text/plain; charset=utf-8",
+            "asset too large",
+        ),
         Err(_) => respond(
             StatusCode::NOT_FOUND,
             "text/plain; charset=utf-8",
@@ -161,10 +210,26 @@ mod tests {
         let encoded_style = style.to_string_lossy().replace('\\', "/");
         let ok = handle(&[root.clone()], &request(&format!("/{encoded_style}")));
         assert_eq!(ok.status(), StatusCode::OK);
+        assert_eq!(
+            ok.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN]
+                .to_str()
+                .unwrap(),
+            "http://tauri.localhost"
+        );
         assert!(ok.headers()[header::CONTENT_TYPE]
             .to_str()
             .unwrap()
             .starts_with("text/css"));
+        let foreign = Request::builder()
+            .method("GET")
+            .uri(format!("/{encoded_style}"))
+            .header(header::ORIGIN, "http://evil.example")
+            .body(Vec::new())
+            .unwrap();
+        assert_eq!(
+            handle(&[root.clone()], &foreign).status(),
+            StatusCode::FORBIDDEN
+        );
 
         let encoded_outside = percent_encoding::utf8_percent_encode(
             &outside.to_string_lossy(),
@@ -191,7 +256,41 @@ mod tests {
         );
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 
+        // A junction inside an allowed root that points outside must be rejected
+        // after canonicalization.
+        let outside_dir = root.parent().unwrap().join(format!(
+            "edex-nova-protocol-outside-dir-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = fs::remove_dir_all(&outside_dir);
+        fs::create_dir_all(&outside_dir).unwrap();
+        fs::write(outside_dir.join("secret.css"), "body{}").unwrap();
+        let link = root.join("plugins").join("escape-link");
+        #[cfg(windows)]
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&outside_dir)
+            .output()
+            .map(|output| output.status.success())
+            .unwrap_or(false);
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(&outside_dir, &link).is_ok();
+        #[cfg(not(any(windows, unix)))]
+        let made = false;
+        if made {
+            let encoded_link_file = percent_encoding::utf8_percent_encode(
+                &link.join("secret.css").to_string_lossy(),
+                percent_encoding::NON_ALPHANUMERIC,
+            )
+            .to_string();
+            let escaped = handle(&[root.clone()], &request(&format!("/{encoded_link_file}")));
+            assert_eq!(escaped.status(), StatusCode::FORBIDDEN);
+            let _ = fs::remove_dir(&link);
+        }
         let _ = fs::remove_file(&outside);
+        let _ = fs::remove_dir_all(&outside_dir);
         let _ = fs::remove_dir_all(&root);
     }
 }

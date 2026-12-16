@@ -29,5 +29,8 @@ window.SETTINGS_SCHEMA = [
     { key: "experimentalGlobeFeatures", type: "boolean", label: "experimentalGlobeFeatures", description: "Toggle experimental features for the network globe" },
     { key: "experimentalFeatures", type: "boolean", label: "experimentalFeatures", description: "Toggle Chrome's experimental web features (DANGEROUS)" },
     { key: "performanceMode", type: "boolean", label: "performanceMode", description: "Reduce system polling and animation rates (reload to apply)" },
+    { key: "externalIPLookup", type: "boolean", label: "externalIPLookup", description: "Allow querying myexternalip.com to display your public IPv4 address (off by default)" },
+    { key: "checkUpdates", type: "boolean", label: "checkUpdates", description: "Check GitHub releases for new versions on startup (off by default)" },
+    { key: "localNetworkAllowlist", type: "string", label: "localNetworkAllowlist", description: "Comma-separated local provider origins allowed over HTTP/private network (e.g. http://localhost:11434)" },
     { key: "globeMode", type: "select", label: "globeMode", description: "Globe: live data, beauty (baked low-FPS rotation) or off. Off by default in 3.0 (opt-in; GeoIP is disabled)", options: ["live", "beauty", "off"] }
 ];

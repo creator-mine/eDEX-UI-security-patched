@@ -4,12 +4,17 @@ A customizable science-fiction terminal emulator and system monitor for Windows 
 **Tauri 2 / WebView2** window shell on top of a **Rust `edexd` backend**, with **no Electron
 and no Node.js runtime**.
 
-**eDEX-Nova 4.0.0** is the Electron-free continuation of
+**eDEX-Nova 4.1.0** is the Electron-free continuation of
 [creator-mine/eDEX-UI-security-patched](https://github.com/creator-mine/eDEX-UI-security-patched),
 a community fork of [eDEX-UI](https://github.com/GitSquared/edex-ui) originally created by
 Gabriel “Squared” Saillard (archived upstream in October 2021). The original look and feel,
 the GPLv3 license and attribution are preserved; the UI is the familiar eDEX terminal
 dashboard, now in a much smaller native shell.
+
+## What is new in 4.1
+
+- **Security hardening release** addressing the external audit findings: sandboxed plugin iframes with server-side per-plugin capability sessions, clipboard isolation, strict `script-src` without `'unsafe-inline'`, token via stdin and WebSocket Origin allowlist, HTTPS-only remote proxy with DNS pinning/private-range blocking and explicit local AI allowlist, opt-in external IP/update lookups, safer `open_path`, backup/disable behavior for migration, atomic plugin installs and DPAPI secrets, bounded RPC/stream resources, and CI audit/attestation workflows. See [docs/RELEASE_NOTES_4.1.0.md](docs/RELEASE_NOTES_4.1.0.md).
+- **Plugin and privacy behavior changes:** new/migrated plugins are disabled until explicitly enabled; remote AI providers require HTTPS (local HTTP only via `localNetworkAllowlist`); external IP lookup and update checks are off until enabled in Settings.
 
 ## What is new in 4.0
 
@@ -171,8 +176,9 @@ by `edexd` with Windows DPAPI and never written in plain text. See
 `api.telemetry.subscribe/snapshot` and `api.system.info()`; `api.systeminfo` and
 `api.netstat.geoIP` no longer exist; `window.si` is not available.
 
-> Plugins are trusted code. They run inside the UI and receive the permissions listed in
-> their manifest. Only install plugins you trust. A true sandbox is not implemented yet.
+> Plugins run in an opaque-origin sandboxed iframe with a narrow postMessage API and a
+> per-plugin backend capability. Only install plugins you trust: permissions listed in a
+> manifest are enforced server-side, but a plugin still executes its own code.
 
 ## Configuration
 
@@ -231,7 +237,11 @@ migration details, security model and build layout;
   validated before use.
 - Plugin secrets are encrypted with Windows DPAPI per user; the daemon WebSocket requires a
   random 256-bit token and listens on loopback only.
-- Plugins are trusted in-process code with advisory permissions and are not sandboxed.
+- Plugins run in a sandboxed iframe (no DOM/window.edex/Tauri IPC access) with server-side
+  capability checks, scoped secrets and plugin-directory-only filesystem access; clipboard
+  reading is not exposed to plugins. New plugins are installed disabled until enabled.
+- Privacy defaults: external IP lookup and update checks are opt-in settings; local AI
+  providers are restricted to an explicit allowlist with HTTPS required for remote hosts.
 
 Report security issues as described in [SECURITY.md](SECURITY.md).
 

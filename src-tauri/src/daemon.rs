@@ -5,7 +5,7 @@
 // The renderer opens its own authenticated WebSocket using the wsUrl injected
 // into `window.__EDEX_SHELL__`; the token is therefore never logged here.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -76,6 +76,12 @@ pub fn resolve_layout(app: &AppHandle) -> Result<RuntimeLayout, String> {
         }
     }
 
+    if !cfg!(debug_assertions) {
+        return Err(
+            "The eDEX-Nova backend is missing from the installation resources (edexd/edexd.exe)"
+                .into(),
+        );
+    }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .ok_or_else(|| "could not resolve repository root".to_string())?;
@@ -139,8 +145,6 @@ pub fn start(
     command
         .arg("--port")
         .arg("0")
-        .arg("--token")
-        .arg(&token)
         .arg("--data-dir")
         .arg(data_dir)
         .arg("--assets-dir")
@@ -153,7 +157,7 @@ pub fn start(
         command.arg("--examples-dir").arg(examples);
     }
     command
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
@@ -170,6 +174,15 @@ pub fn start(
         )
     })?;
 
+    let sent = child
+        .stdin
+        .take()
+        .ok_or_else(|| "edexd stdin pipe is unavailable".to_string())
+        .and_then(|mut pipe| writeln!(pipe, "{token}").map_err(|error| error.to_string()));
+    if let Err(error) = sent {
+        stop_child(&mut child);
+        return Err(format!("Could not pass the auth token to edexd: {error}"));
+    }
     let stdout = child
         .stdout
         .take()
@@ -289,7 +302,18 @@ pub fn start(
 /// One-shot authenticated JSON-RPC call over the daemon WebSocket.
 /// The URL contains the auth token, so error messages never include it.
 pub fn rpc_once(ws_url: &str, method: &str, params: Value) -> Result<Value, String> {
-    let (mut socket, _response) = tungstenite::connect(ws_url)
+    use tungstenite::client::IntoClientRequest;
+    let uri: tungstenite::http::Uri = ws_url
+        .parse()
+        .map_err(|error| format!("Backend WebSocket URL is invalid: {error}"))?;
+    let mut request = uri
+        .into_client_request()
+        .map_err(|error| format!("Backend WebSocket request failed: {error}"))?;
+    request.headers_mut().insert(
+        "origin",
+        tungstenite::http::HeaderValue::from_static("http://tauri.localhost"),
+    );
+    let (mut socket, _response) = tungstenite::connect(request)
         .map_err(|error| format!("Backend WebSocket connection failed: {error}"))?;
     if let MaybeTlsStream::Plain(stream) = socket.get_mut() {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(8)));

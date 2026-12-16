@@ -24,7 +24,7 @@ enum Cmd {
 }
 
 struct Subscriber {
-    tx: mpsc::UnboundedSender<Message>,
+    tx: mpsc::Sender<Message>,
     topics: HashSet<String>,
 }
 
@@ -75,12 +75,7 @@ impl TelemetryHub {
     }
 
     /// Replaces the topic set of a connection; returns the topics that became active/inactive.
-    pub fn set_topics(
-        &self,
-        conn_id: u64,
-        topics: Vec<String>,
-        tx: Option<mpsc::UnboundedSender<Message>>,
-    ) {
+    pub fn set_topics(&self, conn_id: u64, topics: Vec<String>, tx: Option<mpsc::Sender<Message>>) {
         let mut subs = self.subs.lock().unwrap();
         let old: HashSet<String> = subs
             .get(&conn_id)
@@ -142,7 +137,7 @@ impl TelemetryHub {
         let subs = self.subs.lock().unwrap();
         for sub in subs.values() {
             if sub.topics.iter().any(|t| keys.contains(t.as_str())) {
-                let _ = sub.tx.send(message.clone());
+                let _ = sub.tx.try_send(message.clone());
             }
         }
     }
@@ -580,7 +575,7 @@ async fn sampler_loop(
             let subs = subs.lock().unwrap();
             for sub in subs.values() {
                 if sub.topics.iter().any(|t| keys.contains(t.as_str())) {
-                    let _ = sub.tx.send(message.clone());
+                    let _ = sub.tx.try_send(message.clone());
                 }
             }
         }

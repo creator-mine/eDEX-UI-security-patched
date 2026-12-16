@@ -68,3 +68,23 @@ section > h3.title:first-child::after {
     bottom: -0.555vh;
     height: 0.46vh;
 }
+
+/* Sandboxed plugin iframe: overlays exactly its widget slot, expands to the
+   viewport only while a plugin modal is open. */
+iframe.plugin-sandbox-frame {
+    position: fixed;
+    border: 0;
+    background: transparent;
+    z-index: 450;
+    opacity: 0;
+    pointer-events: auto;
+}
+iframe.plugin-sandbox-frame.plugin-sandbox-ready {
+    opacity: 1;
+}
+iframe.plugin-sandbox-frame.plugin-sandbox-modal-open {
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+}

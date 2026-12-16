@@ -63,10 +63,47 @@ registerEdexPlugin(api => {
         }
     }
 
-    async function loadHistory() {
-        if (!api.data) return;
+    function validateBaseUrl(raw) {
+        const value = String(raw || "").trim();
+        if (!value) return window.t("ai.invalidBaseUrl", "Base URL is required.");
+        let parsed;
         try {
-            const data = await api.data.get();
+            parsed = new URL(value);
+        } catch (error) {
+            return window.t("ai.invalidBaseUrl", "Invalid Base URL.");
+        }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return window.t("ai.invalidBaseUrl", "Only http:// and https:// URLs are supported.");
+        }
+        if (parsed.username || parsed.password) {
+            return window.t("ai.invalidBaseUrl", "URL credentials are not allowed.");
+        }
+        if (parsed.protocol === "http:") {
+            const host = parsed.hostname.toLowerCase();
+            const loopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1";
+            if (!loopback) {
+                return window.t("ai.httpsRequired", "Remote providers require HTTPS; HTTP is allowed only for localhost/127.0.0.1/[::1].");
+            }
+        }
+        return null;
+    }
+
+    async function loadHistory() {
+        if (!api.secrets) return;
+        try {
+            let stored = await api.secrets.get("history");
+            // One-time migration from the legacy plaintext plugin-data entry.
+            if (!stored && api.data) {
+                const legacy = await api.data.get();
+                if (legacy && Array.isArray(legacy.messages)) {
+                    stored = JSON.stringify({ messages: legacy.messages.slice(-100) });
+                    await api.secrets.set("history", stored);
+                    try {
+                        await api.data.set({});
+                    } catch (error) {}
+                }
+            }
+            const data = JSON.parse(stored || "{}");
             if (!Array.isArray(data.messages)) return;
 
             messages = data.messages.slice(-100).filter(message => message && message.role);
@@ -84,9 +121,14 @@ registerEdexPlugin(api => {
     }
 
     async function saveHistory() {
-        if (!api.data) return;
+        if (!api.secrets) return;
         try {
-            await api.data.set({ messages: messages.slice(-100) });
+            await api.secrets.set("history", JSON.stringify({ messages: messages.slice(-100) }));
+            if (api.data) {
+                try {
+                    await api.data.set({});
+                } catch (error) {}
+            }
         } catch (error) {
             // ignore
         }
@@ -175,6 +217,11 @@ registerEdexPlugin(api => {
     async function refreshModels(baseUrl, keyInput, model, datalist, status) {
         const base = baseUrl.value.trim().replace(/\/+$/, "");
         if (!base) return;
+        const urlError = validateBaseUrl(base);
+        if (urlError) {
+            status.innerText = urlError;
+            return;
+        }
 
         status.innerText = window.t("ai.loadingModels", "Loading models…");
         try {
@@ -278,6 +325,11 @@ registerEdexPlugin(api => {
 
     async function send(settings, apiKey, input, log, status, controls, options = {}) {
         if (currentRequestId) return;
+        const urlError = validateBaseUrl(settings.baseUrl);
+        if (urlError) {
+            status.innerText = urlError;
+            return;
+        }
 
         if (!options.continuation) {
             const text = input.value.trim();
@@ -571,7 +623,13 @@ registerEdexPlugin(api => {
             };
 
             document.getElementById("ai-save").addEventListener("click", async () => {
-                await saveSettings(collect(), keyInput.value.trim());
+                const values = collect();
+                const urlError = validateBaseUrl(values.baseUrl);
+                if (urlError) {
+                    status.innerText = urlError;
+                    return;
+                }
+                await saveSettings(values, keyInput.value.trim());
                 status.innerText = window.t("ai.settingsSaved", "Settings saved.");
             });
 
@@ -587,7 +645,13 @@ registerEdexPlugin(api => {
             });
 
             sendButton.addEventListener("click", () => {
-                send(collect(), keyInput.value.trim(), input, log, status, controls);
+                const values = collect();
+                const urlError = validateBaseUrl(values.baseUrl);
+                if (urlError) {
+                    status.innerText = urlError;
+                    return;
+                }
+                send(values, keyInput.value.trim(), input, log, status, controls);
             });
 
             stopButton.addEventListener("click", () => {
@@ -631,7 +695,12 @@ registerEdexPlugin(api => {
 
                 const copyButton = event.target.closest("[data-copy]");
                 if (copyButton) {
-                    navigator.clipboard.writeText(decodeURIComponent(copyButton.dataset.copy)).catch(() => {});
+                    const text = decodeURIComponent(copyButton.dataset.copy);
+                    if (window.edex && window.edex.clipboard && typeof window.edex.clipboard.writeText === "function") {
+                        window.edex.clipboard.writeText(text).catch(() => {});
+                    } else if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                        navigator.clipboard.writeText(text).catch(() => {});
+                    }
                 }
             });
 

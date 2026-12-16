@@ -66,6 +66,18 @@ class FilesystemDisplay {
                 <h3>${window.t("fs.calculating", "Calculating available space...")}</h3><progress value="100" max="100"></progress>
             </div>`;
         this.filesContainer = document.getElementById("fs_disp_container");
+        this._fsClickActions = [];
+        this.filesContainer.addEventListener("click", event => {
+            const item = event.target.closest("[data-fs-index]");
+            if (!item) return;
+            const action = this._fsClickActions && this._fsClickActions[Number(item.dataset.fsIndex)];
+            if (typeof action === "function") action();
+        });
+        document.getElementById("fs_space_bar").addEventListener("click", () => {
+            if (document.getElementById("fs_space_bar").dataset.deviceView === "true") {
+                this.render(this.cwd);
+            }
+        });
         this.space_bar = {
             text: document.querySelector("#fs_space_bar > h3"),
             bar: document.querySelector("#fs_space_bar > progress")
@@ -329,79 +341,86 @@ class FilesystemDisplay {
             }
 
             let filesDOM = ``;
+            const clickActions = [];
             blockList.forEach((e, blockIndex) => {
                 let hidden = e.hidden ? " hidden" : "";
 
-                let cmdPrefix = `if (window.keyboard.container.dataset.isCtrlOn == "true") {
-                                window.edex.shell.openPath(fsDisp.cwd[${blockIndex}].path);
-                                window.edex.win.minimize();
-                            } else if (window.keyboard.container.dataset.isShiftOn == "true") {
-                                window.term[window.currentTerm].write("\\""+fsDisp.cwd[${blockIndex}].path+"\\"");
-                            } else {
-                          `.replace(/\n+ */g, ''); // Minify
-
-                let cmdSuffix = `}`;
-
-                let cmd;
+                let clickAction = () => {};
+                let modifiable = !this._noTracking && e.type !== "up" && e.type !== "showDisks";
+                const writePath = () => {
+                    const t = window.term && window.term[window.currentTerm];
+                    if (t) t.write("\"" + e.path + "\"");
+                };
+                const runShell = command => {
+                    const t = window.term && window.term[window.currentTerm];
+                    if (t) t.writelr(command);
+                };
 
                 if (!this._noTracking) {
-                    if (e.type === "dir" || e.type.endsWith("Dir")) {
-                        cmd = `window.term[window.currentTerm].writelr("cd \\""+fsDisp.cwd[${blockIndex}].name+"\\"")`;
+                    if (e.type === "dir" || (typeof e.type === "string" && e.type.endsWith("Dir"))) {
+                        clickAction = () => runShell(`cd "${e.name}"`);
                     } else if (e.type === "up") {
-                        cmd = `window.term[window.currentTerm].writelr("cd ..")`;
+                        clickAction = () => runShell("cd ..");
                     } else if (e.type === "disk" || e.type === "rom" || e.type === "usb") {
                         if (window.edex.app.platform === "win32") {
-                            cmd = `window.term[window.currentTerm].writelr("${e.path.replace(/\\/g, '')}")`;
+                            clickAction = () => runShell(e.path.replace(/\\/g, ""));
                         } else {
-                            cmd = `window.term[window.currentTerm].writelr("cd \\"${e.path.replace(/\\/g, '')}\\"")`;
+                            clickAction = () => runShell(`cd "${e.path.replace(/\\/g, "")}"`);
                         }
                     } else {
-                        cmd = `window.term[window.currentTerm].write("\\""+fsDisp.cwd[${blockIndex}].path+"\\"")`;
+                        clickAction = writePath;
                     }
                 } else {
-                    if (e.type === "dir" || e.type.endsWith("Dir")) {
-                        cmd = `window.fsDisp.readFS(fsDisp.cwd[${blockIndex}].path)`;
+                    if (e.type === "dir" || (typeof e.type === "string" && e.type.endsWith("Dir"))) {
+                        clickAction = () => this.readFS(e.path);
                     } else if (e.type === "up") {
-                        cmd = `window.fsDisp.readFS(path.resolve(window.fsDisp.dirpath, ".."))`;
+                        clickAction = () => this.readFS(window.edex.path.resolve(this.dirpath, ".."));
                     } else if (e.type === "disk" || e.type === "rom" || e.type === "usb") {
-                        cmd = `window.fsDisp.readFS("${e.path.replace(/\\/g, '')}")`;
+                        clickAction = () => this.readFS(e.path.replace(/\\/g, ""));
                     } else {
-                        cmd = `window.term[window.currentTerm].write("\\""+fsDisp.cwd[${blockIndex}].path+"\\"")`;
+                        clickAction = writePath;
                     }
                 }
 
                 if (e.type === "file") {
-                    cmd = `window.fsDisp.openFile(${blockIndex})`;
+                    clickAction = () => this.openFile(blockIndex);
+                    modifiable = false;
                 }
-
                 if (e.type === "system") {
-                    cmd = "";
+                    clickAction = () => {};
+                    modifiable = false;
                 }
-
                 if (e.type === "showDisks") {
-                    cmd = `window.fsDisp.readDevices()`;
-                    cmdPrefix = '';
-                    cmdSuffix = '';
+                    clickAction = () => this.readDevices();
+                    modifiable = false;
                 }
-
-                if (e.type === "up") {
-                    // cmd is OS-specific and defined above
-                    cmdPrefix = '';
-                    cmdSuffix = '';
-                }
-
                 if (e.type === "edex-theme") {
-                    cmd = `window.themeChanger("${e.name.slice(0, -5)}")`;
+                    clickAction = () => window.themeChanger(e.name.slice(0, -5));
                 }
                 if (e.type === "edex-kblayout") {
-                    cmd = `window.remakeKeyboard("${e.name.slice(0, -5)}")`;
+                    clickAction = () => window.remakeKeyboard(e.name.slice(0, -5));
                 }
                 if (e.type === "edex-settings") {
-                    cmd = `window.openSettings()`;
+                    clickAction = () => window.openSettings();
                 }
                 if (e.type === "edex-shortcuts") {
-                    cmd = `window.openShortcutsHelp()`;
+                    clickAction = () => window.openShortcutsHelp();
                 }
+                const baseAction = clickAction;
+                if (modifiable) {
+                    clickAction = () => {
+                        const keyboardState = (window.keyboard && window.keyboard.container && window.keyboard.container.dataset) || {};
+                        if (keyboardState.isCtrlOn === "true") {
+                            window.edex.shell.openPath(e.path);
+                            window.edex.win.minimize();
+                        } else if (keyboardState.isShiftOn === "true") {
+                            writePath();
+                        } else {
+                            baseAction();
+                        }
+                    };
+                }
+                clickActions[blockIndex] = clickAction;
 
                 let icon = "";
                 let type = "";
@@ -476,7 +495,7 @@ class FilesystemDisplay {
                 // Handle displayable media
                 if (e.type === 'video' || e.type === 'audio' || e.type === 'image') {
                     this.cwd[blockIndex].type = e.type;
-                    cmd = `window.fsDisp.openMedia(${blockIndex})`;
+                    clickActions[blockIndex] = () => this.openMedia(blockIndex);
                 }
 
                 if (typeof e.size === "number") {
@@ -490,7 +509,7 @@ class FilesystemDisplay {
                     e.lastAccessed = "--";
                 }
 
-                filesDOM += `<div class="fs_disp_${e.type}${hidden} animationWait" onclick='${cmdPrefix+cmd+cmdSuffix}'>
+                filesDOM += `<div class="fs_disp_${e.type}${hidden} animationWait" data-fs-index="${blockIndex}">
                                 <svg viewBox="0 0 ${icon.width} ${icon.height}" fill="${this.iconcolor}">
                                     ${icon.svg}
                                 </svg>
@@ -500,12 +519,14 @@ class FilesystemDisplay {
                                 <h4>${e.lastAccessed}</h4>
                             </div>`;
             });
+            this._fsClickActions = clickActions;
             this.filesContainer.innerHTML = filesDOM;
 
+            const spaceBar = document.getElementById("fs_space_bar");
             if (this.filesContainer.getAttribute("class").endsWith("disks")) {
-                document.getElementById("fs_space_bar").setAttribute("onclick", "window.fsDisp.render(window.fsDisp.cwd)");
+                spaceBar.dataset.deviceView = "true";
             } else {
-                document.getElementById("fs_space_bar").setAttribute("onclick", "");
+                delete spaceBar.dataset.deviceView;
             }
 
             // Render animation
@@ -543,7 +564,7 @@ class FilesystemDisplay {
         };
 
         this.renderDiskUsage = async fsBlock => {
-            if (document.getElementById("fs_space_bar").getAttribute("onclick") !== "" || fsBlock === null) return;
+            if (document.getElementById("fs_space_bar").dataset.deviceView === "true" || fsBlock === null) return;
 
             let splitter = (window.edex.app.platform === "win32") ? "\\" : "/";
             let displayMount = (fsBlock.mount.length < 18) ? fsBlock.mount : "..."+splitter+fsBlock.mount.split(splitter).pop();
@@ -674,7 +695,7 @@ class FilesystemDisplay {
 
             switch (type || block.type) {
                 case "image":
-                    html = `<img class="fsDisp_mediaDisp" src="${window._encodePathURI(path || block.path)}" ondragstart="return false;">`;
+                    html = `<img class="fsDisp_mediaDisp" src="${window._encodePathURI(path || block.path)}" draggable="false">`;
                     break;
                 case "audio":
                     html = `<div>

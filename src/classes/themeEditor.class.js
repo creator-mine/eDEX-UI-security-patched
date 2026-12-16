@@ -79,14 +79,14 @@
 
         return `<div class="theme-toolbar">
                 <label>${window.t("themeEditor.theme", "Theme")}
-                    <select id="themeEditor-select" onchange="window.themeEditorLoad()">
+                    <select id="themeEditor-select">
                         ${window.edex.themes.list().map(name => `<option ${name === currentName ? "selected" : ""}>${window._escapeHtml(name)}</option>`).join("")}
                     </select>
                 </label>
                 <label>${window.t("themeEditor.name", "Name")}
                     <input type="text" id="themeEditor-name" value="${window._escapeHtml(currentName || "")}">
                 </label>
-                <button type="button" onclick="window.themeEditorDuplicate()">${window.t("themeEditor.duplicate", "Duplicate")}</button>
+                <button type="button" id="themeEditor-duplicate">${window.t("themeEditor.duplicate", "Duplicate")}</button>
             </div>
             ${accentSection}
             ${section(window.t("themeEditor.uiColors", "UI colors"), [
@@ -165,10 +165,18 @@
         previewTimer = setTimeout(preview, 120);
     }
 
+    function bindEditorHeader() {
+        const select = document.getElementById("themeEditor-select");
+        if (select) select.addEventListener("change", () => window.themeEditorLoad());
+        const duplicate = document.getElementById("themeEditor-duplicate");
+        if (duplicate) duplicate.addEventListener("click", () => window.themeEditorDuplicate());
+    }
+
     function renderEditor(theme) {
         const container = document.getElementById("themeEditor");
         if (!container) return;
         container.innerHTML = buildForm(theme);
+        bindEditorHeader();
         preview();
     }
 
@@ -207,7 +215,10 @@
             window._loadTheme(theme);
 
             const container = document.getElementById("themeEditor");
-            if (container) container.innerHTML = buildForm(theme);
+            if (container) {
+                container.innerHTML = buildForm(theme);
+                bindEditorHeader();
+            }
 
             const status = document.getElementById("themeEditorStatus");
             if (status) status.innerText = window.t("themeEditor.saved", "Saved. Reload the UI to apply terminal colors.") + " " + name;
@@ -247,9 +258,9 @@
             html: `<div id="themeEditor">${buildForm(originalTheme)}</div>
                 <h6 id="themeEditorStatus">${window.t("themeEditor.editing", "Editing")} "${window._escapeHtml(currentName)}"</h6>`,
             buttons: [
-                { label: window.t("themeEditor.save", "Save"), action: "window.saveThemeEditor()" },
-                { label: window.t("themeEditor.delete", "Delete"), action: "window.themeEditorDelete()" },
-                { label: window.t("themeEditor.openFolder", "Open themes folder"), action: "window.edex.shell.openPath(window.edex.paths.themes)" }
+                { label: window.t("themeEditor.save", "Save"), action: () => window.saveThemeEditor() },
+                { label: window.t("themeEditor.delete", "Delete"), action: () => window.themeEditorDelete() },
+                { label: window.t("themeEditor.openFolder", "Open themes folder"), action: () => window.edex.shell.openPath(window.edex.paths.themes) }
             ]
         }, () => {
             const saved = window.edex.themes.read(window.settings.theme);
@@ -258,6 +269,7 @@
             window.term[window.currentTerm].term.focus();
         });
 
+        bindEditorHeader();
         const editor = document.getElementById("themeEditor");
         if (editor) editor.addEventListener("input", schedulePreview);
     };

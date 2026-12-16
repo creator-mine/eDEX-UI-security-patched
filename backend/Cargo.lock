@@ -197,7 +197,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
 name = "edex-protocol"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -205,13 +205,14 @@ dependencies = [
 
 [[package]]
 name = "edexd"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "base64 0.22.1",
  "edex-protocol",
  "futures-util",
  "notify",
  "portable-pty",
+ "rand",
  "reqwest",
  "serde",
  "serde_json",

@@ -17,11 +17,11 @@ Electron in the installed application.
 │ shortcuts.rs        global shortcuts (tauri-plugin-global-shortcut)           │
 │ open.rs             openPath / openExternal (http/https only)                 │
 │ protocol.rs         fallback edex:// protocol (canonical path whitelist)      │
-│ capabilities/       core:default for the main window; no plugin permissions   │
+│ capabilities/       core:event:default for the main window; no plugin permissions   │
 └───────────────────────────────────────────────────────────────────────────────┘
-        │ initialization_script: window.__EDEX_SHELL__ = { wsUrl, paths, settings,
+        │ initialization_script (top frame only): window.__EDEX_SHELL__ = { wsUrl, paths, settings,
         │   assetsData, lastWindowState, … }
-        │ spawn --port 0 --token <random> --data-dir --assets-dir --version
+        │ spawn --port 0 --data-dir --assets-dir --version  (token via stdin)
         │       --parent-pid <pid> [--examples-dir]
         ▼
 ┌──────────────────────── edexd.exe (Rust sidecar, 4.7 MB) ─────────────────────┐
@@ -54,7 +54,7 @@ Electron in the installed application.
    The legacy directory is never modified or deleted. On any migration error the shell logs
    a warning and runs this session on `%APPDATA%\eDEX-UI`; migration is retried next start.
 2. The shell generates a random 256-bit token and spawns
-   `edexd --port 0 --token <t> --data-dir <dir> --assets-dir <assets> --version 4.0.0 --parent-pid <pid> [--examples-dir <dir>]`.
+   `edexd --port 0 --data-dir <dir> --assets-dir <assets> --version 4.1.0 --parent-pid <pid> [--examples-dir <dir>]`; the 256-bit token is written to the child's stdin pipe and never passed in argv.
    The packaged layout is `<install dir>\edexd\edexd.exe`; a dev/standalone build uses
    `backend/target/release/edexd.exe` and the repository `src/assets`.
 3. `edexd` binds `127.0.0.1:0`, prints `{"event":"ready","port":<n>}` on stdout and watches
@@ -90,7 +90,7 @@ the marker, then atomically renames the temp directory to `%APPDATA%\eDEX-Nova`:
   copied;
 * absolute path values inside `settings.json` that point into the legacy directory (for
   example `cwd`) are rewritten to the new directory;
-* an incomplete target (no `settings.json` and no marker) is removed before the rename;
+* an incomplete target (no `settings.json` and no marker) is preserved as `eDEX-Nova.incomplete-<timestamp>` and never deleted; migrated `plugins.json` entries are disabled (`enabled:false`, `requiresConfirmation:true`);
 * on error the temp directory is removed and the shell falls back to the legacy directory.
 
 DPAPI secrets are user-scoped, not path-scoped, so `secrets.json` works after the move.
@@ -221,20 +221,33 @@ changes are documented in `docs/TAURI_SHELL_CONTRACT.md`. Summary:
 * CSP is set in `src-tauri/tauri.conf.json` and sent as a response header. It restricts
   scripts/styles/fonts/media/connections to the frontend origin, `http://asset.localhost`,
   `http://edex.localhost`, `ipc:`/`http://ipc.localhost` and `ws://127.0.0.1:*`.
-  `app.withGlobalTauri: true` exposes only the Tauri core/event/window globals. Tauri's CSP
-  modification is disabled for `style-src` and `script-src` because the existing renderer
-  uses xterm's dynamic `<style>` elements and inline `onclick` handlers; the literal policy
-  still includes `'unsafe-inline'` for those. No CSP violations occur in the test suites.
+  Inline JS handlers/action strings were moved to `addEventListener`/delegation; `script-src`
+  no longer contains `'unsafe-inline'` and `dangerousDisableAssetCspModification` was removed.
+  `style-src 'unsafe-inline'` remains for inline style attributes and xterm's dynamic `<style>`
+  element (documented residual).
 * Path/URL inputs to commands are validated: window dimensions/coordinates are finite and
   bounded; `openExternal` accepts only `http`/`https` (`file:`, `javascript:`, custom
-  schemes are rejected); `openPath` requires an existing path. Clipboard, folder dialog,
-  shortcuts and `open*` are implemented in Rust.
-* The WebSocket token is required for RPC and terminal endpoints and is not logged. The old
-  fixed unauthenticated terminal ports (3000+n) are gone; the daemon listens on loopback
-  only and is watched by `--parent-pid` plus the shell watchdog.
+  schemes are rejected); `openPath` opens files only inside `%APPDATA%\eDEX-Nova` with a
+  non-executable extension allowlist (`json,txt,log,md,pdf,png,jpg,jpeg,gif,bmp,webp`) and
+  directories only in Explorer. Clipboard, folder dialog, shortcuts and `open*` are
+  implemented in Rust.
+* The WebSocket token is required for RPC and terminal endpoints, is passed to `edexd` via
+  stdin (not argv), is not logged, and browser connections must send an allowed `Origin`
+  (`http://tauri.localhost`, `https://tauri.localhost`, `tauri://localhost`; `rpc_once`
+  sends the first). The old fixed unauthenticated terminal ports (3000+n) are gone; the
+  daemon listens on loopback only, caps connections (32) and is watched by `--parent-pid`
+  plus the shell watchdog.
 * Plugin secrets are encrypted with Windows DPAPI (`CryptProtectData`) per user;
-  `secrets.json` stores base64 ciphertext only. Plugins run in the renderer and are trusted
-  in-process code with advisory permissions (see `docs/PLUGINS.md`); they are not sandboxed.
+  `secrets.json` stores base64 ciphertext only, with a process mutex and atomic
+  temp+fsync+rename writes; a corrupted store is reported and never overwritten. Plugins run
+  in an opaque-origin sandboxed iframe (`sandbox="allow-scripts allow-modals"`, own CSP with
+  `connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`) behind a postMessage API.
+  Tauri globals and `window.__EDEX_SHELL__` are removed/blocked in the sandbox (bootstrap is
+  also guarded by `window.top === window`); parent DOM/localStorage are unreachable. Every
+  plugin gets a per-plugin capability token (`plugins.issueCapability`); `edexd` enforces
+  method permissions, forces secret/settings/data scopes to the plugin id and confines
+  `fs.*` to the plugin directory. Clipboard read is not exposed to plugins. New plugins are
+  installed disabled; migrated plugins are disabled pending confirmation.
 * Single instance is enforced by `tauri-plugin-single-instance`; launching the exe again
   focuses the existing window.
 
@@ -276,3 +289,16 @@ backend/
 * Tests: `npm run test:shell` (13 Rust unit tests), `npm run test:path` (4 922 path
   comparisons), `npm run test:functional` / `test:eva` / `test:e2e` (launch the built exe
   with WebView2 remote debugging and drive it over CDP).
+
+## Phase 8 hardening (4.1.0)
+
+The external audit findings (SEC-01..SEC-27) were addressed in 4.1.0; see
+`docs/AUDIT_4.0.0.md` and `TODO.md` for the detailed status and residual items.
+Security-relevant changes: stdin token, strict WebSocket Origin allowlist, network policy
+(HTTPS-only remote, DNS pin/private-range blocking, explicit local AI allowlist, no
+redirects), sandboxed plugin iframes with server-side capability sessions and scoped
+secrets/fs, clipboard isolation, strict `script-src` without `'unsafe-inline'`,
+hidden-by-default update/external-IP lookups with settings-UI toggles, bounded RPC/streams/
+files/terminals, atomic secrets/plugin install, preservation/backup of incomplete migration
+targets, plugin disabling on migration, safer `open_path`, and CI audit/attestation
+workflows. Signature (Authenticode) and strict `style-src` remain open.

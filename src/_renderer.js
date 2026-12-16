@@ -542,12 +542,21 @@ async function initUI() {
     let shellContainer = document.getElementById("main_shell");
     shellContainer.innerHTML += `
         <ul id="main_shell_tabs">
-            <li id="shell_tab0" class="active" onclick="window.focusShellTab(0);" ondblclick="window.renameTab(0);"><p>${window.t("term.mainShell", "MAIN SHELL")}</p></li>
-            <li id="shell_tab_new" class="tab-new" onclick="window.createTab();" title="New tab">+</li>
+            <li id="shell_tab0" class="active"><p>${window.t("term.mainShell", "MAIN SHELL")}</p></li>
+            <li id="shell_tab_new" class="tab-new" title="New tab">+</li>
         </ul>
         <div id="main_shell_innercontainer">
             <pre id="terminal0" class="active"></pre>
         </div>`;
+    {
+        const mainTab = document.getElementById("shell_tab0");
+        if (mainTab) {
+            mainTab.addEventListener("click", () => window.focusShellTab(0));
+            mainTab.addEventListener("dblclick", () => window.renameTab(0));
+        }
+        const newTab = document.getElementById("shell_tab_new");
+        if (newTab) newTab.addEventListener("click", () => window.createTab());
+    }
 
     window.term = {};
     window.tabTitles = { 0: window.t("term.mainShell", "MAIN SHELL") };
@@ -600,7 +609,9 @@ async function initUI() {
 
     await _delay(200);
 
-    window.updateCheck = new UpdateChecker();
+    if (window.settings.checkUpdates === true) {
+        window.updateCheck = new UpdateChecker();
+    }
     debugLog("[init] initUI done");
 }
 
@@ -724,9 +735,16 @@ window.createTab = async () => {
     const id = window.nextTabId++;
     const tab = document.createElement("li");
     tab.id = `shell_tab${id}`;
-    tab.innerHTML = `<p>LOADING...</p><span class="tab-close" onclick="event.stopPropagation(); window.closeTab(${id});">×</span>`;
-    tab.onclick = () => window.focusShellTab(id);
-    tab.ondblclick = () => window.renameTab(id);
+    tab.innerHTML = `<p>LOADING...</p><span class="tab-close">×</span>`;
+    const closeButton = tab.querySelector(".tab-close");
+    if (closeButton) {
+        closeButton.addEventListener("click", event => {
+            event.stopPropagation();
+            window.closeTab(id);
+        });
+    }
+    tab.addEventListener("click", () => window.focusShellTab(id));
+    tab.addEventListener("dblclick", () => window.renameTab(id));
 
     const newTabButton = document.getElementById("shell_tab_new");
     newTabButton.parentNode.insertBefore(tab, newTabButton);
@@ -845,14 +863,12 @@ function buildSettingsField(field, context) {
                 <option value="true" ${value ? "selected" : ""}>${window.t("common.true", "true")}</option>
                 <option value="false" ${!value ? "selected" : ""}>${window.t("common.false", "false")}</option>
             </select>`;
-        case "select": {
-            const onchange = field.key === "language" ? ` onchange="window.onLanguageFieldChange(this.value)"` : "";
-            return `<select id="${id}"${onchange}>${field.options.map(option => `<option ${String(option) === String(value) ? "selected" : ""}>${option}</option>`).join("")}</select>`;
-        }
+        case "select":
+            return `<select id="${id}">${field.options.map(option => `<option ${String(option) === String(value) ? "selected" : ""}>${option}</option>`).join("")}</select>`;
         case "theme":
             return `<select id="${id}"><option>${value}</option>${context.themes.filter(theme => theme !== value).map(theme => `<option>${theme}</option>`).join("")}</select>`;
         case "keyboard":
-            return `<select id="${id}" onchange="this.dataset.manual='true'"><option>${value}</option>${context.keyboards.filter(keyboard => keyboard !== value).map(keyboard => `<option>${keyboard}</option>`).join("")}</select>`;
+            return `<select id="${id}"><option>${value}</option>${context.keyboards.filter(keyboard => keyboard !== value).map(keyboard => `<option>${keyboard}</option>`).join("")}</select>`;
         case "monitor":
             return `<select id="${id}">${typeof value !== "undefined" ? `<option>${value}</option>` : ""}${context.displays.map((display, index) => index !== value ? `<option>${index}</option>` : "").join("")}</select>`;
         case "iface":
@@ -873,8 +889,8 @@ function buildLayoutHTML() {
             ${modules.map(module => `<div class="layout-item">
                 <input type="checkbox" data-layout-slot="${slot}" data-layout-id="${module.id}" ${(layout[slot] || []).includes(module.id) ? "checked" : ""}>
                 <span>${window._escapeHtml(module.name)}</span>
-                <button type="button" onclick="window.moveLayoutItem('${slot}','${module.id}',-1)">↑</button>
-                <button type="button" onclick="window.moveLayoutItem('${slot}','${module.id}',1)">↓</button>
+                <button type="button" data-layout-move="-1" data-layout-slot="${slot}" data-layout-id="${module.id}">↑</button>
+                <button type="button" data-layout-move="1" data-layout-slot="${slot}" data-layout-id="${module.id}">↓</button>
             </div>`).join("")}
         </fieldset>`;
     }).join("");
@@ -954,12 +970,12 @@ window.openSettings = async () => {
         title: `${window.t("settings.title", "Settings")} <i>(v${window.edex.app.version})</i>`,
         html: `${html}<h6 id="settingsEditorStatus">${window.t("settings.loaded", "Loaded values from memory")}</h6><br>`,
         buttons: [
-            {label: window.t("settings.openExternal", "Open in External Editor"), action:`window.edex.shell.openPath('${settingsFile}');window.edex.win.minimize();`},
-            {label: window.t("settings.plugins", "Plugins"), action: "window.openPlugins()"},
-            {label: window.t("settings.themeEditor", "Theme editor"), action: "window.openThemeEditor()"},
-            {label: window.t("settings.save", "Save to Disk"), action: "window.writeSettingsFile()"},
-            {label: window.t("settings.reload", "Reload UI"), action: "window.location.reload(true);"},
-            {label: window.t("settings.restart", "Restart eDEX"), action: "window.edex.app.relaunch();window.edex.app.quit();"}
+            {label: window.t("settings.openExternal", "Open in External Editor"), action: () => { window.edex.shell.openPath(settingsFile); window.edex.win.minimize(); }},
+            {label: window.t("settings.plugins", "Plugins"), action: () => window.openPlugins()},
+            {label: window.t("settings.themeEditor", "Theme editor"), action: () => window.openThemeEditor()},
+            {label: window.t("settings.save", "Save to Disk"), action: () => window.writeSettingsFile()},
+            {label: window.t("settings.reload", "Reload UI"), action: () => window.location.reload(true)},
+            {label: window.t("settings.restart", "Restart eDEX"), action: () => { window.edex.app.relaunch(); window.edex.app.quit(); }}
         ]
     }, () => {
         // Link the keyboard back to the terminal
@@ -968,6 +984,25 @@ window.openSettings = async () => {
         // Focus back on the term
         window.term[window.currentTerm].term.focus();
     });
+
+    const languageSelect = document.getElementById("settingsEditor-language");
+    if (languageSelect) {
+        languageSelect.addEventListener("change", () => window.onLanguageFieldChange(languageSelect.value));
+    }
+    const keyboardSelect = document.getElementById("settingsEditor-keyboard");
+    if (keyboardSelect) {
+        keyboardSelect.addEventListener("change", () => {
+            keyboardSelect.dataset.manual = "true";
+        });
+    }
+    const editorTable = document.getElementById("settingsEditor");
+    if (editorTable) {
+        editorTable.addEventListener("click", event => {
+            const button = event.target.closest("button[data-layout-move]");
+            if (!button) return;
+            window.moveLayoutItem(button.dataset.layoutSlot, button.dataset.layoutId, Number(button.dataset.layoutMove));
+        });
+    }
 };
 
 window.writeFile = (path) => {
@@ -1108,8 +1143,8 @@ window.openShortcutsHelp = () => {
                 </details>
                 <br>`,
         buttons: [
-            {label: window.t("shortcuts.openFile", "Open Shortcuts File"), action:`window.edex.shell.openPath('${shortcutsFile}');window.edex.win.minimize();`},
-            {label: window.t("shortcuts.reloadUI", "Reload UI"), action: "window.location.reload(true);"},
+            {label: window.t("shortcuts.openFile", "Open Shortcuts File"), action: () => { window.edex.shell.openPath(shortcutsFile); window.edex.win.minimize(); }},
+            {label: window.t("shortcuts.reloadUI", "Reload UI"), action: () => window.location.reload(true)},
         ]
     }, () => {
         window.keyboard.attach();

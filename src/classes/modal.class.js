@@ -24,26 +24,26 @@ class Modal {
             case "error":
                 this.classes += " error";
                 zindex = 1500;
-                buttons.push({label:window.t("modal.panic", "PANIC"), action:"window.modals['"+this.id+"'].close();"}, {label:window.t("modal.reload", "RELOAD"), action:"window.location.reload(true);"});
+                buttons.push({label:window.t("modal.panic", "PANIC"), close:true}, {label:window.t("modal.reload", "RELOAD"), action:() => window.location.reload(true)});
                 augs.push("tr-clip", "bl-rect", "r-clip");
                 break;
             case "warning":
                 this.classes += " warning";
                 zindex = 1000;
-                buttons.push({label:window.t("modal.ok", "OK"), action:"window.modals['"+this.id+"'].close();"});
+                buttons.push({label:window.t("modal.ok", "OK"), close:true});
                 augs.push("bl-clip", "tr-clip", "r-rect", "b-rect");
                 break;
             case "custom":
                 this.classes += " info custom";
                 zindex = 500;
                 buttons = options.buttons || [];
-                buttons.push({label:window.t("modal.close", "Close"), action:"window.modals['"+this.id+"'].close();"});
+                buttons.push({label:window.t("modal.close", "Close"), close:true});
                 augs.push("tr-clip", "bl-clip");
                 break;
             default:
                 this.classes += " info";
                 zindex = 500;
-                buttons.push({label:window.t("modal.ok", "OK"), action:"window.modals['"+this.id+"'].close();"});
+                buttons.push({label:window.t("modal.ok", "OK"), close:true});
                 augs.push("tr-clip", "bl-clip");
                 break;
         }
@@ -52,8 +52,8 @@ class Modal {
             <h1>${this.title}</h1>
             ${this.type === "custom" ? options.html : "<h5>"+this.message+"</h5>"}
             <div>`;
-            buttons.forEach(b => {
-                DOMstring += `<button onclick="${b.action}">${b.label}</button>`;
+            buttons.forEach((b, index) => {
+                DOMstring += `<button type="button" data-modal-button="${index}">${b.label}</button>`;
             });
         DOMstring += `</div>
         </div>`;
@@ -89,6 +89,24 @@ class Modal {
         let tmp = document.createElement("div");
         tmp.innerHTML = DOMstring;
         let element = tmp.firstChild;
+        element.querySelectorAll("button[data-modal-button]").forEach(button => {
+            const spec = buttons[Number(button.dataset.modalButton)];
+            if (!spec) return;
+            button.addEventListener("click", () => {
+                if (spec.close) {
+                    this.close();
+                    return;
+                }
+                if (typeof spec.action === "function") {
+                    try {
+                        const result = spec.action();
+                        if (result && typeof result.catch === "function") result.catch(error => console.error("[modal] action failed", error));
+                    } catch (error) {
+                        console.error("[modal] action failed", error);
+                    }
+                }
+            });
+        });
 
         element.addEventListener("mousedown", () => {
             this.focus();

@@ -22,6 +22,7 @@ mod win;
 use config::Config;
 use gpu::GpuService;
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -29,10 +30,17 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 use telemetry::TelemetryHub;
 use term::Terminals;
+use tokio::sync::Semaphore;
 
 pub struct Overrides {
     pub theme: Option<String>,
     pub keyboard: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Capability {
+    pub plugin_id: String,
+    pub permissions: HashSet<String>,
 }
 
 pub struct AppState {
@@ -45,6 +53,22 @@ pub struct AppState {
     pub overrides: Mutex<Overrides>,
     pub settings: Mutex<Value>,
     pub conn_seq: AtomicU64,
+    pub capabilities: Mutex<HashMap<String, Capability>>,
+    pub connections: Arc<Semaphore>,
+}
+
+pub const MAX_CONNECTIONS: usize = 32;
+
+pub fn random_token() -> String {
+    use rand::RngCore;
+    let mut bytes = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut bytes);
+    let mut token = String::with_capacity(64);
+    for byte in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(&mut token, "{byte:02x}");
+    }
+    token
 }
 
 pub struct Args {
@@ -76,10 +100,6 @@ fn parse_args() -> Result<Args, String> {
                 port = value.and_then(|v| v.parse().ok()).unwrap_or(0);
                 i += 2;
             }
-            "--token" => {
-                token = value.unwrap_or_default();
-                i += 2;
-            }
             "--data-dir" => {
                 data_dir = value.map(PathBuf::from);
                 i += 2;
@@ -108,8 +128,14 @@ fn parse_args() -> Result<Args, String> {
 
     let data_dir = data_dir.ok_or("--data-dir is required")?;
     let assets_dir = assets_dir.ok_or("--assets-dir is required")?;
-    if token.is_empty() {
-        return Err("--token is required".into());
+    // The auth token is supplied on stdin (never argv, so it is not exposed
+    // through process listings). The parent writes one line and closes stdin.
+    std::io::stdin()
+        .read_line(&mut token)
+        .map_err(|e| format!("could not read token from stdin: {e}"))?;
+    token = token.trim().to_owned();
+    if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("invalid token on stdin (expected 64 hex characters)".into());
     }
     Ok(Args {
         port,
@@ -142,8 +168,10 @@ async fn main() {
 
     let http = reqwest::Client::builder()
         .user_agent("eDEX-UI")
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(120))
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        .expect("HTTP client configuration failed");
     let gpu = GpuService::new();
     gpu.ensure_stream();
 
@@ -167,6 +195,8 @@ async fn main() {
         }),
         settings: Mutex::new(settings),
         conn_seq: AtomicU64::new(1),
+        capabilities: Mutex::new(HashMap::new()),
+        connections: Arc::new(Semaphore::new(MAX_CONNECTIONS)),
     });
 
     if let Some(pid) = args.parent_pid {
@@ -197,8 +227,14 @@ async fn main() {
     loop {
         match listener.accept().await {
             Ok((stream, _peer)) => {
+                let Ok(permit) = state.connections.clone().try_acquire_owned() else {
+                    eprintln!("[edexd] connection limit reached; rejecting connection");
+                    drop(stream);
+                    continue;
+                };
                 let state = state.clone();
                 tokio::spawn(async move {
+                    let _permit = permit;
                     rpc::handle_connection(stream, state).await;
                 });
             }

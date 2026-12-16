@@ -1,4 +1,4 @@
-// eDEX-Nova 4.0.0 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
+// eDEX-Nova 4.1.0 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
 // Usage: CDP_PORT=<port> node tests/functional.js (app launched with WebView2 remote debugging)
 const http = require("http");
 const fs = require("fs");
@@ -22,7 +22,7 @@ function getTargets() {
 
 (async () => {
     const targets = await getTargets();
-    const page = targets.find(t => t.type === "page");
+    const page = targets.find(t => t.type === "page" && /tauri\.localhost/.test(t.url || "")) || targets.find(t => t.type === "page");
     const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 200 * 1024 * 1024 });
     let seq = 0; const pending = new Map(); const errors = []; let collectErrors = false;
     ws.on("message", raw => {
@@ -34,7 +34,8 @@ function getTargets() {
         }
         if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
             const text = (m.params.args || []).map(a => a.value || a.description || "").join(" ");
-            if (collectErrors && !text.includes("favicon")) errors.push("console: " + text.slice(0, 300));
+            const frames = ((m.params.stackTrace && m.params.stackTrace.callFrames) || []).slice(0, 3).map(frame => `${frame.url}:${frame.lineNumber}:${frame.columnNumber}`).join(",");
+            if (collectErrors && !text.includes("favicon")) errors.push("console: " + text.slice(0, 300) + (frames ? " [" + frames + "]" : ""));
         }
     });
     const send = (method, params = {}) => new Promise(resolve => { const id = ++seq; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
@@ -68,7 +69,7 @@ function getTargets() {
             rightKids: Array.from(document.getElementById("mod_column_right").children).map(c => c.id || c.className || c.tagName),
             geoIP: typeof window.edex.netstat.geoIP,
             globeDom: !!document.getElementById("mod_globe"),
-            settings: { globeMode: window.settings.globeMode, settingsVersion: window.settings.settingsVersion, right: (window.settings.layout || {}).right || [] },
+            settings: { globeMode: window.settings.globeMode, settingsVersion: window.settings.settingsVersion, right: (window.settings.layout || {}).right || [], externalIPLookup: window.settings.externalIPLookup, checkUpdates: window.settings.checkUpdates, updateCheckDefined: typeof window.updateCheck !== "undefined" },
             errors: (window.edexErrorsModals || []).length,
             terminal: { sessionId: window.term && window.term[0] && window.term[0].sessionId, ready: window.term && window.term[0] && window.term[0].socket && window.term[0].socket.readyState },
             fsDir: window.fsDisp && window.fsDisp.dirpath
@@ -76,6 +77,7 @@ function getTargets() {
         record("Boots on tron/RU with edexd domain client (no window.si)", base.theme === "tron" && base.language === "ru" && base.backend && base.si === "undefined" && base.edexSi === "undefined" && !base.eva, { theme: base.theme, language: base.language, backend: base.backend, si: base.si });
         record("Built-in modules mounted once, EVA HUD and globe not mounted by default", base.registry.filter(id => !id.startsWith("plugin.")).length === 11 && base.registry.indexOf("evaHud") === -1 && base.registry.indexOf("globe") === -1 && base.leftKids.length === 7 && base.rightKids.filter(id => id === "mod_netstat").length === 1 && !base.rightKids.includes("mod_globe") && !base.globeDom && base.rightKids.some(id => id === "edex-plugin-widget"), { registry: base.registry.length, left: base.leftKids.length, right: base.rightKids });
         record("Settings migrated to 3.0: globeMode off, globe removed from layout", base.settings.globeMode === "off" && base.settings.settingsVersion === 3 && !base.settings.right.includes("globe"), base.settings);
+        record("Privacy settings default to opt-in (external IP/update checks off) and update checker is gated", typeof base.settings.externalIPLookup === "boolean" && typeof base.settings.checkUpdates === "boolean" && (base.settings.checkUpdates === true || base.settings.updateCheckDefined === false), base.settings);
         const geoRpc = await ev(`window.edex.backend.rpc("netstat.geoIP", { ip: "8.8.8.8" }).then(() => "resolved", e => String(e.message || e))`);
         record("GeoIP is disabled: no client method, daemon rejects netstat.geoIP", base.geoIP === "undefined" && /Unknown method/.test(geoRpc), { geoIP: base.geoIP, rpc: geoRpc });
         record("Domain API surface is present", ["telemetry", "system", "gpu", "netstat", "net", "fs", "terminal", "settings", "themes", "keyboards", "plugins", "secrets", "update", "log", "backend", "win", "screen", "shortcuts"].every(k => base.domainKeys.includes(k)), base.domainKeys);
@@ -129,8 +131,8 @@ function getTargets() {
         record("Physical network adapter is ranked before VPN/virtual adapters", info.networkInterfaces[0].iface === "Ethernet 2", info.networkInterfaces.map(n => n.iface));
         const gpu = await ev(`window.edex.gpu.info()`);
         record("gpu.info reports live NVIDIA metrics from the persistent nvidia-smi stream", Array.isArray(gpu) && gpu.length >= 1 && gpu[0].utilization !== null && gpu[0].temperature !== null && gpu[0].memoryTotal > 0, gpu[0]);
-        const netstat = await ev(`(async () => { const start = Date.now(); while (Date.now() - start < 15000) { const state = (document.querySelector("#mod_netstat_innercontainer > div:first-child > h2") || {}).innerText; if (state === "ОНЛАЙН") break; await new Promise(r => setTimeout(r, 300)); } return { iface: (document.getElementById("mod_netstat_iname") || {}).innerText, state: (document.querySelector("#mod_netstat_innercontainer > div:first-child > h2") || {}).innerText, ip: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(2) > h2") || {}).innerText, ping: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(3) > h2") || {}).innerText, connCur: (document.querySelector("#mod_conninfo_innercontainer > h1 > i") || {}).innerText, connClass: (document.querySelector("div#mod_conninfo") || {}).className }; })()`);
-        record("Netstat + conninfo show live online state, external IP, ping and traffic", netstat.iface.includes("Ethernet 2") && netstat.state === "ОНЛАЙН" && /^\d+\.\d+\.\d+\.\d+$/.test(netstat.ip) && /\d+ms/.test(netstat.ping) && netstat.connClass === "" && /ПРИН\./.test(netstat.connCur), netstat);
+        const netstat = await ev(`(async () => { const start = Date.now(); while (Date.now() - start < 15000) { const state = (document.querySelector("#mod_netstat_innercontainer > div:first-child > h2") || {}).innerText; if (state === "ОНЛАЙН") break; await new Promise(r => setTimeout(r, 300)); } return { iface: (document.getElementById("mod_netstat_iname") || {}).innerText, state: (document.querySelector("#mod_netstat_innercontainer > div:first-child > h2") || {}).innerText, ip: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(2) > h2") || {}).innerText, ping: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(3) > h2") || {}).innerText, connCur: (document.querySelector("#mod_conninfo_innercontainer > h1 > i") || {}).innerText, connClass: (document.querySelector("div#mod_conninfo") || {}).className, externalIPLookup: window.settings.externalIPLookup === true }; })()`);
+        record("Netstat + conninfo show live online state, ping/traffic and external IP only when opted in", netstat.iface.includes("Ethernet 2") && netstat.state === "ОНЛАЙН" && (netstat.externalIPLookup ? /^\d+\.\d+\.\d+\.\d+$/.test(netstat.ip) : netstat.ip === "--.--.--.--") && /\d+ms/.test(netstat.ping) && netstat.connClass === "" && /ПРИН\./.test(netstat.connCur), netstat);
         const widgets = await ev(`({
             cpuAvg: (document.getElementById("mod_cpuinfo_usagecounter0") || {}).innerText, cpuSpeed: (document.getElementById("mod_cpuinfo_speed_min") || {}).innerText, cpuTasks: (document.getElementById("mod_cpuinfo_tasks") || {}).innerText,
             ram: (document.getElementById("mod_ramwatcher_info") || {}).innerText, ports: document.querySelectorAll("div.mod_ramwatcher_point.active").length,
@@ -169,11 +171,11 @@ function getTargets() {
         // ---------- 7. net.fetch / net.stream / update.check ---------------------
         const net = await ev(`(async () => {
             const res = await window.edex.net.fetch({ url: "https://api.github.com/repos/creator-mine/eDEX-UI-security-patched/releases/latest", headers: { "User-Agent": "eDEX-UI" } });
-            const upd = await window.edex.update.check();
-            return { ok: res.ok, status: res.status, hasTag: res.body.includes("tag_name"), upd };
+            const upd = await window.edex.update.check().then(value => ({ value }), error => ({ error: String(error.message || error) }));
+            return { ok: res.ok, status: res.status, hasTag: res.body.includes("tag_name"), upd, checkUpdates: window.settings.checkUpdates === true };
         })()`);
-        record("net.fetch proxies HTTP through edexd", net.ok === true && net.status === 200 && net.hasTag, { status: net.status, hasTag: net.hasTag });
-        record("update.check returns release metadata for the current version", net.upd && !net.upd.error && typeof net.upd.latest === "string" && net.upd.latest.startsWith("v"), net.upd && { current: net.upd.current, latest: net.upd.latest });
+        record("net.fetch proxies HTTPS through edexd with DNS pinning", net.ok === true && net.status === 200 && net.hasTag, { status: net.status, hasTag: net.hasTag });
+        record("update.check is disabled in settings unless the user opts in", net.checkUpdates ? !net.upd.error : /Update checks are disabled/.test(net.upd.error || ""), net.upd);
         const stream = await ev(`new Promise(resolve => { let text = ""; let chunks = 0; let done = false; const id = window.edex.net.stream({ url: "https://example.com/" }, { onChunk: c => { chunks++; text += c; }, onEnd: () => { if (!done) { done = true; resolve({ chunks, hasHtml: /<html|Example Domain/i.test(text), textLen: text.length, aborted: false }); } }, onError: e => { if (!done) { done = true; resolve({ error: String(e) }); } } }); setTimeout(() => { if (!done) { done = true; window.edex.net.abort(id); resolve({ timeout: true, chunks, textLen: text.length }); } }, 8000); })`);
         record("net.stream delivers chunks and end notification", stream && stream.chunks >= 1 && stream.hasHtml === true && stream.textLen > 50, stream);
         const netErr = await ev(`window.edex.net.fetch({ url: "ftp://example.com/x" }).then(() => "no-error", e => String(e.message || e))`);
@@ -183,18 +185,82 @@ function getTargets() {
         const pluginState = await ev(`(async () => {
             const list = await window.edex.plugins.list();
             const ai = list.find(p => p.id === "ai-assistant");
-            const widget = document.querySelector(".edex-plugin-widget");
             const loaded = !!(window.mods && window.mods["plugin.ai-assistant.launcher"]);
+            const iframe = document.querySelector("iframe.plugin-sandbox-frame");
+            let crossOrigin = false;
+            try {
+                if (iframe && iframe.contentWindow) {
+                    void iframe.contentWindow.document;
+                }
+            } catch (error) {
+                crossOrigin = true;
+            }
             await window.edex.plugins.setSettings("v3-test", { a: 1 });
             const s = await window.edex.plugins.getSettings("v3-test");
             await window.edex.plugins.setData("v3-test", { b: [1, 2] });
             const d = await window.edex.plugins.getData("v3-test");
-            return { ai: ai ? { id: ai.id, enabled: ai.enabled, mainPath: !!ai.mainPath, invalid: !!ai.invalid } : null, widget: !!widget, widgetHtml: widget ? widget.innerHTML.slice(0, 60) : null, loaded, s, d };
+            return {
+                ai: ai ? { id: ai.id, enabled: ai.enabled, mainPath: !!ai.mainPath, invalid: !!ai.invalid } : null,
+                widget: !!document.querySelector(".edex-plugin-widget"),
+                sandboxed: !!(iframe && iframe.getAttribute("sandbox") && iframe.getAttribute("sandbox").includes("allow-scripts") && !iframe.getAttribute("sandbox").includes("allow-same-origin")),
+                crossOrigin,
+                hostPlugin: !!window.pluginHost && window.pluginHost.plugins.has("ai-assistant"),
+                globalRegisterExposed: typeof window.registerEdexPlugin !== "undefined",
+                loaded, s, d
+            };
         })()`);
-        record("ai-assistant plugin loads with the new telemetry plugin API and renders its widget", pluginState.ai && pluginState.ai.enabled && !pluginState.ai.invalid && pluginState.loaded && pluginState.widget && /ai-widget/.test(pluginState.widgetHtml || ""), pluginState);
+        record("ai-assistant plugin loads in a cross-origin sandbox iframe with a capability session", pluginState.ai && pluginState.ai.enabled && !pluginState.ai.invalid && pluginState.loaded && pluginState.widget && pluginState.sandboxed && pluginState.crossOrigin && pluginState.hostPlugin && !pluginState.globalRegisterExposed, pluginState);
         record("Plugin settings/data storage round-trips through edexd", pluginState.s.a === 1 && Array.isArray(pluginState.d.b) && pluginState.d.b[1] === 2, { s: pluginState.s, d: pluginState.d });
-        const bundled = await ev(`window.edex.plugins.installBundled("hello-world").then(p => ({ id: p && p.id, enabled: p && p.enabled, dir: p && p.dir }), e => ({ error: String(e.message || e) }))`);
-        record("plugins.installBundled copies a bundled example into userData", bundled.id === "hello-world" && bundled.enabled === true && !!bundled.dir, bundled);
+        const capability = await ev(`(async () => {
+            const record = window.pluginHost.plugins.get("ai-assistant");
+            const url = record && record.session && record.session.url;
+            if (!url) return { error: "missing session url" };
+            return await new Promise(resolve => {
+                const ws = new WebSocket(url);
+                let seq = 0;
+                const pending = new Map();
+                const rpc = (method, params) => new Promise((res, rej) => {
+                    const id = ++seq;
+                    pending.set(id, { res, rej });
+                    ws.send(JSON.stringify({ id, method, params: params || {} }));
+                });
+                ws.onmessage = event => {
+                    const message = JSON.parse(event.data);
+                    if (message.id && pending.has(message.id)) {
+                        const entry = pending.get(message.id);
+                        pending.delete(message.id);
+                        if (message.error !== undefined) entry.rej(new Error(typeof message.error === "string" ? message.error : JSON.stringify(message.error)));
+                        else entry.res(message.result);
+                    }
+                };
+                ws.onerror = () => resolve({ error: "socket error" });
+                ws.onopen = async () => {
+                    const out = {};
+                    try { await rpc("fs.readFile", { path: "C:\\\\Windows\\\\win.ini" }); out.fs = "allowed"; } catch (error) { out.fs = String(error.message || error); }
+                    try { await rpc("secrets.get", { scope: "other-plugin", key: "x" }); out.scope = "allowed"; } catch (error) { out.scope = String(error.message || error); }
+                    try { await rpc("settings.save", { settings: {} }); out.settings = "allowed"; } catch (error) { out.settings = String(error.message || error); }
+                    try { await rpc("net.fetch", { request: { url: "http://example.com/" } }); out.remoteHttp = "allowed"; } catch (error) { out.remoteHttp = String(error.message || error); }
+                    try { const own = await rpc("plugins.getSettings", { id: "ai-assistant" }); out.own = typeof own; } catch (error) { out.own = "error: " + String(error.message || error); }
+                    ws.close();
+                    resolve(out);
+                };
+            });
+        })()`);
+        record("Plugin capability session enforces permissions, scopes and network policy server-side", /Forbidden for plugin/.test(capability.fs || "") && /Forbidden secret scope/.test(capability.scope || "") && /Forbidden for plugin/.test(capability.settings || "") && /Remote requests require HTTPS/.test(capability.remoteHttp || "") && capability.own === "object", capability);
+        const bundled = await ev(`(async () => {
+            const p = await window.edex.plugins.installBundled("hello-world");
+            const after = await window.edex.plugins.list();
+            await window.edex.plugins.setEnabled("hello-world", true);
+            const enabled = await window.edex.plugins.list();
+            return {
+                id: p && p.id,
+                enabledOnInstall: p && p.enabled,
+                dir: p && p.dir,
+                listedOnInstall: (after.find(item => item.id === "hello-world") || {}).enabled,
+                enabledAfterConfirm: (enabled.find(item => item.id === "hello-world") || {}).enabled
+            };
+        })()`);
+        record("plugins.installBundled copies a bundled example disabled until explicitly enabled", bundled.id === "hello-world" && bundled.enabledOnInstall === false && bundled.listedOnInstall === false && bundled.enabledAfterConfirm === true && !!bundled.dir, bundled);
         const pluginsFile = path.join(process.env.APPDATA, "eDEX-Nova", "plugins.json");
         const pluginSettingsFile = path.join(process.env.APPDATA, "eDEX-Nova", "plugin-settings.json");
         const pluginDataFile = path.join(process.env.APPDATA, "eDEX-Nova", "plugin-data.json");

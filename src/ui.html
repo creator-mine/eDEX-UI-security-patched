@@ -51,12 +51,9 @@
         <script src="assets/vendor/encom-globe.js"></script>
 
         <!-- CommonJS shim for classic renderer class scripts -->
-        <script>
-            window.module = window.module || { exports: {} };
-            window.exports = window.module.exports;
-        </script>
+        <script src="assets/misc/commonjs-shim.js"></script>
         <script src="assets/misc/file-icons-match.js"></script>
-        <script>window.fileIconsMatcher = window.module.exports;</script>
+        <script src="assets/misc/file-icons-init.js"></script>
 
         <!-- Load main modules classes -->
         <script src="classes/modal.class.js"></script>

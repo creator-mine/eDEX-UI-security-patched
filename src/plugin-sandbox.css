@@ -1,0 +1,65 @@
+/* Stylesheet for the sandboxed plugin iframe (opaque origin). */
+html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    overflow: hidden;
+    color: var(--plugin-text-color, #ddd);
+    font-family: var(--plugin-font-main, "Fira Mono", "Courier New", monospace);
+    pointer-events: auto;
+    box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+.plugin-sandbox-widget {
+    width: 100%;
+    pointer-events: auto;
+}
+body.modal-open {
+    pointer-events: none;
+}
+body.modal-open .plugin-sandbox-widget {
+    position: fixed;
+    left: var(--plugin-widget-left, 0px);
+    top: var(--plugin-widget-top, 0px);
+    width: var(--plugin-widget-width, 0px);
+    z-index: 1;
+    pointer-events: auto;
+}
+body.modal-open .modal_popup {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%);
+    z-index: 10 !important;
+    pointer-events: auto;
+    max-width: 90vw;
+    max-height: 90vh;
+    overflow: auto;
+    box-shadow: 0 0 3vh rgba(0, 0, 0, 0.6);
+}
+.modal_popup {
+    color: var(--plugin-text-color, #ddd);
+    font-family: var(--plugin-font-main, "Fira Mono", "Courier New", monospace);
+    background: var(--color_light_black, #111);
+    border-color: rgb(var(--color_r, 170), var(--color_g, 170), var(--color_b, 170));
+    padding: 2vh;
+    min-width: 38vh;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    cursor: default;
+}
+.modal_popup h1 { width: 100%; font-size: 3vh; margin: 0 0 1.5vh; }
+.modal_popup h5 { font-size: 1.8vh; font-weight: normal; margin: 0 0 1.5vh; }
+.modal_popup > div { display: flex; gap: 1vh; flex-wrap: wrap; }
+.modal_popup button {
+    background: transparent;
+    color: inherit;
+    border: 1px solid rgb(var(--color_r, 170), var(--color_g, 170), var(--color_b, 170));
+    padding: 0.8vh 1.6vh;
+    cursor: pointer;
+    font-family: inherit;
+}
+.modal_popup button:hover {
+    background: rgba(var(--color_r, 170), var(--color_g, 170), var(--color_b, 170), 0.2);
+}

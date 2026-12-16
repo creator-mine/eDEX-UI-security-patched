@@ -29,9 +29,9 @@ Output: `dist/eDEX-Nova-Windows-x64.exe`.
 Before publishing a release, run on the installed build:
 
 ```powershell
-npm run test:shell          # 13 Rust unit tests (migration, placement, protocol, open validation)
+npm run test:shell          # 15 Rust unit tests (src-tauri) + 10 edexd unit tests (cargo test --manifest-path backend/Cargo.toml)
 npm run test:path           # 4 922 comparisons against Node path.win32
-npm run test:e2e            # launches the built exe with WebView2 remote debugging: 32 functional + 28 EVA checks
+npm run test:e2e            # launches the built exe with WebView2 remote debugging: 34 functional + 28 EVA checks
 ```
 
 `tests/run-tests.js` accepts an executable path:
@@ -64,14 +64,14 @@ exe and verify settings, themes, keyboards, fonts, plugins, DPAPI secrets, `cwd`
 ## GitHub release
 
 ```powershell
-gh release create v4.0.0 dist/eDEX-Nova-Windows-x64.exe `
+gh release create v4.1.0 dist/eDEX-Nova-Windows-x64.exe dist/eDEX-Nova-Windows-x64.exe.sha256 `
   --target master `
-  --title "eDEX-Nova 4.0.0 — Tauri/WebView2 shell, Rust edexd backend" `
-  --notes-file docs/RELEASE_NOTES_4.0.0.md
+  --title "eDEX-Nova 4.1.0 — Tauri/WebView2 shell, Rust edexd backend" `
+  --notes-file docs/RELEASE_NOTES_4.1.0.md
 Get-FileHash dist/eDEX-Nova-Windows-x64.exe -Algorithm SHA256
 ```
 
-Update `docs/RELEASE_NOTES_4.0.0.md` with the final SHA256 before publishing. CI
+Update `docs/RELEASE_NOTES_4.1.0.md` with the final SHA256/size before publishing. CI
 (`.github/workflows/build-binaries.yaml`) runs `npm ci`, `npm ci --prefix src` and
 `npm run package:windows` on `windows-latest` with Node 20 and Rust stable, then uploads
 `dist/eDEX-Nova-Windows-x64.exe` as the `eDEX-Nova-Windows-x64` artifact.

@@ -2,6 +2,26 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [4.1.0] - 2026-12-16
+
+### Security
+- Plugins execute in an opaque-origin sandboxed iframe (`allow-scripts allow-modals`, own CSP with no network/frames/workers) behind a postMessage API; parent DOM, `window.edex`, Tauri globals and `window.__EDEX_SHELL__` are unavailable. `edexd` issues per-plugin capability sessions and enforces method permissions, secret/settings/data scopes and plugin-directory-only `fs.*` on the server. Clipboard reading is not exposed to plugins.
+- `edexd` token passed via stdin (removed from argv); WebSocket connections require an allowed `Origin`; missing/foreign origins are rejected.
+- Network proxy policy: HTTPS required for remote hosts, DNS resolution checked against loopback/private/link-local/metadata ranges and pinned, redirects disabled; local HTTP AI providers only via explicit `localNetworkAllowlist`; AI plugin validates Base URL.
+- Strict `script-src` without `'unsafe-inline'` (inline JS handlers/action strings removed); `dangerousDisableAssetCspModification` removed. `style-src 'unsafe-inline'` remains for xterm/inline styles (residual).
+- `open_path` restricted to data-directory files with non-executable extension allowlist; directories open in Explorer only.
+- Incomplete migration targets preserved as `eDEX-Nova.incomplete-<timestamp>` backups; migrated plugins disabled and marked `requiresConfirmation`.
+- New plugins install disabled; atomic temp+rename install with symlink/reparse rejection and file/size/depth limits; secrets store uses mutex + atomic temp/fsync/rename and refuses corrupted stores; AI history moved to DPAPI secrets with one-time plaintext cleanup.
+- Limits: RPC queue/semaphore, 8 MiB file/network/stream limits, WS message/frame limits, bounded connections/watchers/streams/terminals, timeout clamp and plugin-data limit.
+- Privacy: `externalIPLookup` and `checkUpdates` default to `false` with settings UI entries; release build has no DevTools feature, capabilities narrowed to `core:event:default`.
+- CI: pinned actions, SHA-256 checksum + build provenance attestation, dependency audit workflow (`npm audit` root+renderer, `cargo audit` both lockfiles).
+- Tests: functional CDP 34/34, EVA 28/28, backend 10/10, src-tauri 15/15, clippy/fmt clean.
+
+### Known limitations
+- SEC-02 residual: `style-src 'unsafe-inline'` (inline style attributes and xterm dynamic `<style>`).
+- SEC-04: Authenticode signing still requires a code-signing certificate/HSM and CI secret.
+- Workflows not yet executed on GitHub Actions; installer not rebuilt/released for these changes.
+
 ## [4.0.0] - 2026-12-15
 
 ### Changed

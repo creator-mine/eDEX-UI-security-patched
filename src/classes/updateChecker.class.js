@@ -15,6 +15,10 @@ class UpdateChecker {
 
             const current = result.current;
             const latest = result.latest;
+            if (typeof current !== "string" || typeof latest !== "string" || !/^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(latest)) {
+                window.edex.log.send("note", "UpdateChecker: Ignoring invalid release metadata.");
+                return;
+            }
 
             if (latest.slice(1) === current) {
                 window.edex.log.send("info", "UpdateChecker: Running latest version.");
@@ -24,7 +28,9 @@ class UpdateChecker {
                 new Modal({
                     type: "info",
                     title: window.t("update.title", "New version available"),
-                    message: window.t("update.message", "eDEX-Nova <strong>{latest}</strong> is now available.<br/>Head over to <a href=\"#\" onclick=\"window.edex.shell.openExternal('{url}')\">github.com</a> to download the latest version.", { latest, url: result.url })
+                    // `latest` is restricted to [0-9A-Za-z.+-] by the regex above;
+                    // no external URL/markup is interpolated into HTML.
+                    message: window.t("update.message", "eDEX-Nova {latest} is available. Download it from the official GitHub releases page.", { latest })
                 });
                 window.edex.log.send("info", `UpdateChecker: New version ${latest} available.`);
             }

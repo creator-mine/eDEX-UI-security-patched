@@ -16,6 +16,10 @@ const KNOWN_PERMISSIONS: &[&str] = &[
     "gpu",
 ];
 
+const MAX_PLUGIN_FILES: usize = 500;
+const MAX_PLUGIN_BYTES: u64 = 50 * 1024 * 1024;
+const MAX_PLUGIN_DEPTH: usize = 16;
+
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && !id.contains("..")
@@ -84,6 +88,13 @@ fn read_manifest(dir: &Path) -> Result<Value, String> {
     validate_manifest(&manifest)
 }
 
+pub fn manifest_for(cfg: &Config, id: &str) -> Result<Value, String> {
+    if !valid_id(id) {
+        return Err("Invalid plugin id".into());
+    }
+    read_manifest(&cfg.plugins_dir().join(id))
+}
+
 fn read_map(path: &Path) -> Map<String, Value> {
     match read_json(path) {
         Some(Value::Object(map)) => map,
@@ -101,10 +112,10 @@ pub fn list(cfg: &Config) -> Value {
     };
     for entry in entries.flatten() {
         let dir = entry.path();
-        if !dir.is_dir() {
+        let dir_name = entry.file_name().to_string_lossy().to_string();
+        if !dir.is_dir() || dir_name.starts_with('.') || dir_name.starts_with("installing-") {
             continue;
         }
-        let dir_name = entry.file_name().to_string_lossy().to_string();
         match read_manifest(&dir) {
             Ok(manifest) => {
                 let mut obj = manifest.as_object().cloned().unwrap_or_default();
@@ -116,8 +127,8 @@ pub fn list(cfg: &Config) -> Value {
                 let enabled = state
                     .get(&id)
                     .and_then(|v| v.get("enabled"))
-                    .map(|v| v.as_bool().unwrap_or(true))
-                    .unwrap_or(true);
+                    .map(|v| v.as_bool().unwrap_or(false))
+                    .unwrap_or(false);
                 let installed_at = state
                     .get(&id)
                     .and_then(|v| v.get("installedAt"))
@@ -170,6 +181,10 @@ pub fn set_enabled(cfg: &Config, id: &str, enabled: bool) -> Result<Value, Strin
     if !valid_id(id) {
         return Err("Invalid plugin id".into());
     }
+    let dir = cfg.plugins_dir().join(id);
+    if !dir.join("plugin.json").is_file() {
+        return Err("Plugin is not installed".into());
+    }
     let mut state = read_map(&cfg.plugins_state_path());
     let entry = state.entry(id.to_string()).or_insert_with(|| json!({}));
     if let Some(obj) = entry.as_object_mut() {
@@ -194,15 +209,64 @@ pub fn folder(cfg: &Config, id: Option<&str>) -> Result<Value, String> {
     Ok(Value::String(target.to_string_lossy().to_string()))
 }
 
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+fn reject_reparse(meta: &fs::Metadata, path: &Path) -> Result<(), String> {
+    if meta.file_type().is_symlink() {
+        return Err(format!("Plugin links are forbidden: {}", path.display()));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // FILE_ATTRIBUTE_REPARSE_POINT covers junctions and other reparse points.
+        if meta.file_attributes() & 0x400 != 0 {
+            return Err(format!(
+                "Plugin reparse points are forbidden: {}",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+struct CopyBudget {
+    files: usize,
+    bytes: u64,
+}
+
+fn copy_dir_recursive(
+    src: &Path,
+    dst: &Path,
+    depth: usize,
+    budget: &mut CopyBudget,
+) -> Result<(), String> {
+    if depth > MAX_PLUGIN_DEPTH {
+        return Err("Plugin directory is too deep".into());
+    }
+    let root_meta = fs::symlink_metadata(src).map_err(|e| e.to_string())?;
+    reject_reparse(&root_meta, src)?;
+    if !root_meta.is_dir() {
+        return Err("Plugin source is not a directory".into());
+    }
     fs::create_dir_all(dst).map_err(|e| e.to_string())?;
-    for entry in fs::read_dir(src).map_err(|e| e.to_string())?.flatten() {
+    for entry in fs::read_dir(src).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path();
+        let metadata = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+        reject_reparse(&metadata, &path)?;
         let target = dst.join(entry.file_name());
-        if path.is_dir() {
-            copy_dir_recursive(&path, &target)?;
-        } else {
+        if metadata.is_dir() {
+            copy_dir_recursive(&path, &target, depth + 1, budget)?;
+        } else if metadata.is_file() {
+            budget.files = budget.files.saturating_add(1);
+            budget.bytes = budget.bytes.saturating_add(metadata.len());
+            if budget.files > MAX_PLUGIN_FILES {
+                return Err("Plugin has too many files".into());
+            }
+            if budget.bytes > MAX_PLUGIN_BYTES {
+                return Err("Plugin is too large".into());
+            }
             fs::copy(&path, &target).map_err(|e| e.to_string())?;
+        } else {
+            return Err("Unsupported plugin entry".into());
         }
     }
     Ok(())
@@ -219,23 +283,48 @@ fn install_source(cfg: &Config, source: &Path) -> Result<Value, String> {
     fs::create_dir_all(&plugins_dir).map_err(|e| e.to_string())?;
     let destination: PathBuf = plugins_dir.join(&id);
     if destination.exists() {
-        fs::remove_dir_all(&destination).map_err(|e| e.to_string())?;
+        return Err("Plugin is already installed; remove it explicitly before reinstalling".into());
     }
-    copy_dir_recursive(source, &destination)?;
+    let temp = plugins_dir.join(format!(
+        "installing-{}-{}-{}",
+        id,
+        std::process::id(),
+        now_ms()
+    ));
+    if temp.exists() {
+        let _ = fs::remove_dir_all(&temp);
+    }
+    let install_result = (|| -> Result<(), String> {
+        let mut budget = CopyBudget { files: 0, bytes: 0 };
+        copy_dir_recursive(source, &temp, 0, &mut budget)?;
+        // Validate the copied manifest (catches a source changing during copy).
+        let copied_manifest = read_manifest(&temp)?;
+        if copied_manifest.get("id").and_then(Value::as_str) != Some(id.as_str()) {
+            return Err("Plugin manifest changed during install".into());
+        }
+        fs::rename(&temp, &destination).map_err(|e| format!("install plugin: {e}"))
+    })();
+    if let Err(error) = install_result {
+        let _ = fs::remove_dir_all(&temp);
+        return Err(error);
+    }
 
     let mut state = read_map(&cfg.plugins_state_path());
     state.insert(
         id.clone(),
-        json!({ "enabled": true, "installedAt": now_ms() }),
+        json!({ "enabled": false, "installedAt": now_ms() }),
     );
-    write_pretty(&cfg.plugins_state_path(), &Value::Object(state))?;
+    if let Err(error) = write_pretty(&cfg.plugins_state_path(), &Value::Object(state)) {
+        let _ = fs::remove_dir_all(&destination);
+        return Err(error);
+    }
 
     let mut obj = manifest.as_object().cloned().unwrap_or_default();
     obj.insert(
         "dir".into(),
         Value::String(destination.to_string_lossy().to_string()),
     );
-    obj.insert("enabled".into(), Value::Bool(true));
+    obj.insert("enabled".into(), Value::Bool(false));
     let main = obj
         .get("main")
         .and_then(|v| v.as_str())
@@ -286,8 +375,133 @@ pub fn set_map_entry(cfg: &Config, file: PathBuf, id: &str, data: &Value) -> Res
     if !valid_id(id) {
         return Err("Invalid plugin id".into());
     }
+    let serialized = serde_json::to_string(data).map_err(|e| e.to_string())?;
+    if serialized.len() > crate::fsops::MAX_FILE_BYTES {
+        return Err("Plugin data is too large".into());
+    }
     let mut map = read_map(&file);
     map.insert(id.to_string(), data.clone());
     write_pretty(&file, &Value::Object(map))?;
     Ok(Value::Bool(true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "edex-nova-plugin-test-{}-{}-{}",
+            std::process::id(),
+            name,
+            COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_plugin(dir: &Path, id: &str) {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(
+            dir.join("plugin.json"),
+            serde_json::to_string(&json!({
+                "id": id,
+                "name": "Test Plugin",
+                "version": "1.0.0",
+                "main": "main.js",
+                "permissions": ["settings"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(dir.join("main.js"), "registerEdexPlugin(() => {});").unwrap();
+    }
+
+    fn test_cfg(root: &Path) -> Config {
+        Config::new(
+            root.join("data"),
+            root.join("assets"),
+            Some(root.join("examples")),
+            "0.0.0-test".to_string(),
+        )
+    }
+
+    #[test]
+    fn new_install_is_disabled_atomic_and_never_overwrites() {
+        let root = temp_dir("install");
+        let source = temp_dir("source");
+        write_plugin(&source, "sample-plugin");
+        let cfg = test_cfg(&root);
+        fs::create_dir_all(cfg.plugins_dir()).unwrap();
+
+        let installed = install_source(&cfg, &source).unwrap();
+        assert_eq!(installed["enabled"], json!(false));
+        assert_eq!(installed["id"], json!("sample-plugin"));
+        let destination = cfg.plugins_dir().join("sample-plugin");
+        assert!(destination.join("main.js").is_file());
+        let listed = list(&cfg);
+        assert_eq!(listed[0]["enabled"], json!(false));
+        let state = read_map(&cfg.plugins_state_path());
+        assert_eq!(state["sample-plugin"]["enabled"], json!(false));
+        let leftovers: Vec<_> = fs::read_dir(cfg.plugins_dir())
+            .unwrap()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("installing-")
+            })
+            .collect();
+        assert!(leftovers.is_empty());
+
+        // Reinstall over an existing version is refused and keeps the old copy.
+        assert!(install_source(&cfg, &source).is_err());
+        assert!(destination.join("main.js").is_file());
+
+        set_enabled(&cfg, "sample-plugin", true).unwrap();
+        let listed = list(&cfg);
+        assert_eq!(listed[0]["enabled"], json!(true));
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&source);
+    }
+
+    #[test]
+    fn rejects_symlinked_or_junction_entries() {
+        let root = temp_dir("links");
+        let source = temp_dir("link-source");
+        write_plugin(&source, "link-plugin");
+        let outside = temp_dir("outside");
+        fs::write(outside.join("secret.txt"), "secret").unwrap();
+        let link = source.join("linked");
+        #[cfg(windows)]
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&outside)
+            .output()
+            .map(|output| output.status.success())
+            .unwrap_or(false);
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(&outside, &link).is_ok();
+        #[cfg(not(any(windows, unix)))]
+        let made = false;
+        if !made {
+            let _ = fs::remove_dir_all(&root);
+            let _ = fs::remove_dir_all(&source);
+            let _ = fs::remove_dir_all(&outside);
+            return;
+        }
+        let cfg = test_cfg(&root);
+        fs::create_dir_all(cfg.plugins_dir()).unwrap();
+        assert!(install_source(&cfg, &source).is_err());
+        assert!(!cfg.plugins_dir().join("link-plugin").exists());
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&source);
+        let _ = fs::remove_dir_all(&outside);
+    }
 }

@@ -11,8 +11,9 @@
 //     written, then the temp directory is atomically renamed to the target;
 //   * any failure removes only the temp directory and falls back to the legacy
 //     directory for this run (the migration is retried on the next start);
-//   * an incomplete target (no settings.json and no marker) is removed and
-//     rebuilt from the legacy directory.
+//   * an incomplete target (no settings.json and no marker) is renamed to a
+//     timestamped `eDEX-Nova.incomplete-*` backup and never deleted;
+//   * migrated plugin state is disabled and marked as requiring confirmation.
 
 use std::fs;
 use std::io;
@@ -115,16 +116,22 @@ pub fn resolve(appdata: &Path) -> DataDirResolution {
     }
 
     if !legacy.join(SETTINGS_FILE).is_file() {
-        // No legacy profile to migrate. Any incomplete target without settings is
-        // stale (e.g. from an interrupted first start); recreate it cleanly.
+        // No legacy profile to migrate. Preserve any incomplete target in a
+        // timestamped backup instead of deleting possible user files.
+        let mut warning = None;
         if target.exists() {
-            let _ = remove_path(&target);
+            if let Err(error) = backup_incomplete_target(appdata, &target) {
+                warning = Some(format!(
+                    "could not preserve incomplete data dir {}: {error}",
+                    target.display()
+                ));
+            }
         }
         return match fs::create_dir_all(&target) {
             Ok(()) => DataDirResolution {
                 path: target,
                 source: DataDirSource::Fresh,
-                warning: None,
+                warning,
             },
             Err(error) => DataDirResolution {
                 path: legacy,
@@ -134,12 +141,12 @@ pub fn resolve(appdata: &Path) -> DataDirResolution {
         };
     }
 
-    // Incomplete target without settings/marker: remove only that incomplete
-    // target, never the legacy directory, before the atomic rename.
+    // Incomplete target without settings/marker: preserve it as a backup,
+    // never touch the legacy directory, before the atomic rename.
     if target.exists() {
-        if let Err(error) = remove_path(&target) {
+        if let Err(error) = backup_incomplete_target(appdata, &target) {
             let warning = format!(
-                "could not remove incomplete data dir {}: {error}",
+                "could not preserve incomplete data dir {}: {error}",
                 target.display()
             );
             return DataDirResolution {
@@ -225,6 +232,9 @@ fn migrate_legacy(legacy: &Path, target: &Path, temp: &Path) -> Result<(), Strin
     if copied.iter().any(|entry| entry == SETTINGS_FILE) {
         rewrite_settings_paths(&temp.join(SETTINGS_FILE), legacy, target)?;
     }
+    if copied.iter().any(|entry| entry == "plugins.json") {
+        disable_plugins_in_place(&temp.join("plugins.json"))?;
+    }
 
     let marker = json!({
         "from": legacy.to_string_lossy(),
@@ -240,6 +250,53 @@ fn migrate_legacy(legacy: &Path, target: &Path, temp: &Path) -> Result<(), Strin
     fs::rename(temp, target)
         .map_err(|e| format!("rename {} -> {}: {e}", temp.display(), target.display()))?;
     Ok(())
+}
+
+fn backup_incomplete_target(appdata: &Path, target: &Path) -> Result<PathBuf, String> {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    let mut backup = appdata.join(format!("{TARGET_DIR_NAME}.incomplete-{stamp}"));
+    let mut suffix = 1u32;
+    while backup.exists() {
+        backup = appdata.join(format!("{TARGET_DIR_NAME}.incomplete-{stamp}-{suffix}"));
+        suffix += 1;
+    }
+    fs::rename(target, &backup).map_err(|error| {
+        format!(
+            "rename {} -> {}: {error}",
+            target.display(),
+            backup.display()
+        )
+    })?;
+    Ok(backup)
+}
+
+fn disable_plugins_in_place(file: &Path) -> Result<(), String> {
+    let text = match fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("read {}: {error}", file.display())),
+    };
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        // Malformed state is treated as empty and disabled by default in edexd.
+        return Ok(());
+    };
+    let Some(map) = value.as_object_mut() else {
+        return Ok(());
+    };
+    for entry in map.values_mut() {
+        if let Some(obj) = entry.as_object_mut() {
+            obj.insert("enabled".into(), json!(false));
+            obj.insert("requiresConfirmation".into(), json!(true));
+        } else {
+            *entry = json!({ "enabled": false, "requiresConfirmation": true });
+        }
+    }
+    let bytes = serde_json::to_vec_pretty(&value)
+        .map_err(|error| format!("serialize {}: {error}", file.display()))?;
+    fs::write(file, bytes).map_err(|error| format!("write {}: {error}", file.display()))
 }
 
 fn rewrite_settings_paths(file: &Path, legacy: &Path, target: &Path) -> Result<(), String> {
@@ -405,6 +462,10 @@ mod tests {
         write(&legacy.join("keyboards/ru-RU.json"), "{\"layout\":\"ru\"}");
         write(&legacy.join("fonts/fira_code.woff2"), "font-bytes");
         write(&legacy.join("plugins/ai-assistant/main.js"), "// plugin");
+        write(
+            &legacy.join("plugins.json"),
+            "{\"ai-assistant\":{\"enabled\":true,\"installedAt\":1}}",
+        );
         write(&legacy.join("Cache/data_0"), "cache");
         write(&legacy.join("Code Cache/js/index"), "cache");
         write(&legacy.join("Local Storage/leveldb/000001.log"), "ls");
@@ -462,6 +523,16 @@ mod tests {
             ))
             .exists());
 
+        let migrated_plugins: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(target.join("plugins.json")).unwrap())
+                .unwrap();
+        assert_eq!(migrated_plugins["ai-assistant"]["enabled"], false);
+        assert_eq!(
+            migrated_plugins["ai-assistant"]["requiresConfirmation"],
+            true
+        );
+        assert_eq!(migrated_plugins["ai-assistant"]["installedAt"], 1);
+
         let marker: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(target.join(MARKER_FILE)).unwrap()).unwrap();
         assert_eq!(marker["appVersion"], env!("CARGO_PKG_VERSION"));
@@ -511,6 +582,44 @@ mod tests {
         assert_eq!(resolution.source, DataDirSource::Migrated);
         assert!(!target.join("stale.txt").exists());
         assert!(target.join("settings.json").is_file());
+        let backups: Vec<_> = fs::read_dir(&appdata)
+            .unwrap()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("eDEX-Nova.incomplete-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert!(backups[0].path().join("stale.txt").is_file());
+        let _ = fs::remove_dir_all(&appdata);
+    }
+
+    #[test]
+    fn incomplete_target_without_legacy_is_preserved_in_backup() {
+        let appdata = test_appdata("incomplete-fresh");
+        let target = appdata.join(TARGET_DIR_NAME);
+        write(&target.join("user-note.txt"), "important user file");
+        let resolution = resolve(&appdata);
+        assert_eq!(resolution.source, DataDirSource::Fresh);
+        assert!(resolution.path.join("user-note.txt").exists() == false);
+        let backups: Vec<_> = fs::read_dir(&appdata)
+            .unwrap()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("eDEX-Nova.incomplete-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(
+            fs::read_to_string(backups[0].path().join("user-note.txt")).unwrap(),
+            "important user file"
+        );
         let _ = fs::remove_dir_all(&appdata);
     }
 

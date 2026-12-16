@@ -38,12 +38,31 @@ fn stat_to_json(meta: &Metadata, is_symlink: bool) -> Value {
     })
 }
 
+pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
+
 pub async fn read_file(path: &str) -> Result<Value, String> {
-    let bytes = tokio::fs::read(path).await.map_err(|e| e.to_string())?;
+    use tokio::io::AsyncReadExt;
+    let file = tokio::fs::File::open(path)
+        .await
+        .map_err(|e| e.to_string())?;
+    if !file.metadata().await.map_err(|e| e.to_string())?.is_file() {
+        return Err("Not a regular file".into());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_FILE_BYTES {
+        return Err("File too large".into());
+    }
     Ok(Value::String(String::from_utf8_lossy(&bytes).to_string()))
 }
 
 pub async fn write_file(path: &str, data: &str) -> Result<Value, String> {
+    if data.len() > MAX_FILE_BYTES {
+        return Err("File too large".into());
+    }
     tokio::fs::write(path, data.as_bytes())
         .await
         .map_err(|e| e.to_string())?;

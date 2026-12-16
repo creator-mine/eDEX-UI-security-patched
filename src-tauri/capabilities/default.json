@@ -3,5 +3,5 @@
     "identifier": "default",
     "description": "Core permissions for the eDEX-Nova main window (shell APIs are custom Rust commands).",
     "windows": ["main"],
-    "permissions": ["core:default"]
+    "permissions": ["core:event:default"]
 }

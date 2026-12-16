@@ -86,6 +86,9 @@ pub struct Terminals {
     next_id: Arc<AtomicU64>,
 }
 
+/// Maximum number of concurrent ConPTY sessions.
+const MAX_TERMINAL_SESSIONS: usize = 16;
+
 fn split_args(args: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
@@ -144,6 +147,9 @@ impl Terminals {
                     return Ok(existing);
                 }
             }
+        }
+        if self.map.lock().unwrap().len() >= MAX_TERMINAL_SESSIONS {
+            return Err("Too many terminal sessions".into());
         }
 
         let pty_system = native_pty_system();

@@ -1,6 +1,6 @@
 [package]
 name = "edex-nova"
-version = "4.0.0"
+version = "4.1.0"
 description = "eDEX-Nova — Tauri 2 / WebView2 shell for the Rust edexd backend"
 edition = "2021"
 license = "GPL-3.0"
@@ -12,8 +12,14 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# DevTools support is opt-in (debugging builds only), never part of the
+# default/release build: `cargo build --features devtools`.
+default = []
+devtools = ["tauri/devtools"]
+
 [dependencies]
-tauri = { version = "2", features = ["protocol-asset", "devtools"] }
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }

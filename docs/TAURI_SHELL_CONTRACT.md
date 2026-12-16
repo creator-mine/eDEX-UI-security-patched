@@ -47,7 +47,7 @@ bootstrap data comes from an `initialization_script` that injects
 | `win` | `setSize(width, height)` | IPC send | `invoke("shell_win_set_size")` (physical px) | Fire-and-forget |
 | `win` | `getBounds()` | **Sync** `{x,y,width,height}` | `invoke("shell_win_get_bounds")` (physical px) | **Promise → must await when used** |
 | `win` | `setBounds(bounds)` | IPC send | `invoke("shell_win_set_bounds")` | Fire-and-forget |
-| `win` | `toggleDevTools()` | IPC send | `invoke("shell_win_toggle_devtools")` | Fire-and-forget |
+| `win` | `toggleDevTools()` | IPC send | `invoke("shell_win_toggle_devtools")`; no-op in release because `devtools` feature is opt-in (`--features devtools`) | Fire-and-forget |
 | `win` | `setVisualZoomLevelLimits(min, max)` | Sync `webFrame` call | No-op / `zoom_hotkeys_enabled(false)` at window build; adapter keeps sync signature | Sync |
 | `win` | `on(event, cb)` / `off(id)` | Subscribe to IPC event channel | `listen("edex:win-event", …)` filtered by `event.type`; payload `{type, size, bounds, isFullScreen, isMaximized}`; returns numeric sub id | Sync registration |
 | `screen` | `getAllDisplays()` | **Sync** `[{id,bounds,workArea,size,scaleFactor,rotation}]` | `invoke("shell_get_displays")`; same normalized fields (physical px) | **Promise → must await** |
@@ -145,6 +145,18 @@ Two required Tauri 2 settings discovered in Phase 0:
   which the existing renderer requires); the production UI was verified with
   zero CSP violations. A future cleanup could replace inline handlers and drop
   `'unsafe-inline'` from `script-src`.
+
+### Phase 8 update (2026-12-16)
+
+The renderer now loads with `script-src 'self' http://tauri.localhost
+http://asset.localhost http://edex.localhost` (no `'unsafe-inline'`),
+`dangerousDisableAssetCspModification` removed, and `object-src 'none'; base-uri 'self';
+frame-src 'self' http://tauri.localhost` added. `style-src` still needs `'unsafe-inline'`
+for inline style attributes and xterm's dynamic `<style>` element (residual). The shell
+bootstrap initialization script is wrapped in `if (window.top === window)` so sandboxed
+plugin iframes never receive `__EDEX_SHELL__`/ws token; plugin iframes have their own CSP
+(`connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`). `edexd` receives its token
+via stdin instead of argv.
 
 The asset protocol must be enabled at compile time
 (`tauri = { features = ["protocol-asset"] }`) and its runtime scope is

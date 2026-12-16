@@ -89,3 +89,62 @@ v4.0.0; findings marked fixed were re-tested on the rebuilt installer.
 - `.github/workflows/build-binaries.yaml` was updated for Tauri/Node 20/Rust and the
   `--omit=optional` renderer install, but was not executed on GitHub Actions during this
   local release run.
+
+## Phase 8 — external audit remediation (4.1.0, 16.12.2026)
+
+Second-round findings `SEC-01..SEC-27` from `eDEX_Nova_security_audit_RU.docx` were
+re-verified against 4.0.0 (`acff66f`) and fixed in 4.1.0 (see `TODO.md` and
+`SECURITY.md`):
+
+- **Plugins:** sandboxed opaque-origin iframes (`sandbox="allow-scripts allow-modals"`,
+  own CSP `connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`), postMessage API,
+  no parent DOM/`window.edex`/Tauri IPC/`__EDEX_SHELL__` access; per-plugin `edexd`
+  capability session enforces permissions, scopes secrets/settings/data to the plugin id
+  and confines `fs.*` to the plugin directory; clipboard read not exposed. New/migrated
+  plugins disabled by default; installs use temp+rename, symlink/reparse rejection and size
+  limits.
+- **Transport/network:** token via stdin (not argv), WebSocket Origin allowlist (missing/
+  foreign rejected; native `rpc_once` sends the allowed origin), HTTPS-only remote HTTP
+  policy with DNS validation/pinning of private/loopback/link-local/metadata ranges,
+  redirects disabled, explicit local AI allowlist; update check release metadata sanitized
+  and rendered as plain validated text; external-IP lookup and update checks are opt-in
+  settings with RU/EN settings UI entries.
+- **CSP/UI:** inline JS handlers/action strings removed, `ui.html` inline scripts moved to
+  files, `script-src` has no `'unsafe-inline'`, `dangerousDisableAssetCspModification`
+  removed. `style-src 'unsafe-inline'` remains for inline style attributes and xterm's
+  dynamic `<style>` (residual).
+- **Data/files/secrets:** incomplete migration targets preserved as backup and migrated
+  plugins disabled; `open_path` data-dir + non-executable extension allowlist; `edex://`
+  restricted CORS/Origin + 16 MiB limit + regular-file check; secrets under process mutex
+  with atomic temp+fsync+rename and corrupt-store refusal; AI history moved to DPAPI secrets
+  with one-time plaintext cleanup.
+- **Resources/CI/supply chain:** bounded RPC queue/semaphore/files/network streams/WS
+  frames/connections/watchers/terminals; Tauri `devtools` feature opt-in only (release has
+  no DevTools), capabilities narrowed to `core:event:default`; SHA-256 checksums and GitHub
+  build provenance attestation added to the pinned build workflow; dependency audit workflow
+  added (`npm audit` root + renderer `--omit=optional`, `cargo audit 0.23.0` for both
+  lockfiles).
+
+### Verification (16.12.2026, isolated profile copy)
+
+| Check | Result |
+|---|---|
+| `cargo test --manifest-path backend/Cargo.toml` | 10/10 pass |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | 15/15 pass |
+| `cargo clippy -- -D warnings` (backend, src-tauri) | pass |
+| `cargo fmt --check` (backend, src-tauri) | pass |
+| `node --check` all JS | pass |
+| `node scripts/test-path-win32.js` | 4922/4922 |
+| Functional CDP suite (`tests/functional.js`) | **34/34 pass** |
+| Evangelion CDP suite (`tests/eva.js`) | **28/28 pass** |
+| Manual sandbox CDP probe | `__EDEX_SHELL__`/`__TAURI__` absent, parent DOM/localStorage blocked, Tauri IPC not executed, AI chat opens/closes in iframe |
+
+### Remaining / blocked
+
+- **SEC-04:** Authenticode signing is not configured (requires a code-signing
+  certificate/HSM and CI secret); checksums + provenance attestation are prepared.
+- **SEC-02 residual:** `style-src 'unsafe-inline'` due to inline style attributes and
+  xterm's dynamic `<style>`; move to nonces/hashes in a follow-up.
+- GitHub Actions workflows were updated/pinned but not executed on GitHub. The installer was
+  rebuilt, verified and released as `v4.1.0` (SHA256
+  `C01459CBEADA40A9A6F3748DF9E7BCB1893718086C09C25C60F2D34C1EB24566`, 11,401,226 bytes).

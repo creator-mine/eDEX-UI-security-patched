@@ -170,7 +170,7 @@
     "fuzzy.placeholder": "Поиск файла в текущей папке...",
     "fuzzy.select": "Выбрать",
     "update.title": "Доступна новая версия",
-    "update.message": "eDEX-Nova <strong>{latest}</strong> уже доступна.<br/>Скачайте новую версию на <a href=\"#\" onclick=\"window.edex.shell.openExternal('{url}')\">github.com</a>.",
+    "update.message": "eDEX-Nova {latest} доступна. Скачайте её на официальной странице релизов GitHub.",
     "panel.label": "ПАНЕЛЬ",
     "panel.system": "СИСТЕМА",
     "panel.network": "СЕТЬ",
@@ -355,5 +355,15 @@
     "themeEditor.field.evaTokens.gridStrong": "Яркая сетка (rgba)",
     "themeEditor.field.evaTokens.glow": "Свечение рамок (box-shadow, none — выкл.)",
     "themeEditor.field.evaTokens.alertGlow": "Свечение тревоги (box-shadow, none — выкл.)",
-    "themeEditor.field.evaTokens.textGlow": "Свечение текста (text-shadow, none — выкл.)"
+    "themeEditor.field.evaTokens.textGlow": "Свечение текста (text-shadow, none — выкл.)",
+    "settings.externalIPLookup.label": "Внешний IP",
+    "settings.externalIPLookup.description": "Разрешить запрос к myexternalip.com для показа публичного IPv4 (по умолчанию выключено)",
+    "settings.checkUpdates.label": "Проверка обновлений",
+    "settings.checkUpdates.description": "Проверять новые версии на GitHub при запуске (по умолчанию выключено)",
+    "settings.localNetworkAllowlist.label": "Локальные провайдеры",
+    "settings.localNetworkAllowlist.description": "Разрешённые origins локальных AI-провайдеров через запятую (например http://localhost:11434)",
+    "plugins.disabledHint": "Новые плагины устанавливаются выключенными. Включайте только полностью доверенные плагины: они выполняются в изолированной песочнице и могут использовать указанные права.",
+    "plugins.requiresConfirmation": "требует подтверждения",
+    "ai.invalidBaseUrl": "Некорректный Base URL (допустимы только http:// и https:// без логина/пароля).",
+    "ai.httpsRequired": "Для удалённых провайдеров требуется HTTPS; HTTP разрешён только для localhost/127.0.0.1/[::1]."
 }

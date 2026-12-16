@@ -27,6 +27,11 @@ class CommandPalette {
 
         this.input.addEventListener("input", () => this.render());
         this.input.addEventListener("keydown", event => this.keydown(event));
+        this.results.addEventListener("click", event => {
+            const item = event.target.closest("li[data-command-index]");
+            if (!item) return;
+            this.run(Number(item.dataset.commandIndex));
+        });
         this.render();
 
         setTimeout(() => this.input.focus(), 50);
@@ -82,7 +87,7 @@ class CommandPalette {
 
         this.results.innerHTML = this.filtered.length === 0
             ? `<li>${window.t("palette.noCommands", "No commands")}</li>`
-            : this.filtered.map((command, index) => `<li class="${index === 0 ? "selected" : ""}" onclick="window.commandPalette.run(${index})">${window._escapeHtml(command.name)}</li>`).join("");
+            : this.filtered.map((command, index) => `<li class="${index === 0 ? "selected" : ""}" data-command-index="${index}">${window._escapeHtml(command.name)}</li>`).join("");
     }
 
     keydown(event) {

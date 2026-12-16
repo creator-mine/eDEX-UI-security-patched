@@ -116,6 +116,11 @@ impl Config {
             "experimentalGlobeFeatures": false,
             "experimentalFeatures": false,
             "performanceMode": false,
+            // Privacy: external lookups and update checks are explicit opt-ins.
+            "externalIPLookup": false,
+            "checkUpdates": false,
+            // Explicit allowlist for local AI providers (HTTP loopback presets).
+            "localNetworkAllowlist": crate::net::DEFAULT_LOCAL_ALLOWLIST,
             // The network globe is opt-in in 3.0: disabled by default, no GeoIP lookups.
             // NOTE: no "settingsVersion" here on purpose — its absence marks pre-3.0
             // settings files so sanitize_settings() can run the one-time migration.
@@ -372,11 +377,34 @@ pub fn read_json_dir(dir: &Path) -> Map<String, Value> {
 }
 
 pub fn write_pretty(path: &Path, value: &Value) -> Result<(), String> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
-    fs::write(path, format!("{text}\n")).map_err(|e| e.to_string())
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .ok_or_else(|| "invalid config path".to_string())?;
+    let temp = path.with_file_name(format!(
+        "{file_name}.tmp-{}-{}",
+        std::process::id(),
+        TEMP_SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let result = (|| -> Result<(), std::io::Error> {
+        let mut file = fs::File::create(&temp)?;
+        file.write_all(format!("{text}\n").as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, path)
+    })();
+    if let Err(error) = result {
+        let _ = fs::remove_file(&temp);
+        return Err(error.to_string());
+    }
+    Ok(())
 }
 
 pub fn valid_name(name: &str) -> bool {

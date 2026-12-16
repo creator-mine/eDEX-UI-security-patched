@@ -1,7 +1,7 @@
 {
     "name": "edex-nova",
     "productName": "eDEX-Nova",
-    "version": "4.0.0",
+    "version": "4.1.0",
     "description": "eDEX-Nova — a science fiction desktop: Tauri 2 / WebView2 shell with a Rust edexd backend. Fork of eDEX-UI by Gabriel Saillard.",
     "keywords": [
         "desktop",

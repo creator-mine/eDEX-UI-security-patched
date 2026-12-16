@@ -18,7 +18,7 @@ class FuzzyFinder {
                     <li></li>
                 </ul>`,
             buttons: [
-                {label: window.t("fuzzy.select", "Select"), action: "window.activeFuzzyFinder.submit()"}
+                {label: window.t("fuzzy.select", "Select"), action: () => { if (window.activeFuzzyFinder) window.activeFuzzyFinder.submit(); }}
             ]
         }, () => {
             delete window.activeFuzzyFinder;
@@ -28,6 +28,12 @@ class FuzzyFinder {
         
         this.input = document.getElementById("fuzzyFinder");
         this.results = document.getElementById("fuzzyFinder-results");
+        this.results.addEventListener("click", event => {
+            const item = event.target.closest("li[data-fuzzy-index]");
+            if (!item) return;
+            document.querySelectorAll("li.fuzzyFinderMatchSelected").forEach(element => element.removeAttribute("class"));
+            item.setAttribute("class", "fuzzyFinderMatchSelected");
+        });
         
         this.input.addEventListener('input', e => {
             if ((e.inputType && e.inputType.startsWith("delete")) || (e.detail && e.detail.startsWith("delete"))) {
@@ -107,7 +113,7 @@ class FuzzyFinder {
          }
          let html = "";
          results.forEach((file, i) => {
-             html += `<li id="fuzzyFinderMatch-${i}" class="${(i === 0) ? 'fuzzyFinderMatchSelected' : ''}" onclick="document.querySelector('li.fuzzyFinderMatchSelected').removeAttribute('class');document.getElementById('fuzzyFinderMatch-${i}').setAttribute('class', 'fuzzyFinderMatchSelected')">${file.name}</li>`;
+             html += `<li id="fuzzyFinderMatch-${i}" class="${(i === 0) ? 'fuzzyFinderMatchSelected' : ''}" data-fuzzy-index="${i}">${file.name}</li>`;
         });
         if (results.length !== 5) {
             for (let i = results.length; i < 5; i++) {

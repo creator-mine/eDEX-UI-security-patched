@@ -111,10 +111,17 @@ pub fn shell_win_set_bounds(window: WebviewWindow, bounds: BoundsArg) -> Result<
 
 #[tauri::command]
 pub fn shell_win_toggle_devtools(window: WebviewWindow) {
-    if window.is_devtools_open() {
-        window.close_devtools();
-    } else {
-        window.open_devtools();
+    #[cfg(feature = "devtools")]
+    {
+        if window.is_devtools_open() {
+            window.close_devtools();
+        } else {
+            window.open_devtools();
+        }
+    }
+    #[cfg(not(feature = "devtools"))]
+    {
+        let _ = window;
     }
 }
 

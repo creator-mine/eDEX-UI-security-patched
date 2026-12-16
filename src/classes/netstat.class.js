@@ -103,7 +103,7 @@ class Netstat {
         this._lastPingAt = now;
 
         try {
-            if (this.runsBeforeGeoIPUpdate === 0 && this.lastconn.finished) {
+            if (window.settings.externalIPLookup === true && this.runsBeforeGeoIPUpdate === 0 && this.lastconn.finished) {
                 this.lastconn = { finished: false };
                 window.edex.netstat.externalIP(n.ip4).then(ip => {
                     if (!ip) return;

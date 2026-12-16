@@ -7,16 +7,21 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
@@ -25,7 +30,7 @@ jobs:
             src/package-lock.json
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Install build tooling (root)
         run: npm ci
@@ -34,12 +39,27 @@ jobs:
         # --omit=optional skips pdfjs-dist's Node-only optional `canvas` dependency.
         run: npm ci --prefix src --omit=optional
 
-      - name: Build Windows installer (eDEX-Nova 4.0.0)
+      - name: Build Windows installer (eDEX-Nova 4.1.0)
         run: npm run package:windows
 
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist/eDEX-Nova-Windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  eDEX-Nova-Windows-x64.exe" | Set-Content dist/eDEX-Nova-Windows-x64.exe.sha256 -Encoding ascii
+          Write-Output "SHA256=$hash"
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/eDEX-Nova-Windows-x64.exe
+
+      - name: Upload installer and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: eDEX-Nova-Windows-x64
-          path: dist/eDEX-Nova-Windows-x64.exe
+          path: |
+            dist/eDEX-Nova-Windows-x64.exe
+            dist/eDEX-Nova-Windows-x64.exe.sha256
           if-no-files-found: error

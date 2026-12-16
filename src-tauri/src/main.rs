@@ -233,8 +233,11 @@ fn main() {
                 &daemon.ws_url,
             )
             .map_err(boxed_error)?;
+            // WebView2 injects initialization scripts into every frame on Windows,
+            // so expose the shell bootstrap (including the backend URL/token) only
+            // to the top-level window; sandboxed plugin iframes get no secrets.
             let init_script = format!(
-                "window.__EDEX_SHELL__ = {};",
+                "if (window.top === window) {{ window.__EDEX_SHELL__ = {}; }}",
                 serde_json::to_string(&shell_bootstrap).map_err(|e| boxed_error(e.to_string()))?
             );
 
