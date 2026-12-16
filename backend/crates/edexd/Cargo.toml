@@ -1,6 +1,6 @@
 ﻿[package]
 name = "edexd"
-version = "4.1.0"
+version = "4.1.1"
 edition = "2021"
 license = "GPL-3.0"
 description = "eDEX-Nova backend daemon: telemetry, terminals, filesystem, configuration, network and secrets"

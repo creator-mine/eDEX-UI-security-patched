@@ -39,7 +39,7 @@ jobs:
         # --omit=optional skips pdfjs-dist's Node-only optional `canvas` dependency.
         run: npm ci --prefix src --omit=optional
 
-      - name: Build Windows installer (eDEX-Nova 4.1.0)
+      - name: Build Windows installer (eDEX-Nova 4.1.1)
         run: npm run package:windows
 
       - name: Generate SHA-256 checksum

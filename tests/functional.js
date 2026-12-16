@@ -1,4 +1,4 @@
-// eDEX-Nova 4.1.0 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
+// eDEX-Nova 4.1.1 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
 // Usage: CDP_PORT=<port> node tests/functional.js (app launched with WebView2 remote debugging)
 const http = require("http");
 const fs = require("fs");

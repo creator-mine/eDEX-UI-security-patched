@@ -1,6 +1,16 @@
-# TODO — eDEX-Nova 4.1.0 (отказ от Electron в пользу Tauri 2 / WebView2; Phase 8 — усиление безопасности)
+# TODO — eDEX-Nova 4.1.1 (отказ от Electron в пользу Tauri 2 / WebView2; Phase 8 — усиление безопасности)
 
-Статус: **v4.1.0 собран, проверен и опубликован** (см. `docs/RELEASE_NOTES_4.1.0.md`, `docs/AUDIT_4.0.0.md`, https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v4.1.0). Предыдущий релиз v4.0.0 опубликован 15.12.2026.
+Статус: **v4.1.1 подготовлен, собран, проверен; релиз публикуется** (см. `docs/RELEASE_NOTES_4.1.1.md`, `docs/RELEASE_NOTES_4.1.0.md`, `docs/AUDIT_4.0.0.md`). Предыдущий релиз v4.1.0 опубликован 16.12.2026: https://github.com/creator-mine/eDEX-UI-security-patched/releases/tag/v4.1.0
+
+## Релиз 4.1.1 (16.12.2026, патч-фикс)
+
+- [x] Перенесены три исправления из `eDEX-Nova-4.1.0-Fixed-Source.zip`: корректное SemVer-сравнение в `UpdateChecker` (`compareVersions`, BigInt, prerelease); восстановлена закрывающая `}` в `src/assets/kb_layouts/en-WORKMAN.json` (все 20 раскладок валидны); `scripts/prebuild-web.js` переписывает путь `node_modules/` → `vendor-runtime/` в `plugin-sandbox.html` (в staged-сборке загружается `vendor-runtime/augmented-ui/augmented-ui.css`).
+- [x] Добавлен регрессионный тест `scripts/test-release-ui.js` (команда `npm run test:release-ui`, `-- --staged` для проверки staged CSS): layouts, 14 SemVer-кейсов, sandbox CSS — **3/3 pass**.
+- [x] Версии подняты до **4.1.1**: `package.json`, `src/package.json`, lock-файлы, `backend` crates, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `backend/Cargo.lock`, `src-tauri/tauri.conf.json`; обновлены `CHANGELOG.md`, `README.md`, `docs/RELEASE_NOTES_4.1.1.md`, `docs/RELEASE.md`, `docs/ARCHITECTURE.md`, workflow-имя.
+- [x] Проверка 4.1.1: `node scripts/test-release-ui.js --staged` 3/3; `test-path-win32` 4922/4922; `node --check` всех JS — pass; `cargo test` backend 10/10, src-tauri 15/15; `cargo clippy -- -D warnings` и `cargo fmt --check` — pass; functional CDP **34/34**, EVA CDP **28/28**; `npm audit` root/renderer 0; `cargo audit` backend 0, src-tauri 0 уязвимостей (3 `unmaintained` предупреждения).
+- [x] Собран установщик `dist/eDEX-Nova-Windows-x64.exe`: 11 399 266 байт, SHA256 `5A677FCE986D070AC5FD2A0AD1384BBFF59645EEB1E61827DF25E7CE1BB74ECF`; checksum-файл `dist/eDEX-Nova-Windows-x64.exe.sha256`; версия файла/продукта 4.1.1.
+- [ ] Коммит `develop`/`master`, push `origin`, `gh release create v4.1.1` с установщиком и checksum, проверка digest ассета; обновить статус релиза.
+- [ ] Установить 4.1.1 поверх 4.1.0 и проверить установленную сборку с изолированной копией профиля.
 
 ## Релиз 4.1.0 (16.12.2026)
 
@@ -14,7 +24,7 @@
 
 ## Зафиксированные решения
 
-- Продукт: **eDEX-Nova**, версия **4.1.0**.
+- Продукт: **eDEX-Nova**, версия **4.1.1**.
 - Оболочка: **Tauri 2 + WebView2**, Windows-first. Бэкенд остаётся отдельным Rust-сайдкаром **`edexd`** (протокол, `window.edex`, плагины, темы, EVA, RU-локализация, Alt+Shift не переписаны).
 - Имена: `productName: "eDEX-Nova"`, exe `eDEX-Nova.exe`, установщик `dist/eDEX-Nova-Windows-x64.exe`, ярлык `eDEX-Nova.lnk`, Tauri `identifier: "com.creatormine.edex-nova"`, Rust-пакет шелла `edex-nova`.
 - Каталог данных: **`%APPDATA%\eDEX-Nova`** с однократной атомарной миграцией из `%APPDATA%\eDEX-UI` (старый каталог не изменяется и не удаляется).

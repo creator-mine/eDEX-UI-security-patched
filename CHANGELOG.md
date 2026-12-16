@@ -2,6 +2,14 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [4.1.1] - 2026-12-16
+
+### Fixed
+- `UpdateChecker` now compares SemVer major/minor/patch fields and prerelease identifiers correctly (no false update notice for `v4.0.10` on 4.1.0, notices for `4.9.10` → `v5.0.0`, correct prerelease ordering).
+- Restored the missing closing brace in `src/assets/kb_layouts/en-WORKMAN.json`; all bundled keyboard layouts parse.
+- `scripts/prebuild-web.js` now rewrites `node_modules/` → `vendor-runtime/` in `plugin-sandbox.html`, fixing the sandbox iframe's `augmented-ui.css` path in packaged builds.
+- Added `scripts/test-release-ui.js` (`npm run test:release-ui`) with regression tests for layouts, update-checker version ordering and staged sandbox CSS.
+
 ## [4.1.0] - 2026-12-16
 
 ### Security

@@ -1,4 +1,4 @@
-// eDEX-Nova 4.1.0 Evangelion mode suite: EVA themes, evaTokens, theme editor, cleanup.
+// eDEX-Nova 4.1.1 Evangelion mode suite: EVA themes, evaTokens, theme editor, cleanup.
 // Usage: CDP_PORT=<port> node tests/eva.js (leaves the app on theme tron with overrides cleared).
 const http = require("http");
 const path = require("path");

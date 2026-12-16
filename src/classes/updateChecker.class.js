@@ -20,15 +20,20 @@ class UpdateChecker {
                 return;
             }
 
-            if (latest.slice(1) === current) {
+            const order = UpdateChecker.compareVersions(latest.slice(1), current);
+            if (order === null) {
+                window.edex.log.send("note", "UpdateChecker: Unsupported version format.");
+                return;
+            }
+            if (order === 0) {
                 window.edex.log.send("info", "UpdateChecker: Running latest version.");
-            } else if (Number(latest.slice(1).replace(/\./g, "")) < Number(current.replace("-pre", "").replace(/\./g, ""))) {
+            } else if (order < 0) {
                 window.edex.log.send("info", "UpdateChecker: Running an unreleased, development version.");
             } else {
                 new Modal({
                     type: "info",
                     title: window.t("update.title", "New version available"),
-                    // `latest` is restricted to [0-9A-Za-z.+-] by the regex above;
+                    // `latest` is restricted to [0-9A-Za-z.-] by the regex above;
                     // no external URL/markup is interpolated into HTML.
                     message: window.t("update.message", "eDEX-Nova {latest} is available. Download it from the official GitHub releases page.", { latest })
                 });
@@ -38,6 +43,35 @@ class UpdateChecker {
             window.edex.log.send("note", "UpdateChecker: Could not fetch latest release from GitHub's API.");
             window.edex.log.send("debug", `Error: ${e}`);
         });
+    }
+
+    // Compare the three numeric fields separately, then the prerelease identifiers.
+    // The existing release tag validation above still applies to all notifications.
+    static compareVersions(left, right) {
+        const version = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+        const a = version.exec(left);
+        const b = version.exec(right);
+        if (!a || !b) return null;
+        for (let i = 1; i <= 3; i++) {
+            const x = BigInt(a[i]);
+            const y = BigInt(b[i]);
+            if (x !== y) return x < y ? -1 : 1;
+        }
+        if (a[4] === b[4]) return 0;
+        if (!a[4] || !b[4]) return a[4] ? -1 : 1;
+        const preA = a[4].split(".");
+        const preB = b[4].split(".");
+        for (let i = 0; i < Math.min(preA.length, preB.length); i++) {
+            const x = preA[i];
+            const y = preB[i];
+            if (x === y) continue;
+            const nx = /^\d+$/.test(x);
+            const ny = /^\d+$/.test(y);
+            if (nx !== ny) return nx ? -1 : 1;
+            if (!nx) return x < y ? -1 : 1;
+            if (BigInt(x) !== BigInt(y)) return BigInt(x) < BigInt(y) ? -1 : 1;
+        }
+        return Math.sign(preA.length - preB.length);
     }
 }
 

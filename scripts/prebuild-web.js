@@ -96,8 +96,8 @@ fs.writeFileSync(
     "utf-8"
 );
 
-// Rewrite the only two staged sources that referenced node_modules directly.
-for (const rel of ["ui.html", "classes/docReader.class.js"]) {
+// Rewrite references to dependencies in both HTML entry points and the reader.
+for (const rel of ["ui.html", "plugin-sandbox.html", "classes/docReader.class.js"]) {
     const file = path.join(out, rel);
     const text = fs.readFileSync(file, "utf-8");
     fs.writeFileSync(file, text.replace(/node_modules\//g, `${runtimeDir}/`), "utf-8");

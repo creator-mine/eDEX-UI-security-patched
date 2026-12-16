@@ -4,12 +4,16 @@ A customizable science-fiction terminal emulator and system monitor for Windows 
 **Tauri 2 / WebView2** window shell on top of a **Rust `edexd` backend**, with **no Electron
 and no Node.js runtime**.
 
-**eDEX-Nova 4.1.0** is the Electron-free continuation of
+**eDEX-Nova 4.1.1** is the Electron-free continuation of
 [creator-mine/eDEX-UI-security-patched](https://github.com/creator-mine/eDEX-UI-security-patched),
 a community fork of [eDEX-UI](https://github.com/GitSquared/edex-ui) originally created by
 Gabriel “Squared” Saillard (archived upstream in October 2021). The original look and feel,
 the GPLv3 license and attribution are preserved; the UI is the familiar eDEX terminal
 dashboard, now in a much smaller native shell.
+
+## What is new in 4.1.1
+
+- Patch release over 4.1.0: fixed SemVer comparison in the update checker (no false update notices for older releases, prerelease versions ordered correctly), restored the valid `en-WORKMAN.json` keyboard layout, and fixed the sandbox iframe's `augmented-ui.css` path in staged/packaged builds. Added `npm run test:release-ui` regression tests. See [docs/RELEASE_NOTES_4.1.1.md](docs/RELEASE_NOTES_4.1.1.md).
 
 ## What is new in 4.1
 

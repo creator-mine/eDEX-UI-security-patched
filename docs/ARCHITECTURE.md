@@ -54,7 +54,7 @@ Electron in the installed application.
    The legacy directory is never modified or deleted. On any migration error the shell logs
    a warning and runs this session on `%APPDATA%\eDEX-UI`; migration is retried next start.
 2. The shell generates a random 256-bit token and spawns
-   `edexd --port 0 --data-dir <dir> --assets-dir <assets> --version 4.1.0 --parent-pid <pid> [--examples-dir <dir>]`; the 256-bit token is written to the child's stdin pipe and never passed in argv.
+   `edexd --port 0 --data-dir <dir> --assets-dir <assets> --version 4.1.1 --parent-pid <pid> [--examples-dir <dir>]`; the 256-bit token is written to the child's stdin pipe and never passed in argv.
    The packaged layout is `<install dir>\edexd\edexd.exe`; a dev/standalone build uses
    `backend/target/release/edexd.exe` and the repository `src/assets`.
 3. `edexd` binds `127.0.0.1:0`, prints `{"event":"ready","port":<n>}` on stdout and watches
