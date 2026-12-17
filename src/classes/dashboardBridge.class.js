@@ -15,37 +15,42 @@
 
     function takeSample(data) {
         const at = Date.now();
-        const signed = value => typeof value === "number" && Number.isFinite(value) ? value : null;
-        if (data.cpu) {
-            pending.cpu = {
-                load: size(data.cpu.load), speed: size(data.cpu.speedGhz), cores: size(data.cpu.cores),
-                processes: size(data.cpu.processCount), threads: size(data.cpu.threadCount),
-                loads: first(data.cpu.cpus, 256).map(c => size(c.load))
-            };
+        const bool = value => typeof value === "boolean" ? value : null;
+        const record = (topic, value) => {
+            pending[topic] = { at, value };
+        };
+        if (Object.hasOwn(data, "cpu")) {
+            const cpu = data.cpu || {};
+            record("cpu", {
+                load: size(cpu.load), speed: size(cpu.speedGhz), cores: size(cpu.cores),
+                processes: size(cpu.processCount), threads: size(cpu.threadCount),
+                loads: first(cpu.cpus, 256).map(c => size(c.load))
+            });
         }
-        if (data.mem) pending.memory = Object.fromEntries(
-            ["total", "used", "available", "swaptotal", "swapused"].map(key => [key, size(data.mem[key])]));
-        if (data.gpu) pending.gpus = first(data.gpu.gpus, 32).map(gpu => ({
+        if (Object.hasOwn(data, "mem")) record("mem", Object.fromEntries(
+            ["total", "used", "available", "swaptotal", "swapused"].map(key => [key, size(data.mem?.[key])])));
+        if (Object.hasOwn(data, "gpu")) record("gpu", first(data.gpu?.gpus, 32).map(gpu => ({
             name: brief(gpu.name), vendor: brief(gpu.vendor), source: brief(gpu.source),
             utilization: size(gpu.utilization), memoryUsed: size(gpu.memoryUsed), memoryTotal: size(gpu.memoryTotal),
             temperature: size(gpu.temperature), hotspot: size(gpu.hotspot), graphicsClock: size(gpu.graphicsClock),
             memoryClock: size(gpu.memoryClock), fanPercent: size(gpu.fanPercent), powerWatts: size(gpu.powerWatts)
-        }));
-        if (data.disks) pending.volumes = first(data.disks.fsSize, 64).map(d => ({
+        })));
+        if (Object.hasOwn(data, "disks")) record("disks", first(data.disks?.fsSize, 64).map(d => ({
             fs: brief(d.fs), mount: brief(d.mount), size: size(d.size), used: size(d.used),
             readPerSec: size(d.readPerSec), writePerSec: size(d.writePerSec)
-        }));
-        if (data.thermals) {
-            pending.cpuTemp = signed(data.thermals.cpu?.max);
-            pending.components = first(data.thermals.components, 64).map(c => ({ label: brief(c.label), temperature: signed(c.temperature) }));
+        })));
+        if (Object.hasOwn(data, "thermals")) {
+            record("thermals", {
+                cpuTemp: size(data.thermals?.cpu?.max),
+                components: first(data.thermals?.components, 64).map(c => ({ label: brief(c.label), temperature: size(c.temperature) }))
+            });
         }
-        if (data.battery) {
-            const b = data.battery;
-            pending.battery = { hasBattery: b.hasBattery === true, percent: size(b.percent),
-                isCharging: typeof b.isCharging === "boolean" ? b.isCharging : null, acOnline: typeof b.acConnected === "boolean" ? b.acConnected : null };
+        if (Object.hasOwn(data, "battery")) {
+            const b = data.battery || {};
+            record("battery", { hasBattery: bool(b.hasBattery), percent: size(b.percent),
+                isCharging: bool(b.isCharging), acOnline: bool(b.acConnected) });
         }
-        pending.at = at;
-        if (data.cpu) pending.sampleAt = at;
+        pending.performanceMode = window.settings?.performanceMode === true;
         if (!timer) timer = setTimeout(flush, 150);
     }
     async function flush() {

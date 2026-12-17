@@ -32,7 +32,7 @@ class Sysinfo {
             </div>
             <div>
                 <h1>${window.t("widget.power", "POWER")}</h1>
-                <h2>00%</h2>
+                <h2>—</h2>
             </div>
         </div>`;
 
@@ -81,16 +81,14 @@ class Sysinfo {
     }
     updateBattery(bat) {
         let indicator = document.querySelector("#mod_sysinfo > div:last-child > h2");
-        if (bat.hasBattery) {
-            if (bat.isCharging) {
-                indicator.innerHTML = window.t("widget.charge", "CHARGE");
-            } else if (bat.acConnected) {
-                indicator.innerHTML = window.t("widget.wired", "WIRED");
-            } else {
-                indicator.innerHTML = bat.percent+"%";
-            }
+        if (bat.hasBattery === false && bat.acConnected === true) {
+            indicator.textContent = window.t("widget.on", "ON");
+        } else if (bat.isCharging === true) {
+            indicator.textContent = window.t("widget.charge", "CHARGE");
+        } else if (bat.acConnected === true) {
+            indicator.textContent = window.t("widget.wired", "WIRED");
         } else {
-            indicator.innerHTML = window.t("widget.on", "ON");
+            indicator.textContent = Number.isFinite(bat.percent) ? bat.percent + "%" : "—";
         }
     }
     destroy() {

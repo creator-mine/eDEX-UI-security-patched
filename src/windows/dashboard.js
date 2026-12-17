@@ -197,7 +197,7 @@
                         beep();
                     } catch {}
                 }
-                checkAlerts(metrics(latest.hardware || {}));
+                checkAlerts(DashboardHardware.snapshot(latest.hardware || {}).metrics);
             });
             box.append(input);
             form.append(box);
@@ -207,16 +207,6 @@
         alertStatus.id = "hardware-alerts";
         alertStatus.setAttribute("role", "status");
         main.replaceChildren(hardwareGrid, chartWrap, alarmBox, alertStatus);
-    }
-
-    function metrics(h) {
-        const gpuValues = list(h.gpus);
-        const max = name => {
-            const values = gpuValues.map(g => g[name]).filter(isNumber);
-            return values.length ? Math.max(...values) : null;
-        };
-        return { cpu: h.cpu?.load, ram: isNumber(h.memory?.used) && h.memory.total > 0 ? 100 * h.memory.used / h.memory.total : null,
-            gpu: max("utilization"), cpuTemp: h.cpuTemp, gpuTemp: max("temperature") };
     }
 
     function drawHistory() {
@@ -272,10 +262,9 @@
     }
 
     function renderHardware(h) {
-        const fresh = isNumber(h.at) && Date.now() - h.at < 16000;
-        const values = fresh ? metrics(h) : {};
+        const now = Date.now();
+        const { fresh, view, metrics, samples } = DashboardHardware.snapshot(h, now);
         $("connection").textContent = fresh ? "" : text("Waiting for a fresh hardware sample.", "Ожидание свежих данных оборудования.");
-        const view = fresh ? h : {};
         const grid = document.createDocumentFragment();
         const cpu = card(grid, text("Processor", "Процессор"));
         row(cpu, text("Model", "Модель"), h.cpuName);
@@ -332,14 +321,16 @@
 
         const heat = card(grid, text("Cooling and power", "Охлаждение и питание"));
         row(heat, text("AC power", "Внешнее питание"), status(view.battery?.acOnline, "Disconnected", "Отключено"));
-        row(heat, text("Battery", "Аккумулятор"), view.battery?.hasBattery ? datum(view.battery.percent, "%") : unknown());
-        row(heat, text("Charging", "Зарядка"), view.battery?.hasBattery ? status(view.battery.isCharging) : unknown());
+        const hasBattery = view.battery?.hasBattery;
+        const notInstalled = text("Not installed", "Не установлен");
+        row(heat, text("Battery", "Аккумулятор"), hasBattery === false ? notInstalled : datum(view.battery?.percent, "%"));
+        row(heat, text("Charging", "Зарядка"), hasBattery === false ? text("Not applicable", "Не применяется") : status(view.battery?.isCharging));
         for (const sensor of list(view.components)) row(heat, sensor.label || text("Sensor", "Датчик"), datum(sensor.temperature, "°C"));
         for (const fan of list(h.inventory?.fans)) row(heat, fan.name || text("Fan", "Вентилятор"), datum(fan.rpm, "RPM", 0));
         heat.append(muted(text("Unknown sensor values are not estimated. No fan or power controls are available.", "Отсутствующие показания не оцениваются. Управления вентиляторами и питанием нет.")));
         hardwareGrid.replaceChildren(grid);
-        if (fresh) history.push(h.sampleAt, values);
-        checkAlerts(values);
+        history.push(samples, now);
+        checkAlerts(metrics);
         drawHistory();
     }
 

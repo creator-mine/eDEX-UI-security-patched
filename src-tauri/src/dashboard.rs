@@ -375,6 +375,17 @@ pub fn shell_dash_presence(window: WebviewWindow) -> Result<Value, String> {
     Ok(json!({ "hardware": opened(Panel::Hardware), "security": opened(Panel::Security) }))
 }
 
+fn merge_hardware(current: &mut Value, delta: Value) {
+    // Replace each topic envelope (sample and timestamp) as a unit. Inventory
+    // and samples from unrelated topics must never update its freshness.
+    if !current.is_object() {
+        *current = json!({});
+    }
+    if let (Some(current), Value::Object(delta)) = (current.as_object_mut(), delta) {
+        current.extend(delta);
+    }
+}
+
 #[tauri::command]
 pub fn shell_dash_publish(
     window: WebviewWindow,
@@ -389,14 +400,7 @@ pub fn shell_dash_publish(
     let mut m = state.models.lock().map_err(|_| "Dashboard unavailable")?;
     match channel.as_str() {
         "theme" => m.theme = data,
-        "hardware" => {
-            let current = m.hardware.as_object_mut();
-            if let (Some(current), Some(delta)) = (current, data.as_object()) {
-                current.extend(delta.clone());
-            } else {
-                m.hardware = data;
-            }
-        }
+        "hardware" => merge_hardware(&mut m.hardware, data),
         "security" => m.security = data,
         _ => return Err("Unknown dashboard channel".into()),
     }
@@ -522,6 +526,26 @@ pub async fn shell_dash_security(window: WebviewWindow) -> Result<Value, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn hardware_topic_timestamps_survive_other_topics_and_inventory() {
+        let mut current = Value::Null;
+        merge_hardware(&mut current, json!({
+            "gpu": { "at": 1000, "value": [{ "temperature": 97 }] },
+            "cpu": { "at": 1000, "value": { "load": 3 } }
+        }));
+        merge_hardware(&mut current, json!({
+            "cpu": { "at": 2000, "value": { "load": 20 } },
+            "inventory": {"fans": []}
+        }));
+        assert_eq!(current["gpu"]["at"], 1000);
+        assert_eq!(current["cpu"]["at"], 2000);
+        assert_eq!(current["inventory"], json!({ "fans": [] }));
+        merge_hardware(&mut current, json!({
+            "gpu": { "at": 3000, "value": [] }
+        }));
+        assert_eq!(current["gpu"], json!({ "at": 3000, "value": [] }));
+    }
+
     #[test]
     fn tile_two_centers_on_a_negative_origin_display() {
         let work = Rect::new(-1921, -60, 1921, 1001);
