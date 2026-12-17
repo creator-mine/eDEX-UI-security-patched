@@ -25,8 +25,20 @@ const fonts = fs.readdirSync(path.join(root, "assets", "fonts")).filter(name => 
 const cwd = "C:\\Mock";
 const paths = { userData: cwd, themes: cwd + "\\themes", keyboards: cwd + "\\keyboards",
     settingsFile: cwd + "\\settings.json", shortcutsFile: cwd + "\\shortcuts.json", fonts: cwd + "\\fonts" };
+const testAI = process.env.EDEX_CHROMIUM_AI === "1";
+const pluginRoot = path.join(root, "..", "src", "plugins", "examples", "ai-assistant");
+const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, "plugin.json")));
+const modelRequests = [];
+const savedHistory = [];
+let terminalWrites = 0;
+const provider = "https://provider.test/v1";
 const dev = http.createServer((req, res) => {
-    const requested = path.resolve(root, "." + decodeURIComponent(new URL(req.url, "http://localhost").pathname));
+    const route = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    if (testAI && ["/mock-ai/main.js", "/mock-ai/style.css"].includes(route)) {
+        res.writeHead(200, { "Content-Type": types[path.extname(route)] });
+        return res.end(fs.readFileSync(path.join(pluginRoot, path.basename(route))));
+    }
+    const requested = path.resolve(root, "." + route);
     if (!requested.startsWith(root + path.sep)) return res.writeHead(404).end();
     try {
         res.writeHead(200, {
@@ -61,6 +73,7 @@ wss.on("connection", (peer, req) => {
     if (req.url === "/pty") {
         peer.send(JSON.stringify({ type: "cwd", cwd }));
         peer.send(Buffer.from("EVA renderer harness\r\nC:\\Mock>"), { binary: true });
+        peer.on("message", bytes => { if (!bytes.toString().startsWith("\u0000")) terminalWrites++; });
         return;
     }
     const session = { peer, topics: [] };
@@ -81,7 +94,46 @@ wss.on("connection", (peer, req) => {
         case "telemetry.snapshot": result = packet(0); break;
         case "system.info": result = { cpu: { cores: 8, manufacturer: "Demo", brand: "Mock" }, networkInterfaces: [] }; break;
         case "terminal.create": result = { id: 1, wsUrl: "ws://" + address + "/pty" }; break;
-        case "fs.readdir": case "plugins.list": result = []; break;
+        case "fs.readdir": result = []; break;
+        case "plugins.list":
+            result = testAI ? [{ ...manifest, enabled: true, mainPath: "C:\\Mock\\ai-assistant\\main.js",
+                stylePaths: ["C:\\Mock\\ai-assistant\\style.css"] },
+                { id: "fixture-private-plugin-name", invalid: true, error: "fixture-private-path" }] : [];
+            break;
+        case "plugins.issueCapability": result = { token: "fixture-only-capability", permissions: manifest.permissions }; break;
+        case "plugins.getSettings": result = { provider: "custom", baseUrl: provider, model: "fixture" }; break;
+        case "secrets.set":
+            if (params.key === "history") savedHistory.push(JSON.parse(params.value));
+            result = true;
+            break;
+        case "net.streamOpen": {
+            const body = JSON.parse(params.request.body);
+            modelRequests.push({ url: params.request.url, body });
+            const last = body.messages.at(-1);
+            let delta = { content: last.role === "tool" ? "The reviewed diagnostic result was handled." : "Ordinary chat." };
+            if (last.role === "user" && body.tools?.length && /health|recent/i.test(last.content)) {
+                const recent = /recent/i.test(last.content);
+                delta = { tool_calls: [{ index: 0, id: "fixture-tool", type: "function", function: {
+                    name: recent ? "get_recent_alerts" : "get_app_health",
+                    arguments: recent ? '{"metric":"cpu"}' : "{}"
+                } }] };
+            }
+            setTimeout(() => {
+                if (peer.readyState !== WebSocket.OPEN) return;
+                peer.send(JSON.stringify({ method: "net.chunk", params: { id: params.id,
+                    chunk: "data: " + JSON.stringify({ choices: [{ delta }] }) + "\n\n" } }));
+                peer.send(JSON.stringify({ method: "net.end", params: { id: params.id } }));
+            }, 45);
+            break;
+        }
+        case "net.fetch":
+            if (testAI) {
+                modelRequests.push({ url: params.request.url, body: JSON.parse(params.request.body) });
+                result = { ok: true, status: 200, body: JSON.stringify({ choices: [{ message: {
+                    content: "Fixture explanation of the edited terminal text."
+                } }] }) };
+            }
+            break;
         default: break;
         }
         if (id !== undefined) peer.send(JSON.stringify({ id, result }));
@@ -153,6 +205,7 @@ async function main() {
     cdp = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => { cdp.once("open", resolve); cdp.once("error", reject); });
     const errors = [];
+    const isolatedContexts = new Map();
     let seq = 0;
     const pending = new Map();
     cdp.on("message", raw => {
@@ -163,6 +216,9 @@ async function main() {
             clearTimeout(timer);
             if (msg.error) reject(new Error(JSON.stringify(msg.error)));
             else resolve(msg.result);
+        }
+        if (msg.method === "Runtime.executionContextCreated" && msg.params.context.auxData?.isDefault) {
+            isolatedContexts.set(msg.params.context.auxData.frameId, msg.params.context.id);
         }
         if (msg.method === "Runtime.exceptionThrown") {
             const detail = msg.params.exceptionDetails;
@@ -192,9 +248,18 @@ async function main() {
         window.__TAURI__ = { core: {
             invoke: async command => command === "shell_dash_presence" ? { hardware: false, security: false } :
                 command === "shell_get_displays" ? [] : null,
-            convertFileSrc: value => "assets/fonts/" + value.split("\\\\").pop()
+            convertFileSrc: value => value.includes("ai-assistant") ?
+                "/mock-ai/" + value.split("\\\\").pop() : "assets/fonts/" + value.split("\\\\").pop()
         }, event: { listen: async () => () => {} } };
     ` });
+
+    if (testAI) {
+        await runAi(isolatedContexts);
+        assert.deepEqual(errors, [], "uncaught page exceptions");
+        check("no uncaught renderer or sandbox exceptions", true);
+        fs.writeFileSync(path.join(target, "checks.json"), JSON.stringify(checking, null, 2));
+        return;
+    }
 
     const sizes = [
         ["original", "evangelion", 1440, 900, 1, "ru"],
@@ -278,6 +343,131 @@ async function main() {
     assert.deepEqual(errors, [], "uncaught page exceptions");
     check("no uncaught renderer exceptions", true);
     fs.writeFileSync(path.join(target, "checks.json"), JSON.stringify(checking, null, 2));
+}
+async function runAi(contexts) {
+    await command("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await command("Page.navigate", { url: "http://" + address + "/index.html?ai" });
+    await waitFor('window.edexCommands?.has("ai-assistant.explain-selection") && !!window.term?.[0]?.term');
+    check("AI v1.2.0 loaded through the real iframe, capability and command registry",
+        await ev('document.querySelector("iframe.plugin-sandbox-frame").sandbox.value === "allow-scripts allow-modals"'));
+    const frames = (await command("Page.getFrameTree")).frameTree.childFrames;
+    const frame = frames.find(node => node.frame.url.endsWith("/plugin-sandbox.html"));
+    assert.ok(frame, "sandbox frame exists");
+    const contextId = contexts.get(frame.frame.id);
+    assert.ok(contextId, "sandbox CDP context");
+    const frameEval = async expression => {
+        const response = await command("Runtime.evaluate", { expression, contextId, returnByValue: true, awaitPromise: true });
+        if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
+        return response.result.value;
+    };
+    async function waitFrame(expression) {
+        const until = Date.now() + 10000;
+        while (Date.now() < until) {
+            const result = await frameEval(expression);
+            if (result) return result;
+            await sleep(60);
+        }
+        throw new Error("Sandbox timeout: " + expression);
+    }
+    async function clickInFrame(selector) {
+        const point = await frameEval(`(() => {
+            const el = document.querySelector(${JSON.stringify(selector)});
+            el.scrollIntoView({block:"nearest"});
+            const r = el.getBoundingClientRect();
+            const x = r.x + r.width / 2, y = r.y + r.height / 2;
+            return {x,y,ok:el.contains(document.elementFromPoint(x,y))};
+        })()`);
+        assert.ok(point.ok, selector + " is not visible/clickable");
+        const origin = await ev('(() => {const r=document.querySelector("iframe.plugin-sandbox-frame").getBoundingClientRect();return {x:r.x,y:r.y};})()');
+        for (const type of ["mousePressed", "mouseReleased"]) {
+            await command("Input.dispatchMouseEvent", { type, x: point.x + origin.x, y: point.y + origin.y, button: "left", clickCount: 1 });
+        }
+    }
+    async function submit(prompt) {
+        await frameEval(`document.querySelector("#ai-input").value = ${JSON.stringify(prompt)}`);
+        await clickInFrame("#ai-send");
+    }
+    await ev('window.edexCommands.get("ai-assistant.open").run()');
+    await waitFrame('!!document.querySelector("#ai-assistant")');
+    const testPacket = packet(0);
+    testPacket.gpu.gpus[0].name = "fixture-private-device";
+    push(testPacket);
+    await waitFor("window.edex.telemetry.freshness().cpu > 0");
+    await ev(`(() => {
+        const hud = window.mods.evaHud, m = hud.model = new window.EvaTelemetry.Model(), now = Date.now();
+        const p = ${JSON.stringify(testPacket)};
+        for (let second=0; second<=40; second++) {
+            p.cpu.load = second >= 5 && second <= 28 ? 97 : 38;
+            m.record(p, now - (40-second)*1000);
+        }
+        hud.draw();
+    })()`);
+    await submit("recent alerts");
+    await waitFrame('document.querySelector("#ai-tool-review")?.hidden === false');
+    const shown = await frameEval('document.querySelector("#ai-review-data").textContent');
+    const alertData = JSON.parse(shown);
+    check("MAGI exact preview is live, with sustained events and a bounded graph",
+        alertData.source === "live_magi" && alertData.events.some(e => e.state === "alert") && alertData.graph.samples.length > 10);
+    check("no diagnostic data is sent before approval, and no raw identifiers are shown",
+        modelRequests.length === 1 && !shown.includes("fixture-private") && !JSON.stringify(modelRequests[0]).includes("secondsAgo"));
+    check("preview names exact configured destination", (await frameEval('document.querySelector("#ai-review-target").textContent')).includes(provider));
+    await shot("AI-MAGI-review");
+    await clickInFrame("#ai-review-send");
+    await waitFrame('document.querySelector("#ai-send")?.disabled === false');
+    check("approval sends exactly the displayed JSON through the capability",
+        modelRequests.length === 2 && modelRequests[1].body.messages.at(-1).content === shown &&
+        modelRequests[1].body.tools.every(tool => tool.function.name.startsWith("get_")));
+    check("diagnostic turns are not written into durable history", !JSON.stringify(savedHistory).includes("live_magi"));
+
+    await submit("app health");
+    await waitFrame('document.querySelector("#ai-tool-review")?.hidden === false');
+    const health = JSON.parse(await frameEval('document.querySelector("#ai-review-data").textContent'));
+    check("health preview shows connection, freshness and only aggregate plugin errors",
+        health.backend === "connected" && health.telemetry.cpu.secondsAgo >= 0 && health.plugins.invalid === 1 &&
+        !JSON.stringify(health).includes("fixture-private"));
+    await clickInFrame("#ai-review-deny");
+    await waitFrame('document.querySelector("#ai-send")?.disabled === false');
+    check("denied health stays local, and a fresh question does not resend MAGI context",
+        !JSON.stringify(modelRequests[2]).includes("live_magi") && !JSON.stringify(modelRequests[3]).includes("secondsAgo") &&
+        modelRequests[3].body.messages.at(-1).content.includes("declined"));
+
+    await submit("app health again");
+    await waitFrame('document.querySelector("#ai-tool-review")?.hidden === false');
+    await clickInFrame("#ai-stop");
+    await waitFrame('document.querySelector("#ai-tool-review")?.hidden === true');
+    await sleep(120);
+    check("Stop cancels approval without a follow-up request", modelRequests.length === 5);
+    await clickInFrame(".modal_buttons button:last-child");
+    await waitFrame('!document.querySelector("#ai-assistant")');
+
+    await ev(`(async () => {
+        const terminal = window.term[0].term;
+        await new Promise(done => terminal.write(${JSON.stringify("\r\nERROR FIXTURE_SECRET_SAMPLE\r\n")}, done));
+        terminal.select(0, terminal.buffer.active.cursorY - 1, "ERROR FIXTURE_SECRET_SAMPLE".length);
+        window.openCommandPalette();
+        const query = document.getElementById("commandPalette");
+        query.value = "объяснить выделенное";
+        query.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await click("#commandPalette-results li[data-command-index]");
+    await waitFrame('document.querySelector("#ai-selection-review")?.hidden === false');
+    check("the real command palette passes only the selected xterm text without sending it",
+        (await frameEval('document.querySelector("#ai-selection-text").value')) === "ERROR FIXTURE_SECRET_SAMPLE" && modelRequests.length === 5);
+    await frameEval(`(() => {
+        const text = document.querySelector("#ai-selection-text");
+        text.value = text.value.replace("FIXTURE_SECRET_SAMPLE","[removed]");
+        text.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await shot("AI-selection-review");
+    await clickInFrame("#ai-selection-send");
+    await waitFrame('document.querySelector("#ai-selection-answer").textContent.includes("Fixture explanation")');
+    const explanation = modelRequests.at(-1);
+    check("only edited text reaches the named provider, with no tool access or chat history",
+        modelRequests.length === 6 && explanation.url === provider + "/chat/completions" &&
+        explanation.body.messages.length === 2 && !explanation.body.tools &&
+        explanation.body.messages[1].content.includes("ERROR [removed]") && !JSON.stringify(explanation).includes("FIXTURE_SECRET_SAMPLE"));
+    check("terminal is untouched and selected content is not written to history",
+        terminalWrites === 0 && !JSON.stringify(savedHistory).includes("FIXTURE_SECRET_SAMPLE"));
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     cdp?.close();

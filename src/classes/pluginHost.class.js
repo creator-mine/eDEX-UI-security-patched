@@ -155,6 +155,7 @@ class PluginHost {
         this.plugins = new Map();
         this.commands = new Map();
         this._commandSeq = 0;
+        this.pluginHealth = { discovery: "loading", invalid: 0, loadFailed: 0, runtimeErrors: 0 };
         this._frameResizeHandler = () => {
             for (const record of this.plugins.values()) this._syncFrame(record);
         };
@@ -221,21 +222,31 @@ class PluginHost {
 
     async loadAll() {
         let plugins = [];
+        this.pluginHealth.discovery = "loading";
+        this.pluginHealth.invalid = 0;
+        this.pluginHealth.loadFailed = 0;
         try {
             plugins = await window.edex.plugins.list();
         } catch (error) {
+            this.pluginHealth.discovery = "list_failed";
             console.error("[plugins] failed to list plugins", error);
             return 0;
         }
         for (const plugin of plugins) {
-            if (!plugin.enabled || plugin.invalid) continue;
+            if (plugin.invalid) {
+                this.pluginHealth.invalid = Math.min(999, this.pluginHealth.invalid + 1);
+                continue;
+            }
+            if (!plugin.enabled) continue;
             try {
                 await this.load(plugin);
             } catch (error) {
+                this.pluginHealth.loadFailed = Math.min(999, this.pluginHealth.loadFailed + 1);
                 console.error(`[plugins] failed to load "${plugin.id}"`, error);
                 this.events.emit("plugin:error", { plugin, error });
             }
         }
+        this.pluginHealth.discovery = "ready";
         return this.plugins.size;
     }
 
@@ -268,6 +279,7 @@ class PluginHost {
             await session.ready;
             this._wireSession(record);
             await this._mountSandbox(record);
+            record.ready = true;
             this.events.emit("plugin:loaded", plugin);
             return record;
         } catch (error) {
@@ -400,6 +412,7 @@ class PluginHost {
             sessionId: record.sessionId,
             plugin: this._sanitizeManifest(plugin),
             permissions: Array.from(record.permissions),
+            appDiagnostics: plugin.id === "ai-assistant" && record.permissions.has("systeminfo"),
             i18n: {
                 language: (window.i18n && window.i18n.language) || (window.settings && window.settings.language) || "en",
                 dictionaries: (window.i18n && window.i18n.dictionaries) || {}
@@ -427,7 +440,10 @@ class PluginHost {
             case "pluginError": {
                 const error = new Error(String(message.error || "Plugin failed"));
                 if (record._readyReject) record._readyReject(error);
-                else this.events.emit("plugin:error", { plugin: record.plugin, error });
+                else {
+                    this.pluginHealth.runtimeErrors = Math.min(999, this.pluginHealth.runtimeErrors + 1);
+                    this.events.emit("plugin:error", { plugin: record.plugin, error });
+                }
                 return;
             }
             case "api.call": {
@@ -558,6 +574,18 @@ class PluginHost {
             case "telemetry.snapshot":
                 if (!has("systeminfo")) throw new Error("Missing systeminfo permission");
                 return session.rpc("telemetry.snapshot", { topics: params.topics });
+            case "diagnostics.recentAlerts": {
+                if (plugin.id !== "ai-assistant" || !has("systeminfo")) throw new Error("Missing diagnostics capability");
+                const hud = document.documentElement.classList.contains("eva-mode") ? window.mods?.evaHud : null;
+                return window.EDEX_APP_DIAGNOSTICS.alerts(hud?.model, params.metric, Date.now());
+            }
+            case "diagnostics.appHealth":
+                if (plugin.id !== "ai-assistant" || !has("systeminfo")) throw new Error("Missing diagnostics capability");
+                return window.EDEX_APP_DIAGNOSTICS.health({
+                    connected: window.edex.backend.isOpen(), received: window.edex.telemetry.freshness(),
+                    performanceMode: window.settings?.performanceMode === true,
+                    pluginStatus: { ...this.pluginHealth, loaded: [...this.plugins.values()].filter(item => item.ready).length }, now: Date.now()
+                });
             case "system.info":
                 if (!has("systeminfo")) throw new Error("Missing systeminfo permission");
                 return session.rpc("system.info");
@@ -664,7 +692,14 @@ class PluginHost {
                     resolve: value => { clearTimeout(timer); resolve(value); },
                     reject: error => { clearTimeout(timer); reject(error); }
                 });
-                record.post({ type: "command.run", commandId: meta.id, requestId });
+                // This is a core command-palette action, not an iframe RPC.
+                // Never offer shell-buffer or selection reads to model tools.
+                let context;
+                if (id === "ai-assistant.explain-selection") {
+                    const xterm = window.term?.[window.currentTerm]?.term;
+                    context = window.EDEX_APP_DIAGNOSTICS.selectedText(xterm?.getSelection?.());
+                }
+                record.post({ type: "command.run", commandId: meta.id, requestId, context });
             })
         });
         window.edexCommands = this.commands;

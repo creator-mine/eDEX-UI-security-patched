@@ -133,6 +133,7 @@
 
     // --- telemetry subscriptions --------------------------------------------
     const telemetryRecords = new Set();
+    const receivedAt = Object.create(null);
 
     function activeTopics() {
         const topics = new Set();
@@ -143,6 +144,10 @@
     onNotification("telemetry.snapshot", params => {
         if (!params || !params.data) return;
         const data = params.data;
+        const now = Date.now();
+        for (const topic of Object.keys(window.EDEX_APP_DIAGNOSTICS.periods)) {
+            if (Object.hasOwn(data, topic)) receivedAt[topic] = now;
+        }
         for (const record of Array.from(telemetryRecords)) {
             const subset = {};
             let any = false;
@@ -162,6 +167,7 @@
     });
 
     const telemetry = {
+        freshness: () => ({ ...receivedAt }),
         subscribe(topics, callback) {
             const list = Array.isArray(topics) ? topics : [topics];
             const record = { topics: new Set(list.filter(Boolean)), cb: callback };

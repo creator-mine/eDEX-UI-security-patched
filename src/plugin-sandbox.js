@@ -238,7 +238,7 @@
         });
     }
 
-    function createApi(plugin, permissions) {
+    function createApi(plugin, permissions, appDiagnostics) {
         const has = permission => permissions.has(permission);
         const localOn = (event, callback) => {
             if (!localEvents.has(event)) localEvents.set(event, new Set());
@@ -309,6 +309,10 @@
                         }
                     };
                 }
+            } : undefined,
+            diagnostics: appDiagnostics && plugin.id === "ai-assistant" && has("systeminfo") ? {
+                recentAlerts: metric => bridgeCall("diagnostics.recentAlerts", { metric }),
+                appHealth: () => bridgeCall("diagnostics.appHealth")
             } : undefined,
             system: has("systeminfo") ? {
                 info: () => bridgeCall("system.info")
@@ -445,7 +449,7 @@
                     return;
                 }
                 Promise.resolve()
-                    .then(() => definition.run())
+                    .then(() => definition.run(message.context))
                     .then(result => post({ type: "command.result", requestId: message.requestId, ok: true, result }))
                     .catch(error => post({ type: "command.result", requestId: message.requestId, ok: false, error: String(error && error.message || error) }));
                 return;
@@ -481,7 +485,7 @@
                 link.onerror = resolve;
                 document.head.appendChild(link);
             }));
-            api = createApi(plugin, permissions);
+            api = createApi(plugin, permissions, message.appDiagnostics);
             window.registerEdexPlugin = value => {
                 if (typeof value !== "function") throw new Error("registerEdexPlugin expects a function");
                 factory = value;

@@ -452,5 +452,22 @@
     "widget.evaHud.demoHeat": "Перегрев",
     "widget.evaHud.demoMissing": "Датчик недоступен",
     "widget.evaHud.playhead": "Время сценария",
-    "widget.evaHud.seconds": "с"
+    "widget.evaHud.seconds": "с",
+    "ai.explainSelection": "ИИ: объяснить выделенное в терминале",
+    "ai.selectionTitle": "Проверь выделенный текст",
+    "ai.selectionHint": "Убери всё личное. Указанному провайдеру отправится только текст ниже, без инструментов и истории чата.",
+    "ai.selectionText": "Текст для объяснения",
+    "ai.selectionSend": "Отправить проверенный текст",
+    "ai.discard": "Отменить",
+    "ai.reviewTitle": "Поделиться результатом диагностики?",
+    "ai.reviewTarget": "{tool} отправит эти данные провайдеру {target}.",
+    "ai.allowOnce": "Поделиться один раз",
+    "ai.deny": "Не отправлять",
+    "ai.selectionTarget": "Получатель: {target}",
+    "ai.reviewBusy": "Дождись ответа или останови текущий запрос, затем снова открой выделение.",
+    "ai.selectionEmpty": "Текст не выделен. Выдели текст в активном терминале и повтори.",
+    "ai.selectionTruncated": "Показаны только первые 8 000 символов.",
+    "ai.selectionPrompt": "Объясни по-русски этот фрагмент терминала.\n\n",
+    "ai.selectionFailed": "Не удалось получить объяснение. Проверь провайдера и модель.",
+    "ai.diagnosticFailed": "Не удалось завершить запрос."
 }

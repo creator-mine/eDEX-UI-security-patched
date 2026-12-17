@@ -44,11 +44,58 @@ Then select **Ollama**, keep `http://localhost:11434/v1`, set the model to `llam
 
 Start the local server in LM Studio, select **LM Studio**, keep `http://localhost:1234/v1`, and set the model to the one loaded in LM Studio.
 
+## Read-only diagnostics and selected output (1.2.0)
+
+- **`get_recent_alerts`** returns recent live MAGI transitions plus a 60-second
+  graph for a requested metric (CPU, RAM, GPU load/temperature, CPU
+  temperature, fullest volume or local network status). It needs the EVA HUD
+  to be running with an Evangelion theme. It never uses the EVA demo or turns
+  unavailable values into zeros.
+- **`get_app_health`** reports the main renderer's connection to `edexd`,
+  elapsed time since the last telemetry push, and aggregate plugin load/error
+  counts. It does not expose paths, plugin names, IP addresses, device names,
+  credentials, raw errors or terminal content. “Fresh” describes the telemetry
+  stream, not whether an individual sensor returned a measurement.
+- For either diagnostic tool the chat shows the **exact result and provider**
+  before sharing it. **Share this result once** sends that result for the
+  current conversation turn; **Do not share** sends only the refusal. **Stop**
+  cancels a pending review. Diagnostic turns do not run tools that write to
+  the terminal, are excluded from saved chat history and won't be replayed as
+  context for another question.
+- **Explain selected terminal text:** in the active xterm tab, select the
+  desired excerpt. Open the command palette with `Ctrl+Shift+O` and choose
+  **AI: Explain selected terminal text**. The plugin presents up to 8,000
+  characters of the selection in an editable preview, with the destination
+  shown. Remove any private text, then click **Send reviewed text**. It sends
+  neither adjacent terminal output nor previous chat history, uses no model
+  tools, and does not add the excerpt or answer to stored chat history. There
+  is no general terminal-read permission or model tool for selections.
+
+The diagnostic methods require the existing `systeminfo` capability of the
+built-in AI plugin. No new native daemon endpoints or plugin permissions are
+required. After rebuilding the application, if 1.1.0 was installed already,
+fully quit eDEX-Nova and move its old `plugins/ai-assistant` folder **outside**
+the profile's `plugins` directory as a backup. Install the bundled 1.2.0 from
+the manager and enable it. The standard and isolated preview profiles are
+separate. Don't replace the whole profile.
+
+### Verification with a simulated provider
+
+```sh
+node --test tests/ai-diagnostics.test.js
+npm run web:stage
+EDEX_CHROMIUM_AI=1 CHROME_BIN=chromium node tests/eva-chromium.js /tmp/ai-evidence
+```
+
+The Chromium test exercises the actual plugin sandbox, bridge and xterm in
+the staged renderer. It uses mock IPC, a mock daemon, and a simulated provider;
+no cloud API key or real terminal output is needed.
+
 ## How it works
 
 - The plugin uses `api.net.fetch()` — an HTTP proxy in the edexd backend. The renderer CSP does not need to allow external connections.
 - API keys use `api.secrets`, encrypted by `edexd` with Windows DPAPI.
-- Chat history is kept in memory for the current UI session.
+- Ordinary chat history is stored encrypted per plugin; tool review and terminal explanation data are excluded as described above.
 
 ## Permissions
 
