@@ -122,9 +122,9 @@ async function connect(port, { onEvent = () => {}, childFailure = () => null, la
 }
 
 const ready = "!!(window.edex?.backend?.isOpen() && window.term?.[0]?.socket?.readyState === 1 && window.moduleRegistry && document.getElementById('mod_column_right'))";
-async function profileFor(cdp) {
+async function profileFor(cdp, env = process.env) {
     const reported = await cdp.waitFor("window.edex?.paths?.userData", 30_000, "renderer data path");
-    return verifiedProfile(reported, process.env.EDEX_NATIVE_TEST_ROOT, process.env.EDEX_NATIVE_TEST_TOKEN);
+    return verifiedProfile(reported, env.EDEX_NATIVE_TEST_ROOT, env.EDEX_NATIVE_TEST_TOKEN);
 }
 
 module.exports = { connect, mainTarget, profileFor, profileMarker, ready, sleep, verifiedProfile };

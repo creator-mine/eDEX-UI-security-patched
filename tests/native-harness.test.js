@@ -4,7 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { connect, mainTarget, profileMarker, verifiedProfile } = require("./native-harness");
+const { connect, mainTarget, profileFor, profileMarker, verifiedProfile } = require("./native-harness");
 
 test("native profile resolves both stock and preview paths and rejects external paths", t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "edex-profile-contract-"));
@@ -63,4 +63,18 @@ test("native CDP connection round-trips commands and surfaces a protocol error",
     assert.equal(await cdp.ev("value"), 42);
     await assert.rejects(cdp.send("Fake.failure"), /Expected fixture failure/);
     cdp.close();
+});
+
+test("profileFor reads the explicit test environment supplied by the runner", async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "edex-profile-env-"));
+    t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+    const token = "local-env-token";
+    fs.writeFileSync(path.join(root, profileMarker), token);
+    const reported = path.join(root, "appdata", "eDEX-Nova-Preview");
+    fs.mkdirSync(reported, { recursive: true });
+    const fakeCdp = { waitFor: async () => reported };
+    const env = { EDEX_NATIVE_TEST_ROOT: root, EDEX_NATIVE_TEST_TOKEN: token };
+    assert.equal(await profileFor(fakeCdp, env), fs.realpathSync(reported));
+    await assert.rejects(profileFor(fakeCdp, {}), /Missing isolated native test profile/);
+    await assert.rejects(profileFor(fakeCdp), /Missing isolated native test profile/);
 });

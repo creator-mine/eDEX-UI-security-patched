@@ -29,6 +29,20 @@ async function freePort() {
     await new Promise(resolve => holder.close(resolve));
     return port;
 }
+async function removeProfile(root) {
+    // WebView2 helper processes can hold profile files for a moment after the
+    // shell exits; retry instead of leaving a locked temporary directory.
+    for (let attempt = 0; attempt < 60; attempt++) {
+        try {
+            fs.rmSync(root, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+            return true;
+        } catch (error) {
+            if (attempt === 59) return false;
+            await sleep(250);
+        }
+    }
+    return false;
+}
 
 async function main() {
     if (process.platform !== "win32") throw new Error("Native suites require Windows and the WebView2 Runtime. Use the Chromium harness on other systems.");
@@ -85,7 +99,7 @@ async function main() {
         child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-16000); });
 
         cdp = await connect(port, { childFailure: () => outcome });
-        const actual = await profileFor(cdp);
+        const actual = await profileFor(cdp, testEnv);
         console.log("[run-tests] verified temporary app profile:", path.basename(actual));
         const fixtureReady = ready + ' && window.settings.language === "ru" && window.settings.performanceMode === true';
         await cdp.waitFor(fixtureReady, 35_000, "native renderer, terminal and fixture configuration");
@@ -128,8 +142,13 @@ async function main() {
             child.stderr.destroy();
             child.unref();
         } else {
-            try { fs.rmSync(profileRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }); }
-            catch { console.warn("[run-tests] could not remove temporary profile:", profileRoot); }
+            if (!await removeProfile(profileRoot)) {
+                console.warn("[run-tests] could not remove temporary profile:", profileRoot);
+            }
+            // Release the child's stderr pipe explicitly: its read end otherwise
+            // keeps the runner's event loop alive after the shell has exited.
+            child?.stderr?.destroy();
+            child?.unref?.();
         }
         const relevant = stderr.split(/\r?\n/).filter(line => /^\[(eDEX-Nova|edexd)\]/.test(line));
         if (relevant.length) console.log("\n--- shell/daemon log ---\n" + relevant.slice(-12).join("\n"));

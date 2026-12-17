@@ -225,6 +225,11 @@ async function main() {
     let startupError, stderr = "";
     chrome = spawn(binary, ["--headless", "--no-sandbox", "--disable-dev-shm-usage",
         "--no-first-run", "--disable-background-networking", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+        // Full Chrome builds may place the sandboxed plugin iframe in an OOPIF
+        // target that the page's Page.getFrameTree does not list. Keep it in
+        // the parent process so the harness can drive it; sandbox/CSP semantics
+        // are still enforced by the renderer.
+        "--disable-features=IsolateSandboxedIframes,OriginKeyedProcessesForLocalhost",
         "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
         "--user-data-dir=" + profile, "about:blank"], {
         stdio: ["ignore", "ignore", "pipe"],

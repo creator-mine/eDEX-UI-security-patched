@@ -115,6 +115,9 @@ async function runEva(cdp, testLabel) {
         check("Theme editor exposes EVA accent and a color picker", await ev(edit));
         await waitFor(css("--eu-accent") + ' === "#4c96ff"', 5000, "EVA live palette preview");
         await ev(closeEditor);
+        // Modal.close clears editorOpen synchronously but removes its DOM after
+        // a 100 ms animation tick; wait for it before opening a new editor.
+        await waitFor('!document.getElementById("themeEditor")', 5000, "theme editor closed");
         await waitFor(css("--eu-accent") + ' === "#f08724"', 5000, "EVA palette restored on close");
         check("Theme preview applies and cancel restores the original palette", true);
         if (!await ev(edit)) throw new Error("Cannot reopen EVA theme editor.");

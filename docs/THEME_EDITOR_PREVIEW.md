@@ -30,6 +30,6 @@ npm run test:release-ui -- --staged
 On Windows, the existing `npm run test:functional` suite additionally checks
 that editing and canceling a theme preserves both running PTYs, sockets, and
 buffers. Verify the bundled picker, screen picker availability, palette export,
-keyboard navigation and layout in packaged WebView2 before a release. This
-preview does not introduce monitor management or the Hardware and Security
-centers.
+keyboard navigation and layout in packaged WebView2 before a release. The
+isolated HARDWARE and SECURITY centers are documented separately in
+`docs/INTEGRATION_PREVIEW_RU.md`.
