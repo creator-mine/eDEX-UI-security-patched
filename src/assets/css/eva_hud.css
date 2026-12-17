@@ -13,13 +13,13 @@
  * Tokens (--eu-*, --eva-*) come from evangelion.css.
  * ========================================================================== */
 
-#mod_evaHud {
+:is(#mod_evaHud, #eva-demo-panel) {
     width: 100%;
     padding: 0;
 }
 
-#mod_evaHud .eu-sync,
-#mod_evaHud .eu-sync-part {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync,
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-part {
     --sy-frame: var(--eu-accent);
     --sy-frame-soft: var(--eu-border);
     --sy-grid: var(--eu-grid);
@@ -38,7 +38,7 @@
     --sy-mono: var(--eva-mono), monospace;
 }
 
-#mod_evaHud .eu-sync {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync {
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -51,14 +51,14 @@
     box-shadow: var(--eu-glow);
 }
 
-#mod_evaHud .eu-sync *,
-#mod_evaHud .eu-sync *::before,
-#mod_evaHud .eu-sync *::after {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync *,
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync *::before,
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync *::after {
     box-sizing: border-box;
 }
 
 /* ---- head ---------------------------------------------------------------- */
-#mod_evaHud .eu-sync-head {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-head {
     display: flex;
     align-items: center;
     gap: 0.45vh;
@@ -69,7 +69,7 @@
     overflow: hidden;
 }
 
-#mod_evaHud .eu-sync-title {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-title {
     display: inline-flex;
     align-items: baseline;
     gap: 0.35vh;
@@ -77,51 +77,41 @@
     border: 1.5px solid var(--sy-frame);
     border-radius: 0.35vh;
     color: var(--sy-frame);
-    font: 700 1.04vh/1 var(--sy-label);
+    font: 700 clamp(10px, 1.08vh, 15px)/1.1 var(--sy-label);
     letter-spacing: 0.05em;
     white-space: nowrap;
     text-shadow: var(--eu-text-glow);
 }
 
-#mod_evaHud .eu-sync-plate {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-plate {
     display: inline-block;
     margin-left: auto;
     padding: 0.28vh 0.45vh 0.22vh;
     border: 1.5px solid currentColor;
-    font: 700 0.98vh/1 var(--sy-label);
+    font: 700 clamp(9px, 1vh, 14px)/1.12 var(--sy-label);
     letter-spacing: 0.05em;
     text-transform: uppercase;
     white-space: nowrap;
 }
 
-#mod_evaHud .eu-sync-plate[data-tone="neutral"] { color: var(--sy-muted); }
-#mod_evaHud .eu-sync-plate[data-tone="ok"] { color: var(--sy-mint); }
-#mod_evaHud .eu-sync-plate[data-tone="warn"] { color: var(--sy-drift); }
-#mod_evaHud .eu-sync-plate[data-tone="alert"] {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-plate[data-tone="neutral"] { color: var(--sy-muted); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-plate[data-tone="ok"] { color: var(--sy-mint); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-plate[data-tone="warn"] { color: var(--sy-drift); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-plate[data-tone="alert"] {
     color: var(--sy-out-ink);
     background: var(--sy-out);
     border-color: var(--sy-out);
     box-shadow: var(--eu-alert-glow);
 }
 
-/* stepped blink: on / off, never a fade (same beat as upstream) */
-@keyframes eu-sync-blink {
-    0%, 62% { opacity: 1; }
-    63%, 100% { opacity: 0.22; }
-}
-
-#mod_evaHud .eu-sync-plate[data-tone="alert"] {
-    animation: eu-sync-blink calc(var(--eu-beat, 500ms) * 2) steps(1, end) infinite;
-}
-
 /* ---- readouts ------------------------------------------------------------ */
-#mod_evaHud .eu-sync-readouts {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-readouts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border-bottom: 2px solid var(--sy-frame);
 }
 
-#mod_evaHud .eu-sync-ro {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro {
     display: flex;
     flex-direction: column;
     gap: 0.2vh;
@@ -129,13 +119,13 @@
     min-width: 0;
 }
 
-#mod_evaHud .eu-sync-ro + .eu-sync-ro {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro + .eu-sync-ro {
     border-left: 1px solid var(--sy-frame-soft);
 }
 
-#mod_evaHud .eu-sync-ro-k {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro-k {
     color: var(--sy-frame);
-    font: 700 0.82vh/1 var(--sy-label);
+    font: 700 clamp(9px, .87vh, 13px)/1.12 var(--sy-label);
     letter-spacing: 0.07em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -143,7 +133,7 @@
     text-overflow: ellipsis;
 }
 
-#mod_evaHud .eu-sync-ro-v {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro-v {
     display: flex;
     align-items: baseline;
     gap: 0.15vh;
@@ -151,89 +141,79 @@
     font-variant-numeric: tabular-nums;
 }
 
-#mod_evaHud .eu-sync-ro-v b {
-    font: 400 2.7vh/1 var(--sy-num);
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro-v b {
+    font: 400 clamp(17px, 2.5vh, 32px)/1 var(--sy-num);
     letter-spacing: 0.01em;
     text-shadow: var(--eu-text-glow);
 }
 
-#mod_evaHud .eu-sync-ro-v small {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro-v small {
     font: 700 1.05vh/1 var(--sy-label);
     color: var(--sy-muted);
 }
 
-#mod_evaHud .eu-sync-ro-sub {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro-sub {
     min-height: 1em;
     color: var(--sy-muted);
-    font: 400 0.72vh/1.1 var(--sy-mono);
+    font: 400 clamp(8px, .78vh, 12px)/1.15 var(--sy-mono);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-#mod_evaHud .eu-sync-ro[data-tone="ok"] .eu-sync-ro-v { color: var(--sy-mint); }
-#mod_evaHud .eu-sync-ro[data-tone="warn"] .eu-sync-ro-v { color: var(--sy-drift); }
-#mod_evaHud .eu-sync-ro[data-tone="alert"] .eu-sync-ro-v { color: var(--sy-out); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro[data-tone="ok"] .eu-sync-ro-v { color: var(--sy-mint); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro[data-tone="warn"] .eu-sync-ro-v { color: var(--sy-drift); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro[data-tone="alert"] .eu-sync-ro-v { color: var(--sy-out); }
 
 /* ---- scope --------------------------------------------------------------- */
-#mod_evaHud .eu-sync-scope-wrap {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-scope-wrap {
     padding: 0.45vh 0.55vh 0.15vh;
     border-bottom: 2px solid var(--sy-frame);
 }
 
-#mod_evaHud .eu-sync-svg {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-svg {
     display: block;
     width: 100%;
     height: auto;
     overflow: visible;
 }
 
-#mod_evaHud .eu-sync-svg text { fill: var(--sy-muted); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-svg text { fill: var(--sy-muted); }
 
-#mod_evaHud .eu-sync-cap {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-cap {
     fill: var(--sy-frame) !important;
     font: 700 12px var(--sy-label);
     letter-spacing: 0.1em;
 }
 
-#mod_evaHud .eu-sync-num {
-    font: 400 11px var(--sy-mono);
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-num {
+    font: 400 18px var(--sy-mono);
 }
 
-#mod_evaHud .eu-sync-num[data-zero] { fill: var(--sy-ink) !important; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-num[data-zero] { fill: var(--sy-ink) !important; }
 
-#mod_evaHud .eu-sync-unit {
-    font: 700 10px var(--sy-label);
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-unit {
+    font: 700 17px var(--sy-label);
     letter-spacing: 0.1em;
 }
 
-#mod_evaHud .eu-sync-scope-bg { fill: none; }
-
-#mod_evaHud .eu-sync-scope-frame {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-scope-frame {
     fill: none;
     stroke: var(--sy-frame);
     stroke-width: 1.5;
 }
 
-#mod_evaHud .eu-sync-grid {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-grid {
     stroke: var(--sy-grid);
     stroke-width: 1;
 }
 
-#mod_evaHud .eu-sync-grid[data-zero] {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-grid[data-zero] {
     stroke: var(--sy-grid-strong);
     stroke-width: 1.2;
 }
 
-#mod_evaHud .eu-sync-ref {
-    fill: none;
-    stroke: var(--sy-ref);
-    stroke-width: 2;
-    stroke-linejoin: round;
-    opacity: 0.22;
-}
-
-#mod_evaHud .eu-sync-trace {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-trace {
     fill: none;
     stroke: var(--sy-lock);
     stroke-width: 1.8;
@@ -241,42 +221,22 @@
     stroke-linecap: round;
 }
 
-#mod_evaHud .eu-sync-trace[data-state="drift"] {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-trace[data-state="drift"] {
     stroke: var(--sy-drift);
     stroke-width: 2;
 }
 
-#mod_evaHud .eu-sync-trace[data-state="out"] {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-trace[data-state="out"] {
     stroke: var(--sy-out);
     stroke-width: 2.2;
 }
 
-/* big alarm plate over the scope, shown only when the channel is out */
-#mod_evaHud .eu-sync-alarm { display: none; }
-#mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm { display: inline; }
-
-#mod_evaHud .eu-sync-alarm rect {
-    fill: var(--sy-out);
-    stroke: var(--sy-out);
-    stroke-width: 2;
-}
-
-#mod_evaHud .eu-sync-alarm text {
-    fill: var(--sy-out-ink) !important;
-    font: 700 19px var(--sy-label);
-    letter-spacing: 0.08em;
-}
-
-#mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm {
-    animation: eu-sync-blink calc(var(--eu-beat, 500ms) * 2) steps(1, end) infinite;
-}
-
 /* ---- level bars (EvaLevelBars) ------------------------------------------- */
-#mod_evaHud .eu-sync-lb {
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-lb {
     padding: 0.5vh 0.6vh 0.6vh;
 }
 
-#mod_evaHud .eu-mtr {
+:is(#mod_evaHud, #eva-demo-panel) .eu-mtr {
     --mtr-mint: var(--eu-ok);
     --mtr-amber: var(--eu-accent);
     --mtr-red: var(--eu-alert);
@@ -284,7 +244,7 @@
     --mtr-c: var(--mtr-mint);
 }
 
-#mod_evaHud .eu-mtr .eu-life-head {
+:is(#mod_evaHud, #eva-demo-panel) .eu-mtr .eu-life-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -296,15 +256,15 @@
     text-transform: uppercase;
 }
 
-#mod_evaHud .eu-txt-alert { color: var(--eu-alert) !important; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-txt-alert { color: var(--eu-alert) !important; }
 
-#mod_evaHud .eu-mtr-lb {
+:is(#mod_evaHud, #eva-demo-panel) .eu-mtr-lb {
     display: flex;
     flex-direction: column;
     width: 100%;
 }
 
-#mod_evaHud .eu-mtr-lb-plot {
+:is(#mod_evaHud, #eva-demo-panel) .eu-mtr-lb-plot {
     position: relative;
     display: grid;
     grid-auto-flow: column;
@@ -312,7 +272,7 @@
     gap: 0.45vh;
 }
 
-#mod_evaHud .eu-safety-line {
+:is(#mod_evaHud, #eva-demo-panel) .eu-safety-line {
     position: absolute;
     inset-inline: -0.2vh;
     top: auto;
@@ -324,24 +284,24 @@
     z-index: 2;
 }
 
-#mod_evaHud .eu-life-segs {
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-segs {
     display: grid;
     gap: 2px;
     width: 100%;
 }
 
-#mod_evaHud .eu-life-seg {
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-seg {
     height: 0.5vh;
     background: var(--eu-seg-off);
 }
 
-#mod_evaHud .eu-life-seg[data-lit="true"] { background: var(--mtr-mint); }
-#mod_evaHud .eu-life-seg[data-lit="true"][data-bad="true"] { background: var(--mtr-red); }
-#mod_evaHud .eu-life-seg[data-lit="true"][data-tone="amber"] { background: var(--mtr-amber); }
-#mod_evaHud .eu-life-seg[data-lit="true"][data-tone="grey"] { background: var(--mtr-grey); }
-#mod_evaHud .eu-life-seg[data-lit="true"][data-tone="red"] { background: var(--mtr-red); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-seg[data-lit="true"] { background: var(--mtr-mint); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-seg[data-lit="true"][data-bad="true"] { background: var(--mtr-red); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-seg[data-lit="true"][data-tone="amber"] { background: var(--mtr-amber); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-seg[data-lit="true"][data-tone="grey"] { background: var(--mtr-grey); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-seg[data-lit="true"][data-tone="red"] { background: var(--mtr-red); }
 
-#mod_evaHud .eu-mtr-lb-labels {
+:is(#mod_evaHud, #eva-demo-panel) .eu-mtr-lb-labels {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -350,38 +310,38 @@
     text-align: center;
 }
 
-#mod_evaHud .eu-life-lbl {
-    font: 700 0.78vh/1 var(--sy-mono);
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-lbl {
+    font: 700 clamp(8px, .82vh, 12px)/1.1 var(--sy-mono);
     color: var(--sy-muted);
 }
 
-#mod_evaHud .eu-life-lbl[data-bad="true"] { color: var(--eu-alert); }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-lbl[data-bad="true"] { color: var(--eu-alert); }
 
 /* ---- Modern / Mono: hairline card, Geist, no halation ---------------------- */
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync {
     border-width: 1.5px;
     border-color: var(--eu-border);
     box-shadow: none;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-head,
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-readouts,
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-scope-wrap,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-head,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-readouts,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-scope-wrap {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-head,
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-readouts,
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-scope-wrap,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-head,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-readouts,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-scope-wrap {
     border-bottom-width: 1px;
     border-bottom-color: var(--eu-border-soft);
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-head,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-head {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-head,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-head {
     background: none;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-title,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-title {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-title,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-title {
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -391,84 +351,284 @@ html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-title {
     text-shadow: none;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-plate,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-plate {
     padding: 0.3vh 0.5vh 0.24vh;
     border-width: 1px;
     font-weight: 500;
     letter-spacing: 0.12em;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate[data-tone="ok"],
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate[data-tone="neutral"],
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate[data-tone="ok"],
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate[data-tone="neutral"] {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-plate[data-tone="ok"],
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-plate[data-tone="neutral"],
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-plate[data-tone="ok"],
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-plate[data-tone="neutral"] {
     color: var(--eu-muted);
     border-color: var(--eu-border);
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-plate[data-tone="warn"],
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-plate[data-tone="warn"] {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-plate[data-tone="warn"],
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-plate[data-tone="warn"] {
     border-color: var(--eu-accent);
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-ro-k,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-ro-k {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-ro-k,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-ro-k {
     color: var(--eu-muted);
     font-weight: 500;
     letter-spacing: 0.12em;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-ro-v b {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-ro-v b {
     font-weight: 600;
     letter-spacing: -0.02em;
     text-shadow: none;
 }
 
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-ro-v b {
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-ro-v b {
     text-shadow: none;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-cap,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-cap {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-cap,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-cap {
     fill: var(--eu-muted) !important;
     font-weight: 500;
     letter-spacing: 0.14em;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-sync-unit,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-sync-unit {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-sync-unit,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-sync-unit {
     font-weight: 500;
     letter-spacing: 0.12em;
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-life-seg,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-life-seg {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-life-seg,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-life-seg {
     background: transparent;
     border: 1px solid var(--eu-grid-strong);
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-life-seg[data-lit="true"],
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-life-seg[data-lit="true"] {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-life-seg[data-lit="true"],
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-life-seg[data-lit="true"] {
     border-color: var(--mtr-c, var(--mtr-mint));
     background: color-mix(in srgb, var(--mtr-mint) 42%, transparent);
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-life-seg[data-lit="true"][data-bad="true"],
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-life-seg[data-lit="true"][data-bad="true"] {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-life-seg[data-lit="true"][data-bad="true"],
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-life-seg[data-lit="true"][data-bad="true"] {
     border-color: var(--mtr-red);
     background: color-mix(in srgb, var(--mtr-red) 42%, transparent);
 }
 
-html.eva-mode[data-eva="modern"] #mod_evaHud .eu-safety-line,
-html.eva-mode[data-eva="mono"] #mod_evaHud .eu-safety-line {
+:is(html.eva-mode[data-eva="modern"] #mod_evaHud, #eva-demo-panel[data-eva="modern"]) .eu-safety-line,
+:is(html.eva-mode[data-eva="mono"] #mod_evaHud, #eva-demo-panel[data-eva="mono"]) .eu-safety-line {
     box-shadow: none;
     height: 1.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #mod_evaHud .eu-sync-plate[data-tone="alert"],
-    #mod_evaHud .eu-sync-scope[data-state="out"] .eu-sync-alarm {
+    :is(#mod_evaHud, #eva-demo-panel) .eu-sync-plate[data-tone="alert"],
+    :is(#mod_evaHud, #eva-demo-panel) .eu-sync-scope[data-state="out"] .eu-sync-alarm {
         animation: none;
     }
+}
+
+/* ---- MAGI instruments ---------------------------------------------------- */
+:is(#mod_evaHud, #eva-demo-panel) [hidden],
+#mod_evaHud[hidden] { display: none !important; }
+.eu-sync-hud .eu-sync-head { flex-wrap: wrap; }
+.eu-sync-hud .eu-sync-title { border-radius: 0; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-hud .eu-sync-plate[data-tone="alert"] {
+    /* Contrast even with the Original vermilion token; no persistent flashing. */
+    background: var(--eu-surface);
+    color: var(--eu-ink);
+    box-shadow: inset 3px 0 var(--eu-alert);
+}
+.eu-sync-hud [data-status="ok"] { --eva-state: var(--eu-ok); }
+.eu-sync-hud [data-status="warn"] { --eva-state: var(--eu-drift); }
+.eu-sync-hud [data-status="alert"] { --eva-state: var(--eu-alert); }
+.eu-sync-hud :is([data-status="unknown"], [data-status="partial"]) { --eva-state: var(--eu-muted); }
+
+.eva-magi-bank {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 5px;
+    background: var(--eu-tint);
+    border-bottom: 1px solid var(--eu-border);
+}
+:is(#mod_evaHud, #eva-demo-panel) :is(.eva-magi-card, .eva-magi-metric, .eva-action, .eva-event) {
+    appearance: none;
+    box-sizing: border-box;
+    cursor: pointer;
+    margin: 0;
+    min-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--eu-surface);
+    color: var(--eu-ink);
+    font: 600 clamp(10px, 1vh, 14px)/1.18 var(--eva-telop);
+    text-shadow: none;
+    text-transform: none;
+    letter-spacing: .025em;
+    transition: none;
+}
+:is(#mod_evaHud, #eva-demo-panel) :is(.eva-magi-card, .eva-magi-metric, .eva-action, .eva-event):focus-visible {
+    outline: 2px solid var(--eu-ink);
+    outline-offset: -2px;
+}
+:is(#mod_evaHud, #eva-demo-panel) .eva-magi-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: baseline;
+    column-gap: 2px;
+    row-gap: 3px;
+    min-height: 48px;
+    border: 1px solid var(--eu-border);
+    border-top: 2px solid var(--eva-state, var(--eu-border));
+    text-align: left;
+    padding: 4px 3px;
+}
+:is(#mod_evaHud, #eva-demo-panel) .eva-magi-card:is(:hover, [aria-expanded="true"]) {
+    background: var(--eu-surface-2);
+    border-inline-color: var(--eu-accent);
+}
+.eva-magi-code { color: var(--eu-ink); font-size: clamp(9px, 1vh, 14px); letter-spacing: 0; overflow-wrap: anywhere; }
+.eva-magi-symbol { color: var(--eva-state); font-weight: 900; }
+.eva-magi-role, .eva-magi-status { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.eva-magi-role { color: var(--eu-muted); }
+.eva-magi-status { color: var(--eu-ink); }
+.eva-magi-detail { display: grid; padding: 4px; gap: 3px; border-bottom: 1px solid var(--eu-border); }
+:is(#mod_evaHud, #eva-demo-panel) .eva-magi-metric {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 5px;
+    row-gap: 2px;
+    text-align: left;
+    padding: 4px 5px;
+    border: 1px solid var(--eu-border);
+    border-inline-start: 2px solid var(--eva-state, var(--eu-border));
+}
+:is(#mod_evaHud, #eva-demo-panel) :is(.eva-magi-metric, .eva-action, .eva-event):is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
+    background: var(--eu-surface-2);
+    border-color: var(--eu-accent);
+}
+.eva-metric-status { grid-column: 1 / -1; color: var(--eu-muted); overflow-wrap: anywhere; }
+.eva-metric-value { text-align: end; overflow-wrap: anywhere; max-width: 15ch; font-family: var(--eva-mono); }
+
+.eva-scope-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 3px 6px;
+    margin: 3px 0;
+    color: var(--eu-ink);
+    font: 600 clamp(10px, 1.1vh, 15px)/1.18 var(--eva-telop);
+}
+.eva-scope-meta span { color: var(--eu-muted); }
+.eva-scope-meta strong:focus { outline: 1px solid var(--eu-accent); outline-offset: 1px; }
+:is(#mod_evaHud, #eva-demo-panel) .eva-scope-limit { stroke: var(--eu-drift); stroke-dasharray: 6 6; opacity: .8; }
+:is(#mod_evaHud, #eva-demo-panel) .eva-scope-marker { stroke: var(--eu-ink); stroke-width: 2; stroke-dasharray: 3 3; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-trace { stroke: var(--eu-ok); stroke-width: 2.8; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-trace[data-state="drift"] { stroke: var(--eu-drift); stroke-width: 2.8; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-trace[data-state="out"] { stroke: var(--eu-alert); stroke-width: 3; }
+.eva-scope-last { fill: var(--eu-ink); }
+.eva-scope-dots { fill: none; stroke: var(--eu-ink); stroke-width: 4; stroke-linecap: round; }
+:is(#mod_evaHud, #eva-demo-panel) .eva-scope-empty { fill: var(--eu-ink); font: 600 24px var(--eva-telop); }
+.eu-sync-hud .eu-life-seg[data-bad="true"][data-lit="true"] {
+    background-image: repeating-linear-gradient(125deg, transparent 0 3px, var(--eu-alert-lift) 3px 4px);
+}
+.eva-foot { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; padding: 4px; border-top: 1px solid var(--eu-border); }
+:is(#mod_evaHud, #eva-demo-panel) .eva-action {
+    min-height: 23px;
+    border: 1px solid var(--eu-border);
+    padding: 3px 6px;
+}
+.eva-timeline { border-top: 1px solid var(--eu-border); padding: 4px; }
+.eva-timeline-empty { color: var(--eu-muted); font: 500 11px/1.2 var(--eva-telop); margin: 3px; }
+.eva-timeline-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; max-height: 150px; overflow-y: auto; }
+:is(#mod_evaHud, #eva-demo-panel) .eva-event {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    column-gap: 4px;
+    width: 100%;
+    padding: 4px;
+    text-align: left;
+    border: 1px solid var(--eu-border);
+    border-inline-start: 2px solid var(--eva-state);
+}
+.eva-event time { color: var(--eu-muted); font-family: var(--eva-mono); }
+.eva-event span, .eva-event b { overflow-wrap: anywhere; }
+.eva-event b { text-align: end; max-width: 14ch; }
+
+/* Separate top-layer gallery; its palette tokens never touch the main shell. */
+dialog.eva-demo {
+    width: min(94vw, 630px);
+    max-height: min(92vh, 900px);
+    padding: 0;
+    overflow: auto;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    scrollbar-width: thin;
+    box-shadow: 0 12px 64px #000b;
+}
+dialog.eva-demo::backdrop { background: #020203b8; }
+#eva-demo-panel {
+    box-sizing: border-box;
+    padding: 12px;
+    border: 2px solid var(--eu-accent);
+    background-color: var(--eu-bg);
+    color: var(--eu-ink);
+    font: 600 14px/1.2 var(--eva-telop);
+}
+.eva-demo-head { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+#eva-demo-panel .eva-demo-head h2 {
+    margin: 0;
+    color: var(--eu-accent);
+    font: 700 clamp(16px, 2vh, 23px)/1.1 var(--eva-telop);
+    text-shadow: none;
+}
+.eva-demo-notice { margin: 8px 0; color: var(--eu-muted); }
+.eva-demo-controls, .eva-demo-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.eva-demo-controls { justify-content: space-between; gap: 6px; }
+#eva-demo-panel .eva-action { font-size: 13px; min-height: 29px; }
+.eva-demo-scrub { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 9px 0; }
+.eva-demo-scrub input { flex: 1 1 100px; min-width: 0; accent-color: var(--eu-accent); }
+.eva-demo-scrub output { font-family: var(--eva-mono); }
+#eva-demo-panel .eva-magi-card { padding: 5px 8px; }
+#eva-demo-panel .eva-magi-code { font-size: 13px; }
+#eva-demo-panel .eu-sync-svg { max-height: 180px; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-num { font-size: 15px; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-unit { font-size: 13px; letter-spacing: 0; }
+:is(#mod_evaHud, #eva-demo-panel) .eva-scope-empty { font-size: 19px; }
+:is(#mod_evaHud, #eva-demo-panel) .eu-life-head span.eu-txt-alert {
+    color: var(--eu-ink);
+    text-shadow: none;
+    padding-inline-start: 4px;
+    border-inline-start: 2px solid var(--eu-alert);
+}
+dialog.eva-demo { scrollbar-color: #727272 #181818; }
+#eva-demo-panel .eu-sync-svg { max-height: 165px; }
+
+/* The side rail can be much narrower than the gallery, especially in Geist. */
+:is(#mod_evaHud, #eva-demo-panel) .eu-sync-hud { container: eva-hud / inline-size; }
+@container eva-hud (max-width: 215px) {
+    .eva-magi-bank { grid-template-columns: minmax(0, 1fr); }
+    :is(#mod_evaHud, #eva-demo-panel) .eva-magi-card {
+        grid-template-columns: minmax(0, 1fr) max-content;
+        min-height: 34px;
+        padding: 3px 4px;
+        row-gap: 2px;
+    }
+    .eva-magi-code { white-space: nowrap; overflow-wrap: normal; }
+    .eva-magi-role { grid-column: 1; }
+    .eva-magi-status { grid-column: 2; text-align: end; }
+    :is(#mod_evaHud, #eva-demo-panel) .eu-sync-ro-k { letter-spacing: 0; }
+    :is(#mod_evaHud, #eva-demo-panel) .eva-event { grid-template-columns: minmax(0, 1fr) max-content; }
+    .eva-event b { grid-column: 2; grid-row: 1; }
+    .eva-event span { grid-column: 1 / -1; grid-row: 2; }
 }

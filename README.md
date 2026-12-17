@@ -153,8 +153,9 @@ The mode is opt-in (`tron` stays the default). Pick `evangelion`, `evangelion-mo
 interface after [EVA-UI](https://www.ff.bio/ui/evangelion) (amber/vermilion/cel-mint on warm
 black, instrument frames, hazard tape, halation; zinc/Geist Modern and flat Mono variants,
 Russian/English captions only) and mounts an **EVA HUD** module on top of the right column:
-a synchronization monitor built from vanilla ports of EVA-UI's `EvaStatusPlate`,
-`EvaStatTile`, `EvaScope` and `EvaLevelBars`, driven by real CPU/RAM telemetry.
+a MAGI overview, rolling 60-second scope and event timeline driven by push telemetry.
+It uses vanilla DOM/SVG ports of EVA-UI components and includes a local, isolated demo
+for all three palettes.
 
 Colours are adjustable: duplicate an EVA theme in the **theme editor** (`Ctrl+Shift+T`) and
 edit its **EVA-палитра** section with live preview, or set the `evaTokens` block in the theme

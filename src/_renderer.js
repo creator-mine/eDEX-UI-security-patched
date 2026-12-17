@@ -630,6 +630,7 @@ async function initUI() {
 
     // Prevent losing hardware keyboard focus on the terminal when using touch keyboard
     window.onmouseup = e => {
+        if (e.target.closest?.("#mod_evaHud, .eva-demo")) return;
         if (window.keyboard.linkedToTerm && window.term[window.currentTerm]) {
             window.term[window.currentTerm].term.focus();
         }

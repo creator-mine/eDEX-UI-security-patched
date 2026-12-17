@@ -61,45 +61,82 @@ theme names) or by clicking a JSON file in the file manager's themes folder.
 - **Globe / terminal**: colours come from the theme JSON (amber sphere for
   Original, gold/blue for Modern, white/grey for Mono).
 
-## EVA HUD module (ported EVA-UI components)
+## EVA HUD: MAGI, scope, timeline and demo
 
-While an EVA theme is active a new module, **EVA HUD (Evangelion)**, is mounted
-at the top of the right column (it can be hidden or reordered in
-**Settings → Panel layout**; when returning to other themes it simply is not
-mounted).
+In an EVA theme, the right-hand panel hosts the MAGI overview. Choose a MAGI
+card to inspect its sources, then choose a metric to put it on the scope:
 
-It shows real telemetry pushed by the Rust `edexd` backend (`cpu` + `mem` topics) through components rewritten from
-EVA-UI:
+- **CASPER:** CPU load and RAM in use. The main readout shows current CPU and
+  RAM plus the highest observed CPU sample in the last 60 seconds.
+- **BALTHASAR:** maximum reported GPU load, hottest reported GPU and CPU
+  temperature. GPU load is informational, not an alarm.
+- **MELCHIOR:** fullest volume and local network-interface status. This uses
+  what the existing daemon reports about non-loopback interfaces. It does not
+  probe the internet or diagnose whether an internet connection works.
 
-| Component (upstream) | Vanilla port | In the HUD |
-| --- | --- | --- |
-| `EvaStatusPlate` | `EvaUI.statusPlate()` | state plate: `НОРМА` (CPU ≤ 35%), `ВНИМАНИЕ` (≤ 70%), `КРИТИЧНО` (> 70%, stepped blink) |
-| `EvaStatTile` | `EvaUI.statTile()` | `СИНХРО` = 100 − CPU load, `ЗАГРУЗКА` = CPU load, `ПАМЯТЬ` = active RAM; captions `MAGI-01`, `N ЯДЕР`, `used / total GB` |
-| `EvaScope` | `EvaUI.scope()` | oscilloscope: fixed 1 Hz reference sine behind a live CPU trace whose amplitude, phase wobble and jitter follow the load; trace turns amber on warning and red with a blinking `ПЕРЕГРУЗКА` plate above 70% |
-| `EvaLevelBars` | `EvaUI.levelBars()` | per-core load columns (up to 8, 6 cells each) with a `ПОРОГ 85%` limit line; columns above the limit turn red, the rest stay in the nominal colour |
+The scope uses the real timestamps of samples received by the renderer. The
+x-axis is the last 60 seconds; y units belong to the selected metric. On the
+network chart, 1 means no interface reported active and 0 means at least one
+reported active. An unsupported, missing or expired value is **No data**, not
+zero. A break in data leaves a gap. A subsystem can report **Partial data**
+when only some of its metrics are available. Core bars show up to eight
+logical CPU readings. A striped segment and an exclamation mark identify
+a core above 85%, including in Mono.
 
-![EVA HUD](media/screenshot_evangelion_hud.png)
+**Timeline** shows sustained changes for CPU, RAM, temperatures, disk fill and
+local interface status. An advisory threshold must be sustained for 15 seconds
+to raise an event; de-escalation takes 8 seconds with a small hysteresis band.
+A short spike still appears in the graph and can affect CPU peak without
+becoming an alert. When an active alert loses its sensor, the timeline records
+no data rather than a recovery. The thresholds are HUD heuristics, not
+device-specific limits or commands to change the system:
 
-Original upstream files used as reference: `evangelion.css`,
-`evangelion-themes.css`, `evangelion-sync.css`, `evangelion-meter.css`,
-`sync/status-plate.tsx`, `sync/stat-tile.tsx`, `sync/scope.tsx`,
-`meter.tsx`, `level-bars.tsx`.
+| Signal | Warning | Critical |
+| --- | ---: | ---: |
+| CPU load | 70% | 90% |
+| RAM used | 85% | 95% |
+| CPU temperature | 85 °C | 95 °C |
+| GPU temperature | 80 °C | 90 °C |
+| Fullest volume | 85% | 95% |
+| Local network | All reported non-loopback interfaces inactive | — |
 
-### Differences from upstream
+Select a timeline entry to open its historical graph, with a dashed marker at
+the event and the original timestamp. Use **Live** to return to the rolling
+view. Timeline and sample storage are bounded and in memory only (up to
+24 entries and roughly ten minutes of samples); selecting or replaying a
+scenario does not write settings, run commands or change live telemetry.
 
-- React hooks / `@ui-sdk/react` primitives are replaced by plain DOM calls in
-  `src/classes/evaUi.class.js`; the class names, `data-*` attributes and
-  markup structure are kept so the CSS stays close to the original.
-- The optional Japanese secondary captions (`labelJp`, `captionJp`,
-  `alarmJp` parameters) are not used anywhere; all visible text is
-  Russian/English.
-- `EvaLevelBars` keeps upstream's default rule "below the threshold turns
-  red" and adds `thresholdMode: "above"` for CPU loads (high is bad).
-- The scope plots CPU load instead of multi-channel phase synchronisation; the
-  reference wave, grid, tick labels and alarm plate are the upstream drawing.
-- The WebGPU post-processing layer (bloom / film grain) of EVA-UI Modern/Mono
-  is **not** ported; the CSS halation of Original and flat Modern/Mono
-  finishes are used instead.
+**Demo** opens a local gallery using the same components. Switch among
+Original, Modern and Mono, then select Nominal, Overheat or Sensor unavailable.
+The slider replays the minute. In Overheat, move the slider from 38 s to 60 s
+to see the sustained alarm clear. Escape closes the gallery. Its data and
+palette are isolated from the main HUD and terminal.
+
+### Port notes
+
+The original React `EvaStatusPlate`, `EvaStatTile`, `EvaScope` and
+`EvaLevelBars` are represented by plain DOM/SVG and CSS in eDEX-Nova.
+The fixed reference sine and the derived synchronization percentage were
+replaced by measured history. Segments and graph nodes stay mounted across
+updates, and the screen-reader status region changes only on status
+transitions. No React runtime, WebGPU layer, remote assets, flashing alarms,
+new daemon API or per-widget polling was added. Existing CSS tokens and all
+three palettes are preserved. Earlier screenshots below and above may show
+the previous HUD.
+
+### Checks
+
+```sh
+node --test tests/eva-model.test.js
+npm run web:stage
+CHROME_BIN=chromium node tests/eva-chromium.js /tmp/eva-screenshots
+```
+
+The Chromium test opens the staged application and xterm renderer with
+simulated Tauri IPC and backend telemetry. For the actual WebView2 app use
+`npm run test:eva -- "path/to/eDEX-Nova.exe"` on Windows with a disposable
+profile and no other instance running. Browser fixtures do not verify
+native sensor availability or OS display scaling.
 
 ## Changing the colours
 
@@ -235,7 +272,8 @@ Notes:
 | `src/assets/css/evangelion.css` | Fallback tokens for the three variants and the full shell restyle (scoped to `html.eva-mode`) |
 | `src/assets/css/eva_hud.css` | Styles for the ported EVA-UI components / HUD module |
 | `src/classes/evaUi.class.js` | `window.EvaUI`: `statusPlate`, `statTile`, `levelBars`, `scope` |
-| `src/classes/evaHud.class.js` | `EvaHud` module (telemetry + DOM lifecycle) |
+| `src/classes/evaHud.class.js` | MAGI view, history, isolated gallery and renderer lifecycle |
+| `src/classes/evaTelemetry.js` | Push sample reducer, freshness, thresholds and demo replay |
 | `src/classes/themeEditor.class.js` | Theme editor; `evaPaletteSection()` adds the 20 EVA palette fields for themes with `eva`, `readForm()` syncs `colors.r/g/b` from the accent |
 | `src/assets/css/theme_editor.css` | Scrollable field list inside the dialog; wider inputs for EVA token values |
 | `src/assets/fonts/eva/*.woff2` | Barlow Condensed, Share Tech Mono, League Gothic, Geist, Geist Mono (OFL, see `OFL.txt`) |

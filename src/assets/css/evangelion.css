@@ -90,7 +90,8 @@
  * Original (amber) is the default. Modern and Mono mirror the three EVA-UI
  * themes: same geometry, different colour/type/finish.
  * ========================================================================== */
-html.eva-mode {
+html.eva-mode,
+#eva-demo-panel {
     --eu-bg: #060405;
     --eu-surface: #0b0607;
     --eu-surface-2: #12090a;
@@ -130,7 +131,8 @@ html.eva-mode {
     --color_grey: #12090a;
 }
 
-html.eva-mode[data-eva="modern"] {
+html.eva-mode[data-eva="modern"],
+#eva-demo-panel[data-eva="modern"] {
     --eu-bg: #09090b;
     --eu-surface: #0f0f12;
     --eu-surface-2: #18181b;
@@ -164,7 +166,8 @@ html.eva-mode[data-eva="modern"] {
     --color_grey: #18181b;
 }
 
-html.eva-mode[data-eva="mono"] {
+html.eva-mode[data-eva="mono"],
+#eva-demo-panel[data-eva="mono"] {
     --eu-bg: #0a0a0a;
     --eu-surface: #0e0e0e;
     --eu-surface-2: #171717;
@@ -1043,4 +1046,16 @@ html.eva-mode #pluginManager .edex-plugin-error {
         animation-iteration-count: 1 !important;
         transition-duration: 0.001ms !important;
     }
+}
+
+/* Keep the EVA instruments readable in a narrow 4:3 window. */
+@media (max-aspect-ratio: 3/2) {
+    html.eva-mode div#mod_clock h1 { font-size: min(4.5vh, 3vw); white-space: nowrap; }
+}
+
+/* The touch keyboard can otherwise cover expanded MAGI controls on 16:10
+   and 4:3 displays. Keep the right rail interactive and the keys inside it. */
+html.eva-mode section#mod_column_right { z-index: 2; }
+@media (max-width: 1300px) and (max-aspect-ratio: 8/5) {
+    html.eva-mode section#keyboard:not(.animation_state_1):not(.animation_state_2) > .keyboard_row { scale: .88; }
 }
