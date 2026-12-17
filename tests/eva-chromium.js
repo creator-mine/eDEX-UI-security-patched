@@ -33,6 +33,22 @@ const modelRequests = [];
 const savedHistory = [];
 let terminalWrites = 0;
 const provider = "https://provider.test/v1";
+const otherProvider = "https://provider.test/other/v1";
+const longProvider = "https://provider.test/long/v1";
+const scopedKey = destination => "destination-v2." + Buffer.from(destination).toString("hex");
+const longHistory = Array.from({ length: 60 }, (_, i) => [
+    { role: "user", content: "OLD_TURN_" + i + " " + "x".repeat(1400) },
+    { role: "assistant", content: "", tool_calls: [{ id: "c" + i, type: "function", function: { name: "test", arguments: "{}" } }] },
+    { role: "tool", tool_call_id: "c" + i, content: "SYNTHETIC_RESULT_" + i },
+    { role: "assistant", content: "Done." }
+]).flat();
+longHistory.unshift({ role: "tool", tool_call_id: "unpaired", content: "ORPHAN_HEAD" });
+longHistory.push({ role: "user", content: "INCOMPLETE_TURN" }, { role: "assistant", content: "", tool_calls: [{ id: "unfinished" }] });
+const secrets = new Map([
+    ["apiKey", "OLD_UNSCOPED_KEY"],
+    ["history", JSON.stringify({ messages: [{ role: "user", content: "OLD_UNSCOPED_HISTORY" }] })],
+    [scopedKey(longProvider), JSON.stringify({ history: longHistory })]
+]);
 const dev = http.createServer((req, res) => {
     const route = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
     if (testAI && ["/mock-ai/main.js", "/mock-ai/style.css"].includes(route)) {
@@ -93,7 +109,7 @@ wss.on("connection", (peer, req) => {
             break;
         case "telemetry.setTopics": session.topics = params.topics; break;
         case "telemetry.snapshot": result = packet(0); break;
-        case "system.info": result = { cpu: { cores: 8, manufacturer: "Demo", brand: "Mock" }, networkInterfaces: [] }; break;
+        case "system.info": result = { cpu: { cores: 8, manufacturer: "Demo", brand: "Mock" }, networkInterfaces: [{ iface: "fixture-private-network", ip4: "192.0.2.10" }] }; break;
         case "terminal.create": result = { id: 1, wsUrl: "ws://" + address + "/pty" }; break;
         case "fs.readdir": result = []; break;
         case "plugins.list":
@@ -103,20 +119,23 @@ wss.on("connection", (peer, req) => {
             break;
         case "plugins.issueCapability": result = { token: "fixture-only-capability", permissions: manifest.permissions }; break;
         case "plugins.getSettings": result = { provider: "custom", baseUrl: provider, model: "fixture", systemPrompt: "Keep my custom prompt." }; break;
+        case "plugins.setSettings": result = true; break;
+        case "secrets.get": result = secrets.get(params.key) || null; break;
         case "secrets.set":
-            if (params.key === "history") savedHistory.push(JSON.parse(params.value));
+            secrets.set(params.key, params.value);
+            if (params.key.startsWith("destination-v2.")) savedHistory.push(JSON.parse(params.value).history);
             result = true;
             break;
         case "net.streamOpen": {
             const body = JSON.parse(params.request.body);
-            modelRequests.push({ url: params.request.url, body });
+            modelRequests.push({ url: params.request.url, headers: params.request.headers, body });
             const last = body.messages.at(-1);
             let delta = { content: last.role === "tool" ? "The reviewed diagnostic result was handled." : "Ordinary chat." };
-            if (last.role === "user" && body.tools?.length && /health|recent/i.test(last.content)) {
-                const recent = /recent/i.test(last.content);
+            if (last.role === "user" && body.tools?.length && /health|recent|network stats/i.test(last.content)) {
+                const recent = /recent/i.test(last.content), network = /network stats/i.test(last.content);
                 delta = { tool_calls: [{ index: 0, id: "fixture-tool", type: "function", function: {
-                    name: recent ? "get_recent_alerts" : "get_app_health",
-                    arguments: recent ? '{"metric":"cpu"}' : "{}"
+                    name: recent ? "get_recent_alerts" : network ? "get_system_info" : "get_app_health",
+                    arguments: recent ? '{"metric":"cpu"}' : network ? '{"topic":"network"}' : "{}"
                 } }] };
             }
             setTimeout(() => {
@@ -129,10 +148,11 @@ wss.on("connection", (peer, req) => {
         }
         case "net.fetch":
             if (testAI) {
-                modelRequests.push({ url: params.request.url, body: JSON.parse(params.request.body) });
-                result = { ok: true, status: 200, body: JSON.stringify({ choices: [{ message: {
-                    content: "Fixture explanation of the edited terminal text."
-                } }] }) };
+                const request = params.request;
+                modelRequests.push({ url: request.url, headers: request.headers, body: request.body ? JSON.parse(request.body) : null });
+                result = { ok: true, status: 200, body: JSON.stringify(request.url.endsWith("/models")
+                    ? { data: [{ id: "mock-model" }] }
+                    : { choices: [{ message: { content: "Fixture explanation of the edited terminal text." } }] }) };
             }
             break;
         default: break;
@@ -384,7 +404,17 @@ async function runAi(contexts) {
             await command("Input.dispatchMouseEvent", { type, x: point.x + origin.x, y: point.y + origin.y, button: "left", clickCount: 1 });
         }
     }
+    async function setField(selector, value) {
+        await frameEval(`(() => {
+            const field = document.querySelector(${JSON.stringify(selector)});
+            field.value = ${JSON.stringify(value)};
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+        })()`);
+    }
+    const ready = () => waitFrame('document.querySelector("#ai-send")?.disabled === false');
+    const changeDestination = async target => { await setField("#ai-base-url", target); await ready(); };
     async function submit(prompt) {
+        await ready();
         await frameEval(`document.querySelector("#ai-input").value = ${JSON.stringify(prompt)}`);
         await clickInFrame("#ai-send");
     }
@@ -479,6 +509,70 @@ async function runAi(contexts) {
         !explanation.body.messages[0].content.includes("explicitly requests another"));
     check("terminal is untouched and selected content is not written to history",
         terminalWrites === 0 && !JSON.stringify(savedHistory).includes("FIXTURE_SECRET_SAMPLE"));
+    check("legacy key and history were not used", !JSON.stringify(modelRequests).includes("OLD_UNSCOPED_"));
+    await frameEval('document.querySelector("#ai-legacy").open = true');
+    await waitFrame('document.querySelector("#ai-legacy-text").textContent.includes("OLD_UNSCOPED_HISTORY")');
+    check("legacy archive is local only", !JSON.stringify(modelRequests).includes("OLD_UNSCOPED_HISTORY"));
+    await frameEval('document.querySelector("#ai-legacy").open = false');
+
+    await submit("network stats");
+    await waitFrame('document.querySelector("#ai-tool-review")?.hidden === false');
+    const aggregate = await frameEval('document.querySelector("#ai-review-data").textContent');
+    check("system info is aggregated and waits for approval",
+        JSON.parse(aggregate).interfaceCount === 1 && JSON.parse(aggregate).interfacesWithIpv4 === 1 &&
+        !/192\.0\.2|fixture-private/.test(aggregate) && modelRequests.at(-1).body.messages.at(-1).role === "user");
+    await clickInFrame("#ai-review-send");
+    await ready();
+    check("system info sends only the exact approved result; it is not saved",
+        modelRequests.at(-1).body.messages.at(-1).content === aggregate && !JSON.stringify(savedHistory).includes("interfacesWithIpv4"));
+
+    await setField("#ai-api-key", "KEY_FOR_A_ONLY");
+    await setField("#ai-temperature", "0");
+    await clickInFrame("#ai-save");
+    await ready();
+    await submit("FIRST_ADDRESS_ONLY");
+    await ready();
+    check("0 temperature is sent unchanged, and the scoped key is used at A",
+        modelRequests.at(-1).body.temperature === 0 && modelRequests.at(-1).headers.Authorization === "Bearer KEY_FOR_A_ONLY");
+    const countBeforeInvalid = modelRequests.length;
+    await setField("#ai-temperature", "2.5");
+    await submit("INVALID_TEMP");
+    check("out-of-range temperature prevents a request", modelRequests.length === countBeforeInvalid);
+    await setField("#ai-temperature", "0");
+
+    // Same host, different unsaved base path: every path of sending must use B without A's key or history.
+    await changeDestination(otherProvider);
+    await clickInFrame("#ai-models-btn");
+    await waitFrame('document.querySelector("#ai-models-list option, #ai-models option")?.value === "mock-model"');
+    check("unsaved destination edit isolates the key for /models",
+        modelRequests.at(-1).url === otherProvider + "/models" && !modelRequests.at(-1).headers.Authorization);
+    await clickInFrame("#ai-selection-send");
+    await ready();
+    check("unsaved destination edit isolates terminal explanations", modelRequests.at(-1).url === otherProvider + "/chat/completions" &&
+        !modelRequests.at(-1).headers.Authorization && !JSON.stringify(modelRequests.at(-1)).includes("FIRST_ADDRESS_ONLY"));
+    await submit("SECOND_ADDRESS_ONLY");
+    await ready();
+    check("unsaved destination edit isolates ordinary chat", modelRequests.at(-1).url === otherProvider + "/chat/completions" &&
+        !modelRequests.at(-1).headers.Authorization && modelRequests.at(-1).body.messages.length === 2);
+    await changeDestination("https://PROVIDER.test:443/v1/");
+    await submit("RETURN_TO_FIRST_ADDRESS");
+    await ready();
+    check("normalized equivalent URL restores only A's history and key", modelRequests.at(-1).url === provider + "/chat/completions" &&
+        modelRequests.at(-1).headers.Authorization === "Bearer KEY_FOR_A_ONLY" &&
+        JSON.stringify(modelRequests.at(-1)).includes("FIRST_ADDRESS_ONLY") &&
+        !/SECOND_ADDRESS_ONLY|interfacesWithIpv4/.test(JSON.stringify(modelRequests.at(-1))));
+
+    await changeDestination(longProvider);
+    await submit("AFTER_LONG_HISTORY");
+    await ready();
+    const bounded = modelRequests.at(-1).body.messages;
+    const serialized = JSON.stringify(bounded);
+    check("long history is bounded and retains whole tool exchanges",
+        bounded.length <= 102 && Buffer.byteLength(serialized) < 51000 && !/ORPHAN_HEAD|INCOMPLETE_TURN|OLD_TURN_0 /.test(serialized) &&
+        bounded.filter(m => m.role === "tool").length > 0 &&
+        bounded.filter(m => m.role === "tool").every((m) =>
+            bounded[bounded.indexOf(m) - 1]?.tool_calls?.[0]?.id === m.tool_call_id));
+
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     cdp?.close();

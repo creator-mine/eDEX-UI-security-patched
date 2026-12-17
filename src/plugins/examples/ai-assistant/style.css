@@ -257,3 +257,20 @@ body.modal-open .modal_popup:has(#ai-assistant) {
     min-height: 3em;
     max-height: 16vh;
 }
+
+#ai-destination {
+    margin: .4em 0;
+    overflow-wrap: anywhere;
+}
+
+#ai-legacy summary {
+    cursor: pointer;
+}
+
+#ai-legacy-text {
+    max-height: 12rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
