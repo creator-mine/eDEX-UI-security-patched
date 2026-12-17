@@ -1,7 +1,7 @@
 {
     "id": "ai-assistant",
     "name": "AI Assistant",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "description": "Chat with OpenAI-compatible APIs, Ollama or LM Studio.",
     "author": "eDEX-Nova",
     "main": "main.js",

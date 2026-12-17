@@ -44,6 +44,17 @@ Then select **Ollama**, keep `http://localhost:11434/v1`, set the model to `llam
 
 Start the local server in LM Studio, select **LM Studio**, keep `http://localhost:1234/v1`, and set the model to the one loaded in LM Studio.
 
+## Reply language (1.2.1)
+
+The current interface language (English or Russian) is sent as an instruction
+in the existing `system` message, not as a separate provider-specific field.
+In normal chat it is the default: you can still explicitly ask for a different
+reply language. The plugin does not overwrite your saved system prompt.
+**Explain selected terminal text** uses the interface language even when the
+output is in another language, and asks the model to preserve quoted commands
+and errors as written. After changing the interface language, save Settings
+and reload the UI so the plugin uses the new language.
+
 ## Read-only diagnostics and selected output (1.2.0)
 
 - **`get_recent_alerts`** returns recent live MAGI transitions plus a 60-second

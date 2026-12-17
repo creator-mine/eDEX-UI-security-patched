@@ -26,6 +26,7 @@ const cwd = "C:\\Mock";
 const paths = { userData: cwd, themes: cwd + "\\themes", keyboards: cwd + "\\keyboards",
     settingsFile: cwd + "\\settings.json", shortcutsFile: cwd + "\\shortcuts.json", fonts: cwd + "\\fonts" };
 const testAI = process.env.EDEX_CHROMIUM_AI === "1";
+const aiLanguage = process.env.EDEX_TEST_AI_LANGUAGE === "en" ? "en" : "ru";
 const pluginRoot = path.join(root, "..", "src", "plugins", "examples", "ai-assistant");
 const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, "plugin.json")));
 const modelRequests = [];
@@ -51,7 +52,7 @@ const dev = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server: dev });
 const peers = new Set();
 const calls = [];
-let theme = "evangelion", language = "ru", address, chrome, cdp;
+let theme = "evangelion", language = testAI ? aiLanguage : "ru", address, chrome, cdp;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "eva-chrome-"));
 fs.mkdirSync(target, { recursive: true });
 
@@ -101,7 +102,7 @@ wss.on("connection", (peer, req) => {
                 { id: "fixture-private-plugin-name", invalid: true, error: "fixture-private-path" }] : [];
             break;
         case "plugins.issueCapability": result = { token: "fixture-only-capability", permissions: manifest.permissions }; break;
-        case "plugins.getSettings": result = { provider: "custom", baseUrl: provider, model: "fixture" }; break;
+        case "plugins.getSettings": result = { provider: "custom", baseUrl: provider, model: "fixture", systemPrompt: "Keep my custom prompt." }; break;
         case "secrets.set":
             if (params.key === "history") savedHistory.push(JSON.parse(params.value));
             result = true;
@@ -348,7 +349,7 @@ async function runAi(contexts) {
     await command("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await command("Page.navigate", { url: "http://" + address + "/index.html?ai" });
     await waitFor('window.edexCommands?.has("ai-assistant.explain-selection") && !!window.term?.[0]?.term');
-    check("AI v1.2.0 loaded through the real iframe, capability and command registry",
+    check("AI " + manifest.version + " loaded through the real iframe, capability and command registry",
         await ev('document.querySelector("iframe.plugin-sandbox-frame").sandbox.value === "allow-scripts allow-modals"'));
     const frames = (await command("Page.getFrameTree")).frameTree.childFrames;
     const frame = frames.find(node => node.frame.url.endsWith("/plugin-sandbox.html"));
@@ -404,6 +405,12 @@ async function runAi(contexts) {
     })()`);
     await submit("recent alerts");
     await waitFrame('document.querySelector("#ai-tool-review")?.hidden === false');
+    const responseLanguage = language === "ru" ? "Russian (ru)" : "English (en)";
+    const chatSystem = modelRequests[0].body.messages[0].content;
+    check(language + ": normal chat sends interface language without replacing custom prompt",
+        chatSystem.startsWith("Keep my custom prompt.\n\n") &&
+        chatSystem.includes("Interface language: " + responseLanguage) &&
+        chatSystem.includes("unless the user explicitly requests another response language"));
     const shown = await frameEval('document.querySelector("#ai-review-data").textContent');
     const alertData = JSON.parse(shown);
     check("MAGI exact preview is live, with sustained events and a bounded graph",
@@ -446,7 +453,7 @@ async function runAi(contexts) {
         terminal.select(0, terminal.buffer.active.cursorY - 1, "ERROR FIXTURE_SECRET_SAMPLE".length);
         window.openCommandPalette();
         const query = document.getElementById("commandPalette");
-        query.value = "объяснить выделенное";
+        query.value = " ${language === "ru" ? "объяснить выделенное" : "explain selected"}".trim();
         query.dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
     await click("#commandPalette-results li[data-command-index]");
@@ -466,6 +473,10 @@ async function runAi(contexts) {
         modelRequests.length === 6 && explanation.url === provider + "/chat/completions" &&
         explanation.body.messages.length === 2 && !explanation.body.tools &&
         explanation.body.messages[1].content.includes("ERROR [removed]") && !JSON.stringify(explanation).includes("FIXTURE_SECRET_SAMPLE"));
+    check(language + ": terminal explanation uses the same interface language without chat prompt",
+        explanation.body.messages[0].content.includes("Interface language: " + responseLanguage) &&
+        !explanation.body.messages[0].content.includes("Keep my custom prompt.") &&
+        !explanation.body.messages[0].content.includes("explicitly requests another"));
     check("terminal is untouched and selected content is not written to history",
         terminalWrites === 0 && !JSON.stringify(savedHistory).includes("FIXTURE_SECRET_SAMPLE"));
 }

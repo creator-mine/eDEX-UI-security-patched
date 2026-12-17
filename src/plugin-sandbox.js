@@ -87,6 +87,7 @@
     function installI18n(payload) {
         const language = payload.language || "en";
         const dictionaries = payload.dictionaries || {};
+        document.documentElement.lang = Object.hasOwn(dictionaries, language) ? language : "en";
         window.t = (key, fallback, vars) => {
             const dictionary = dictionaries[language] || {};
             let text = dictionary[key] !== undefined ? dictionary[key] : (fallback !== undefined ? fallback : key);
