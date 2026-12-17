@@ -75,7 +75,9 @@ pub fn prepare_preview() -> io::Result<PathBuf> {
     // Reject a preview profile redirected to other application data.
     let metadata = fs::symlink_metadata(&path)?;
     if !metadata.file_type().is_dir() || metadata.file_type().is_symlink() {
-        return Err(io::Error::other("preview profile must be an ordinary directory"));
+        return Err(io::Error::other(
+            "preview profile must be an ordinary directory",
+        ));
     }
     #[cfg(windows)]
     {

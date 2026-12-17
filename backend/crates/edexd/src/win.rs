@@ -200,7 +200,6 @@ pub fn battery_info() -> Value {
     battery()
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,20 +207,35 @@ mod tests {
 
     #[test]
     fn power_status_distinguishes_unavailable_no_battery_and_zero_percent() {
-        assert_eq!(power_status(255, 255, 255), json!({
-            "hasBattery": null, "percent": null, "isCharging": null, "acConnected": null
-        }));
-        assert_eq!(power_status(1, 128, 255), json!({
-            "hasBattery": false, "percent": null, "isCharging": null, "acConnected": true
-        }));
-        assert_eq!(power_status(0, 4, 0), json!({
-            "hasBattery": true, "percent": 0, "isCharging": false, "acConnected": false
-        }));
-        assert_eq!(power_status(255, 8, 255), json!({
-            "hasBattery": true, "percent": null, "isCharging": true, "acConnected": null
-        }));
-        assert_eq!(power_status(1, 255, 61), json!({
-            "hasBattery": null, "percent": 61, "isCharging": null, "acConnected": true
-        }));
+        assert_eq!(
+            power_status(255, 255, 255),
+            json!({
+                "hasBattery": null, "percent": null, "isCharging": null, "acConnected": null
+            })
+        );
+        assert_eq!(
+            power_status(1, 128, 255),
+            json!({
+                "hasBattery": false, "percent": null, "isCharging": null, "acConnected": true
+            })
+        );
+        assert_eq!(
+            power_status(0, 4, 0),
+            json!({
+                "hasBattery": true, "percent": 0, "isCharging": false, "acConnected": false
+            })
+        );
+        assert_eq!(
+            power_status(255, 8, 255),
+            json!({
+                "hasBattery": true, "percent": null, "isCharging": true, "acConnected": null
+            })
+        );
+        assert_eq!(
+            power_status(1, 255, 61),
+            json!({
+                "hasBattery": null, "percent": 61, "isCharging": null, "acConnected": true
+            })
+        );
     }
 }

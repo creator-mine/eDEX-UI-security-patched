@@ -1,6 +1,6 @@
 "use strict";
 
-// Run with CHROME_BIN=... node tests/hardware-chromium.js [prebuild-web].
+// Run with CHROME_BIN=/path/to/chrome-headless-shell node tests/hardware-chromium.js [prebuild-web].
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -78,9 +78,16 @@ async function main() {
     try {
         await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
         const address = `http://127.0.0.1:${server.address().port}/hardware.html`;
-        const result = await promisify(execFile)(process.env.CHROME_BIN || "chromium",
-            ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking",
-                "--virtual-time-budget=4200", "--dump-dom", "--user-data-dir=" + profile, address], {timeout: 20000});
+        const binary = process.env.CHROME_BIN || "chromium";
+        let result;
+        try {
+            result = await promisify(execFile)(binary, ["--headless", "--no-sandbox", "--disable-dev-shm-usage",
+                "--no-first-run", "--disable-background-networking", "--virtual-time-budget=4200", "--dump-dom",
+                "--user-data-dir=" + profile, address], {timeout: 20000, env: { ...process.env, XDG_CONFIG_HOME: profile }});
+        } catch (error) {
+            const detail = error.stderr?.trim().split("\n").slice(0, 5).join("\n") || error.code || error.message;
+            throw new Error(`Could not run Chromium (${binary}). Set CHROME_BIN to an installed Chrome or Chrome for Testing headless shell.\n${detail}`);
+        }
         const data = result.stdout.match(/<pre id="hardware-test-results">([^<]+)<\/pre>/);
         assert.ok(data, "browser did not reach the hardware assertions");
         const checks = JSON.parse(data[1]);

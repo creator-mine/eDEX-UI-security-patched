@@ -1,6 +1,6 @@
 // Runs the staged application, including real xterm, in Chromium with local-only
 // mock Tauri IPC and backend frames. No daemon, user profile or Windows required.
-// npm run web:stage && CHROME_BIN=chromium node tests/eva-chromium.js [output-dir]
+// npm run web:stage && CHROME_BIN=/path/to/chrome-headless-shell node tests/eva-chromium.js [output-dir]
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -26,6 +26,8 @@ const cwd = "C:\\Mock";
 const paths = { userData: cwd, themes: cwd + "\\themes", keyboards: cwd + "\\keyboards",
     settingsFile: cwd + "\\settings.json", shortcutsFile: cwd + "\\shortcuts.json", fonts: cwd + "\\fonts" };
 const testAI = process.env.EDEX_CHROMIUM_AI === "1";
+const testNativeEvaContract = process.env.EDEX_CHROMIUM_NATIVE_EVA === "1";
+let testSavedSettings = null, testThemeOverride = null;
 const aiLanguage = process.env.EDEX_TEST_AI_LANGUAGE === "en" ? "en" : "ru";
 const pluginRoot = path.join(root, "..", "src", "plugins", "examples", "ai-assistant");
 const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, "plugin.json")));
@@ -58,11 +60,12 @@ const dev = http.createServer((req, res) => {
     const requested = path.resolve(root, "." + route);
     if (!requested.startsWith(root + path.sep)) return res.writeHead(404).end();
     try {
+        const body = fs.readFileSync(requested);
         res.writeHead(200, {
             "Content-Type": types[path.extname(requested)] || "application/octet-stream",
             "Content-Security-Policy": csp
         });
-        res.end(fs.readFileSync(requested));
+        res.end(body);
     } catch { res.writeHead(404).end(); }
 });
 const wss = new WebSocketServer({ server: dev });
@@ -105,8 +108,14 @@ wss.on("connection", (peer, req) => {
             result = { paths, fonts, shortcuts: [], themes, keyboards: { "en-US": json("kb_layouts/en-US.json") },
                 settings: { theme, language, keyboard: "en-US", cwd, nointro: true, audio: false, disableFeedbackAudio: true,
                     port: 3000, globeMode: "off", checkUpdates: false,
-                    layout: { left: ["clock"], right: ["evaHud", "gpuinfo", "diskusage", "thermals"] } } };
+                    layout: { left: ["clock"], right: testNativeEvaContract ? ["gpuinfo", "diskusage", "thermals"] : ["evaHud", "gpuinfo", "diskusage", "thermals"] },
+                    ...(testSavedSettings || {}) } };
             break;
+        case "theme.getOverride": result = testThemeOverride; break;
+        case "theme.setOverride": testThemeOverride = params.name; result = true; break;
+        case "settings.save": testSavedSettings = params.settings; result = true; break;
+        case "themes.save": themes[params.name] = params.data; result = true; break;
+        case "themes.remove": delete themes[params.name]; result = true; break;
         case "telemetry.setTopics": session.topics = params.topics; break;
         case "telemetry.snapshot": result = packet(0); break;
         case "system.info": result = { cpu: { cores: 8, manufacturer: "Demo", brand: "Mock" }, networkInterfaces: [{ iface: "fixture-private-network", ip4: "192.0.2.10" }] }; break;
@@ -212,18 +221,39 @@ async function clipCheck(selector) {
 async function main() {
     await new Promise(resolve => dev.listen(0, "127.0.0.1", resolve));
     address = "127.0.0.1:" + dev.address().port;
-    chrome = spawn(process.env.CHROME_BIN || "chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage",
+    const binary = process.env.CHROME_BIN || "chromium";
+    let startupError, stderr = "";
+    chrome = spawn(binary, ["--headless", "--no-sandbox", "--disable-dev-shm-usage",
         "--no-first-run", "--disable-background-networking", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-        "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
-    let debugPort;
-    for (let i = 0; i < 80 && !debugPort; i++) {
+        "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
+        "--user-data-dir=" + profile, "about:blank"], {
+        stdio: ["ignore", "ignore", "pipe"],
+        env: { ...process.env, XDG_CONFIG_HOME: profile }
+    });
+    chrome.on("error", error => { startupError = error; });
+    chrome.stderr.on("data", data => { stderr = (stderr + data).slice(-6000); });
+    const running = () => chrome.exitCode === null && chrome.signalCode === null && !startupError;
+    const until = Date.now() + 15000;
+    let page;
+    while (running() && Date.now() < until) {
+        try {
+            const port = Number(fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
+            if (Number.isInteger(port) && port > 0 && port <= 65535) {
+                const response = await fetch("http://127.0.0.1:" + port + "/json/list", { signal: AbortSignal.timeout(1000) });
+                if (response.ok) page = (await response.json()).find(entry => entry.type === "page" && entry.webSocketDebuggerUrl);
+                if (page) break;
+            }
+        } catch { /* The browser and its first page may not be ready yet. */ }
         await sleep(100);
-        try { debugPort = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch {}
-        if (chrome.exitCode !== null) throw new Error("Chromium exited " + chrome.exitCode);
     }
-    assert.ok(debugPort, "Chromium DevTools port");
-    const page = (await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json()).find(entry => entry.type === "page");
-    cdp = new WebSocket(page.webSocketDebuggerUrl);
+    if (!page) {
+        throw new Error(`Could not start Chromium (${binary}): ${startupError?.message || chrome.signalCode || chrome.exitCode || "DevTools did not become ready"}. Set CHROME_BIN to an installed Chrome or Chrome for Testing headless shell.\n${stderr.trim()}`);
+    }
+    const debuggerUrl = new URL(page.webSocketDebuggerUrl);
+    assert.ok(debuggerUrl.protocol === "ws:" && debuggerUrl.hostname === "127.0.0.1", "DevTools must be on loopback");
+    // The local Node client does not send an Origin header; keep Chromium's
+    // normal Origin policy instead of setting --remote-allow-origins=*.
+    cdp = new WebSocket(debuggerUrl, { handshakeTimeout: 5000 });
     await new Promise((resolve, reject) => { cdp.once("open", resolve); cdp.once("error", reject); });
     const errors = [];
     const isolatedContexts = new Map();
@@ -261,6 +291,8 @@ async function main() {
         const image = await command("Page.captureScreenshot", { format: "png" });
         fs.writeFileSync(path.join(target, name + ".png"), Buffer.from(image.data, "base64"));
     };
+    const browserVersion = await command("Browser.getVersion");
+    fs.writeFileSync(path.join(target, "browser.json"), JSON.stringify(browserVersion, null, 2));
     await command("Page.enable");
     await command("Runtime.enable");
     await command("Page.addScriptToEvaluateOnNewDocument", { source: `
@@ -279,6 +311,19 @@ async function main() {
         assert.deepEqual(errors, [], "uncaught page exceptions");
         check("no uncaught renderer or sandbox exceptions", true);
         fs.writeFileSync(path.join(target, "checks.json"), JSON.stringify(checking, null, 2));
+        return;
+    }
+
+    if (testNativeEvaContract) {
+        const { runEva } = require("./eva");
+        theme = "tron";
+        await command("Page.navigate", { url: "http://" + address + "/index.html?native-eva-contract" });
+        const feed = setInterval(() => push(packet(1)), 750);
+        try {
+            const ok = await runEva({ ev, send: command, waitFor: (expr, timeout) => waitFor(expr, timeout) }, "chromium");
+            assert.ok(ok, "native EVA suite contract failed in the staged renderer fixture");
+            assert.deepEqual(errors, [], "uncaught page exceptions");
+        } finally { clearInterval(feed); }
         return;
     }
 
@@ -576,7 +621,7 @@ async function runAi(contexts) {
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     cdp?.close();
-    if (chrome && chrome.exitCode === null) {
+    if (chrome?.pid && chrome.exitCode === null && chrome.signalCode === null) {
         const exit = new Promise(resolve => chrome.once("exit", resolve));
         chrome.kill();
         await exit;

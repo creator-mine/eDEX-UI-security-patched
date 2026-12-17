@@ -10,13 +10,13 @@
 // an authenticated loopback WebSocket.
 
 mod commands;
-mod dashboard;
-mod security_dashboard;
 mod daemon;
+mod dashboard;
 mod data_migration;
 mod open;
 mod placement;
 mod protocol;
+mod security_dashboard;
 mod shortcuts;
 mod window_state;
 
@@ -161,7 +161,9 @@ fn main() {
         match data_migration::prepare_preview() {
             Ok(dir) => dir,
             Err(error) => {
-                show_fatal_error(&format!("Could not prepare the isolated preview profile: {error}"));
+                show_fatal_error(&format!(
+                    "Could not prepare the isolated preview profile: {error}"
+                ));
                 std::process::exit(1);
             }
         }

@@ -1,62 +1,37 @@
 // eDEX-Nova 4.1.1 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
-// Usage: CDP_PORT=<port> node tests/functional.js (app launched with WebView2 remote debugging)
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-const WebSocket = require(path.join(__dirname, "..", "node_modules", "ws"));
+// Run via tests/run-tests.js; the runner supplies an isolated profile and local fixture.
+const fs = require("node:fs");
+const path = require("node:path");
+const { connect, profileFor, ready, sleep } = require("./native-harness");
 
-const PORT = process.env.CDP_PORT || "9242";
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 let passed = 0, failed = 0;
 function record(name, ok, info) {
     if (ok) passed++; else failed++;
-    console.log(`${ok ? "PASS" : "FAIL"} | ${name} | ${JSON.stringify(info === undefined ? "" : info).slice(0, 400)}`);
-}
-function getTargets() {
-    return new Promise((resolve, reject) => {
-        http.get(`http://127.0.0.1:${PORT}/json`, res => {
-            let d = ""; res.on("data", c => d += c); res.on("end", () => resolve(JSON.parse(d)));
-        }).on("error", reject);
-    });
+    console.log(`${ok ? "PASS" : "FAIL"} | ${name} | ${JSON.stringify(info ?? "").slice(0, 400)}`);
 }
 
 (async () => {
-    const targets = await getTargets();
-    const page = targets.find(t => t.type === "page" && /tauri\.localhost/.test(t.url || "")) || targets.find(t => t.type === "page");
-    const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 200 * 1024 * 1024 });
-    let seq = 0; const pending = new Map(); const errors = []; let collectErrors = false;
-    ws.on("message", raw => {
-        const m = JSON.parse(raw);
-        if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
-        if (m.method === "Runtime.exceptionThrown") {
-            const desc = (m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text;
-            if (collectErrors) errors.push(String(desc).slice(0, 300));
+    const errors = [];
+    let collectErrors = false;
+    const cdp = await connect(process.env.CDP_PORT, { onEvent(message) {
+        if (!collectErrors) return;
+        if (message.method === "Runtime.exceptionThrown") {
+            const detail = message.params.exceptionDetails;
+            errors.push(String(detail.exception?.description || detail.text).slice(0, 300));
+        } else if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
+            const text = message.params.args.map(a => a.value || a.description || "").join(" ");
+            if (!text.includes("favicon")) errors.push("console: " + text.slice(0, 300));
         }
-        if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
-            const text = (m.params.args || []).map(a => a.value || a.description || "").join(" ");
-            const frames = ((m.params.stackTrace && m.params.stackTrace.callFrames) || []).slice(0, 3).map(frame => `${frame.url}:${frame.lineNumber}:${frame.columnNumber}`).join(",");
-            if (collectErrors && !text.includes("favicon")) errors.push("console: " + text.slice(0, 300) + (frames ? " [" + frames + "]" : ""));
-        }
-    });
-    const send = (method, params = {}) => new Promise(resolve => { const id = ++seq; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
-    await new Promise(r => ws.on("open", r));
-    await send("Runtime.enable"); await send("Page.enable");
-    async function ev(expression) {
-        const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-        if (r.result && r.result.exceptionDetails) throw new Error("eval failed: " + JSON.stringify(r.result.exceptionDetails.exception || r.result.exceptionDetails).slice(0, 500));
-        return r.result && r.result.result ? r.result.result.value : undefined;
-    }
-    async function waitFor(expression, timeoutMs = 20000, label = expression.slice(0, 60)) {
-        const start = Date.now();
-        while (Date.now() - start < timeoutMs) {
-            try { if (await ev(expression)) return true; } catch (e) {}
-            await sleep(300);
-        }
-        throw new Error("timeout: " + label);
-    }
+    } });
+    const { ev, waitFor } = cdp;
     const BUFFER_TEXT = `(() => { try { const b = window.term[0].term.buffer.active; let out = []; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); if (l) out.push(l.translateToString(true)); } return out.join("\\n"); } catch (e) { return ""; } })()`;
 
     try {
+        const profile = await profileFor(cdp);
+        const fixture = new URL(process.env.EDEX_NATIVE_TEST_HTTP);
+        if (fixture.protocol !== "http:" || fixture.hostname !== "127.0.0.1" || !fixture.port) throw new Error("Missing local HTTP fixture.");
+        await waitFor(ready, 35_000, "native renderer and terminal");
+        await waitFor('window.pluginHost?.plugins.has("ai-assistant") && !!window.mods?.["plugin.ai-assistant.launcher"]', 20_000, "AI Assistant fixture");
         // ---------- 1. baseline --------------------------------------------------
         const base = await ev(`({
             theme: window.settings.theme, language: window.settings.language, keyboard: window.settings.keyboard,
@@ -75,14 +50,18 @@ function getTargets() {
             fsDir: window.fsDisp && window.fsDisp.dirpath
         })`);
         record("Boots on tron/RU with edexd domain client (no window.si)", base.theme === "tron" && base.language === "ru" && base.backend && base.si === "undefined" && base.edexSi === "undefined" && !base.eva, { theme: base.theme, language: base.language, backend: base.backend, si: base.si });
-        record("Built-in modules mounted once, EVA HUD and globe not mounted by default", base.registry.filter(id => !id.startsWith("plugin.")).length === 11 && base.registry.indexOf("evaHud") === -1 && base.registry.indexOf("globe") === -1 && base.leftKids.length === 7 && base.rightKids.filter(id => id === "mod_netstat").length === 1 && !base.rightKids.includes("mod_globe") && !base.globeDom && base.rightKids.some(id => id === "edex-plugin-widget"), { registry: base.registry.length, left: base.leftKids.length, right: base.rightKids });
+        record("Default modules mounted, without EVA or the globe",
+            ["clock", "sysinfo", "cpuinfo", "netstat", "diskusage", "thermals"].every(id => base.registry.includes(id)) &&
+            !base.registry.includes("evaHud") && !base.registry.includes("globe") && !base.globeDom &&
+            base.rightKids.filter(id => id === "mod_netstat").length === 1 && base.rightKids.includes("edex-plugin-widget"),
+            { registry: base.registry, right: base.rightKids });
         record("Settings migrated to 3.0: globeMode off, globe removed from layout", base.settings.globeMode === "off" && base.settings.settingsVersion === 3 && !base.settings.right.includes("globe"), base.settings);
         record("Privacy settings default to opt-in (external IP/update checks off) and update checker is gated", typeof base.settings.externalIPLookup === "boolean" && typeof base.settings.checkUpdates === "boolean" && (base.settings.checkUpdates === true || base.settings.updateCheckDefined === false), base.settings);
-        const geoRpc = await ev(`window.edex.backend.rpc("netstat.geoIP", { ip: "8.8.8.8" }).then(() => "resolved", e => String(e.message || e))`);
+        const geoRpc = await ev(`window.edex.backend.rpc("netstat.geoIP", { ip: "192.0.2.1" }).then(() => "resolved", e => String(e.message || e))`);
         record("GeoIP is disabled: no client method, daemon rejects netstat.geoIP", base.geoIP === "undefined" && /Unknown method/.test(geoRpc), { geoIP: base.geoIP, rpc: geoRpc });
         record("Domain API surface is present", ["telemetry", "system", "gpu", "netstat", "net", "fs", "terminal", "settings", "themes", "keyboards", "plugins", "secrets", "update", "log", "backend", "win", "screen", "shortcuts"].every(k => base.domainKeys.includes(k)), base.domainKeys);
         record("Primary terminal attached to edexd session", !!base.terminal.sessionId && base.terminal.ready === 1, base.terminal);
-        await waitFor(`${BUFFER_TEXT}.includes("PS ") || ${BUFFER_TEXT}.includes("> ")`, 15000, "PowerShell prompt");
+        await waitFor(`${BUFFER_TEXT}.includes("PS ") || ${BUFFER_TEXT}.includes(">")`, 15000, "PowerShell prompt");
 
         // ---------- 2. terminal input/output over the edexd WebSocket -----------
         collectErrors = true; errors.length = 0;
@@ -151,12 +130,21 @@ function getTargets() {
 
         // ---------- 4. system / gpu / netstat ------------------------------------
         const info = await ev(`window.edex.system.info()`);
-        record("system.info returns OS, CPU, memory, GPUs, interfaces, disks, chassis, battery", info && info.os && info.os.platform === "win32" && info.cpu.cores >= 4 && info.mem.total > 1e9 && info.networkInterfaces.length >= 2 && info.gpus.length >= 1 && info.disks.length >= 1 && info.chassis && info.chassis.type && info.battery.hasBattery === false, { os: info.os && info.os.distro, cpu: info.cpu.brand, cores: info.cpu.cores, gpu: info.gpus[0] && info.gpus[0].name, iface0: info.networkInterfaces[0] && info.networkInterfaces[0].iface, disks: info.disks.length, chassis: info.chassis.type, battery: info.battery });
-        record("Physical network adapter is ranked before VPN/virtual adapters", info.networkInterfaces[0].iface === "Ethernet 2", info.networkInterfaces.map(n => n.iface));
+        record("system.info returns the Windows inventory schema", info?.os?.platform === "win32" && info.cpu?.cores > 0 &&
+            info.mem?.total > 0 && ["networkInterfaces", "gpus", "disks"].every(key => Array.isArray(info[key])) &&
+            Boolean(info.chassis?.type) && [true, false, null].includes(info.battery?.hasBattery),
+            { cores: info?.cpu?.cores, interfaces: info?.networkInterfaces?.length, adapters: info?.gpus?.length });
         const gpu = await ev(`window.edex.gpu.info()`);
-        record("gpu.info reports live NVIDIA metrics from the persistent nvidia-smi stream", Array.isArray(gpu) && gpu.length >= 1 && gpu[0].utilization !== null && gpu[0].temperature !== null && gpu[0].memoryTotal > 0, gpu[0]);
-        const netstat = await ev(`(async () => { const start = Date.now(); while (Date.now() - start < 15000) { const state = (document.querySelector("#mod_netstat_innercontainer > div:first-child > h2") || {}).innerText; if (state === "ОНЛАЙН") break; await new Promise(r => setTimeout(r, 300)); } return { iface: (document.getElementById("mod_netstat_iname") || {}).innerText, state: (document.querySelector("#mod_netstat_innercontainer > div:first-child > h2") || {}).innerText, ip: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(2) > h2") || {}).innerText, ping: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(3) > h2") || {}).innerText, connCur: (document.querySelector("#mod_conninfo_innercontainer > h1 > i") || {}).innerText, connClass: (document.querySelector("div#mod_conninfo") || {}).className, externalIPLookup: window.settings.externalIPLookup === true }; })()`);
-        record("Netstat + conninfo show live online state, ping/traffic and external IP only when opted in", netstat.iface.includes("Ethernet 2") && netstat.state === "ОНЛАЙН" && (netstat.externalIPLookup ? /^\d+\.\d+\.\d+\.\d+$/.test(netstat.ip) : netstat.ip === "--.--.--.--") && /\d+ms/.test(netstat.ping) && netstat.connClass === "" && /ПРИН\./.test(netstat.connCur), netstat);
+        record("gpu.info reports adapters or an empty list; unsupported sensor values may be null",
+            Array.isArray(gpu) && gpu.every(item => item && ["utilization", "temperature", "memoryTotal"].every(key =>
+                item[key] === null || Number.isFinite(item[key]))), { adapters: gpu?.length });
+        const netstat = await ev(`({
+            mounted: !!document.querySelector("#mod_netstat") && !!document.querySelector("#mod_conninfo"),
+            ip: (document.querySelector("#mod_netstat_innercontainer > div:nth-child(2) > h2") || {}).innerText,
+            optedIn: window.settings.externalIPLookup === true
+        })`);
+        record("Netstat and conninfo mount without reporting an external IP when lookup is disabled",
+            netstat.mounted && !netstat.optedIn && !/^\d+\.\d+\.\d+\.\d+$/.test(netstat.ip || ""), netstat);
         const widgets = await ev(`({
             cpuAvg: (document.getElementById("mod_cpuinfo_usagecounter0") || {}).innerText, cpuSpeed: (document.getElementById("mod_cpuinfo_speed_min") || {}).innerText, cpuTasks: (document.getElementById("mod_cpuinfo_tasks") || {}).innerText,
             ram: (document.getElementById("mod_ramwatcher_info") || {}).innerText, ports: document.querySelectorAll("div.mod_ramwatcher_point.active").length,
@@ -166,8 +154,9 @@ function getTargets() {
             diskRows: document.querySelectorAll("#mod_diskusage_list .disk-row").length, thermGpu: (document.getElementById("mod_thermals_gpu") || {}).innerText,
             sysPower: (document.querySelector("#mod_sysinfo > div:last-child > h2") || {}).innerText, sysUptime: (document.querySelector("#mod_sysinfo > div:nth-child(2) > h2") || {}).innerText
         })`);
-        record("All left-column widgets render live telemetry", /\d+%/.test(widgets.cpuAvg) && /GHz/.test(widgets.cpuSpeed) && /\d+/.test(widgets.cpuTasks) && /\/.*GiB/.test(widgets.ram) && widgets.ports > 0 && widgets.hw[1] === "Desktop" && widgets.top.length === 5 && /\d/.test(widgets.top[0]) && /\d/.test(widgets.sysUptime) && widgets.sysPower.length > 0, widgets);
-        record("GPU / disks / thermals widgets render live telemetry", /NVIDIA/.test(widgets.gpuName) && /%|N\/A/.test(widgets.gpuLoad) && widgets.gpuTemp !== "--°C" && widgets.diskRows >= 1 && widgets.thermGpu !== "--°C", widgets);
+        record("CPU, memory, process and uptime widgets render", /\d+%/.test(widgets.cpuAvg) && /\/.*GiB/.test(widgets.ram) &&
+            widgets.top.length > 0 && /\d/.test(widgets.sysUptime) && Boolean(widgets.hw[1]) && Boolean(widgets.sysPower), widgets);
+        record("GPU, disks and thermals render even on machines without every sensor", Boolean(widgets.gpuLoad) && Boolean(widgets.gpuTemp) && widgets.diskRows >= 1 && Boolean(widgets.thermGpu), widgets);
 
         // ---------- 5. filesystem over RPC --------------------------------------
         const fsInfo = await ev(`(async () => {
@@ -186,22 +175,40 @@ function getTargets() {
         record("Filesystem: disk usage bar, block devices view and directory read work via edexd", /.+%/.test(fsInfo.spaceText) && /диски|block devices/i.test(fsInfo.diskTitle) && fsInfo.deviceCells.length >= 1 && fsInfo.after === fsInfo.before && fsInfo.items > 2, fsInfo);
 
         // ---------- 6. secrets (DPAPI) -------------------------------------------
-        const secret = await ev(`(async () => { await window.edex.secrets.set("v3test", "apiKey", "s3cret-value"); const got = await window.edex.secrets.get("v3test", "apiKey"); await window.edex.secrets.delete("v3test", "apiKey"); const after = await window.edex.secrets.get("v3test", "apiKey"); return { got, after }; })()`);
-        record("secrets.set/get/delete round-trips through Windows DPAPI", secret.got === "s3cret-value" && secret.after === null, secret);
-        const secretFile = path.join(process.env.APPDATA, "eDEX-Nova", "secrets.json");
-        const rawSecrets = fs.existsSync(secretFile) ? fs.readFileSync(secretFile, "utf8") : "";
-        record("secrets.json contains no plaintext", !rawSecrets.includes("s3cret-value"), { bytes: rawSecrets.length });
+        const scope = "native-test", key = "apiKey", sample = "native-test-secret-" + process.env.EDEX_NATIVE_TEST_TOKEN;
+        try {
+            const got = await ev(`(async () => {
+                await window.edex.secrets.set(${JSON.stringify(scope)}, ${JSON.stringify(key)}, ${JSON.stringify(sample)});
+                return window.edex.secrets.get(${JSON.stringify(scope)}, ${JSON.stringify(key)});
+            })()`);
+            const rawSecrets = fs.readFileSync(path.join(profile, "secrets.json"), "utf8");
+            record("DPAPI round-trip is encrypted in the active profile", got === sample &&
+                typeof JSON.parse(rawSecrets)[scope + ":" + key] === "string" && !rawSecrets.includes(sample),
+                { storeBytes: Buffer.byteLength(rawSecrets) });
+        } finally {
+            await ev(`window.edex.secrets.delete(${JSON.stringify(scope)}, ${JSON.stringify(key)})`);
+        }
+        record("Deleting the test secret removes it from the store",
+            await ev(`window.edex.secrets.get(${JSON.stringify(scope)}, ${JSON.stringify(key)})`) === null);
 
-        // ---------- 7. net.fetch / net.stream / update.check ---------------------
+        // ---------- 7. local net.fetch / net.stream / update.check --------------
         const net = await ev(`(async () => {
-            const res = await window.edex.net.fetch({ url: "https://api.github.com/repos/creator-mine/eDEX-UI-security-patched/releases/latest", headers: { "User-Agent": "eDEX-UI" } });
+            const res = await window.edex.net.fetch({ url: ${JSON.stringify(new URL("/json", fixture).href)} });
             const upd = await window.edex.update.check().then(value => ({ value }), error => ({ error: String(error.message || error) }));
-            return { ok: res.ok, status: res.status, hasTag: res.body.includes("tag_name"), upd, checkUpdates: window.settings.checkUpdates === true };
+            return { ok: res.ok, status: res.status, data: JSON.parse(res.body), upd };
         })()`);
-        record("net.fetch proxies HTTPS through edexd with DNS pinning", net.ok === true && net.status === 200 && net.hasTag, { status: net.status, hasTag: net.hasTag });
-        record("update.check is disabled in settings unless the user opts in", net.checkUpdates ? !net.upd.error : /Update checks are disabled/.test(net.upd.error || ""), net.upd);
-        const stream = await ev(`new Promise(resolve => { let text = ""; let chunks = 0; let done = false; const id = window.edex.net.stream({ url: "https://example.com/" }, { onChunk: c => { chunks++; text += c; }, onEnd: () => { if (!done) { done = true; resolve({ chunks, hasHtml: /<html|Example Domain/i.test(text), textLen: text.length, aborted: false }); } }, onError: e => { if (!done) { done = true; resolve({ error: String(e) }); } } }); setTimeout(() => { if (!done) { done = true; window.edex.net.abort(id); resolve({ timeout: true, chunks, textLen: text.length }); } }, 8000); })`);
-        record("net.stream delivers chunks and end notification", stream && stream.chunks >= 1 && stream.hasHtml === true && stream.textLen > 50, stream);
+        record("net.fetch reaches only the explicitly allowlisted local fixture",
+            net.ok && net.status === 200 && net.data.fixture === process.env.EDEX_NATIVE_TEST_TOKEN, { status: net.status });
+        record("Update check stays disabled for the fixture profile", /Update checks are disabled/.test(net.upd.error || ""), net.upd);
+        const stream = await ev(`new Promise(resolve => {
+            let text = "", chunks = 0, done = false;
+            const finish = out => { if (!done) { done = true; clearTimeout(timer); resolve(out); } };
+            const id = window.edex.net.stream({ url: ${JSON.stringify(new URL("/stream", fixture).href)} },
+                { onChunk: chunk => { text += chunk; chunks++; }, onEnd: () => finish({ text, chunks }),
+                    onError: error => finish({ error: String(error) }) });
+            const timer = setTimeout(() => { finish({ timeout: true }); window.edex.net.abort(id); }, 8000);
+        })`);
+        record("net.stream delivers UTF-8 data and a final notification", stream.chunks > 0 && stream.text === "eDEX fixture: Привет 🚀", stream);
         const netErr = await ev(`window.edex.net.fetch({ url: "ftp://example.com/x" }).then(() => "no-error", e => String(e.message || e))`);
         record("net.fetch rejects non-http(s) URLs", /Only http/.test(netErr), netErr);
 
@@ -285,15 +292,11 @@ function getTargets() {
             };
         })()`);
         record("plugins.installBundled copies a bundled example disabled until explicitly enabled", bundled.id === "hello-world" && bundled.enabledOnInstall === false && bundled.listedOnInstall === false && bundled.enabledAfterConfirm === true && !!bundled.dir, bundled);
-        const pluginsFile = path.join(process.env.APPDATA, "eDEX-Nova", "plugins.json");
-        const pluginSettingsFile = path.join(process.env.APPDATA, "eDEX-Nova", "plugin-settings.json");
-        const pluginDataFile = path.join(process.env.APPDATA, "eDEX-Nova", "plugin-data.json");
-        // cleanup test plugin + test storage entries
-        fs.rmSync(path.join(process.env.APPDATA, "eDEX-Nova", "plugins", "hello-world"), { recursive: true, force: true });
-        for (const file of [pluginsFile, pluginSettingsFile, pluginDataFile]) {
-            try { const data = JSON.parse(fs.readFileSync(file, "utf8")); delete data["hello-world"]; delete data["v3-test"]; fs.writeFileSync(file, JSON.stringify(data, null, 4)); } catch (e) {}
-        }
-        record("Bundled test plugin cleaned up", !fs.existsSync(path.join(process.env.APPDATA, "eDEX-Nova", "plugins", "hello-world")), {});
+        const readProfileJson = name => JSON.parse(fs.readFileSync(path.join(profile, name), "utf8"));
+        record("Bundled plugin state and storage are written in the active test profile",
+            readProfileJson("plugins.json")["hello-world"]?.enabled === true &&
+            readProfileJson("plugin-settings.json")["v3-test"]?.a === 1 &&
+            readProfileJson("plugin-data.json")["v3-test"]?.b?.[1] === 2);
 
         // ---------- 9. keyboard layout switching + settings persistence ----------
         const kb = await ev(`(async () => { const a = window.settings.keyboard; const t1 = window.toggleSystemKeyboardLayout(); await new Promise(r => setTimeout(r, 250)); const b = window.settings.keyboard; const t2 = window.toggleSystemKeyboardLayout(); await new Promise(r => setTimeout(r, 500)); const c = window.settings.keyboard; return { a, b, c, t1, t2 }; })()`);
@@ -304,12 +307,10 @@ function getTargets() {
         // ---------- 10. errors -----------------------------------------------------
         record("No runtime errors during the functional run", errors.length === 0, errors.slice(0, 3));
         console.log(`SUMMARY: ${passed}/${passed + failed} passed, ${failed} failed`);
-        ws.close();
-        process.exit(failed ? 1 : 0);
+        process.exitCode = failed ? 1 : 0;
     } catch (error) {
         console.error("FATAL", error);
         console.error(`PARTIAL: ${passed}/${passed + failed} passed, ${failed} failed`);
-        ws.close();
-        process.exit(1);
-    }
-})().catch(e => { console.error("FATAL-OUTER", e); process.exit(1); });
+        process.exitCode = 1;
+    } finally { cdp.close(); }
+})().catch(e => { console.error("FATAL-OUTER", e); process.exitCode = 1; });

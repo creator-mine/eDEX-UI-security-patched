@@ -22,6 +22,7 @@
         "test:dashboards": "node scripts/test-dashboards.js",
         "test:theme": "node scripts/test-theme-palette.js",
         "test:release-ui": "node scripts/test-release-ui.js",
+        "test:native-harness": "node --test tests/native-harness.test.js",
         "test:functional": "node tests/run-tests.js --suite=functional",
         "test:eva": "node tests/run-tests.js --suite=eva",
         "test:e2e": "node tests/run-tests.js --suite=all",

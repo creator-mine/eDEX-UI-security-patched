@@ -330,13 +330,22 @@ impl Sampler {
                 let usage = d.usage();
                 let read = usage.total_read_bytes;
                 let written = usage.total_written_bytes;
-                let (read_rate, write_rate) = self.last_disk.get(&mount)
+                let (read_rate, write_rate) = self
+                    .last_disk
+                    .get(&mount)
                     .filter(|(r, w, _)| read >= *r && written >= *w && (read > 0 || written > 0))
                     .map(|(r, w, then)| {
                         let elapsed = now.duration_since(*then).as_secs_f64();
-                        if elapsed >= 0.1 { (Some(round1((read-r) as f64 / elapsed)), Some(round1((written-w) as f64 / elapsed))) }
-                        else { (None, None) }
-                    }).unwrap_or((None, None));
+                        if elapsed >= 0.1 {
+                            (
+                                Some(round1((read - r) as f64 / elapsed)),
+                                Some(round1((written - w) as f64 / elapsed)),
+                            )
+                        } else {
+                            (None, None)
+                        }
+                    })
+                    .unwrap_or((None, None));
                 history.insert(mount.clone(), (read, written, now));
                 json!({
                     "fs": fs,

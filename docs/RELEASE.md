@@ -26,25 +26,60 @@ Output: `dist/eDEX-Nova-Windows-x64.exe`.
 
 ## Automated checks
 
-Before publishing a release, run on the installed build:
+Before publishing:
 
 ```powershell
-npm run test:shell          # 15 Rust unit tests (src-tauri) + 10 edexd unit tests (cargo test --manifest-path backend/Cargo.toml)
-npm run test:path           # 4 922 comparisons against Node path.win32
-npm run test:release-ui     # UI regression tests (keyboard layouts, update checker, staged sandbox CSS with -- --staged)
-npm run test:e2e            # launches the built exe with WebView2 remote debugging: 34 functional + 28 EVA checks
+cargo fmt --manifest-path backend/Cargo.toml --all -- --check
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+cargo test --locked --manifest-path backend/Cargo.toml
+npm run test:shell
+npm run test:path
+npm run test:release-ui -- --staged
+npm run test:native-harness
 ```
 
-`tests/run-tests.js` accepts an executable path:
-`node tests/run-tests.js "$env:LOCALAPPDATA\eDEX-Nova\eDEX-Nova.exe" --suite=all`.
-It expects a WebView2 Runtime and no other eDEX-Nova instance running (single-instance
-plugin). The suites leave the profile on theme `tron`, language `ru`, keyboard `ru-RU` and
-remove their test theme/plugin/secret.
+### Windows native smoke suites
 
-Data-migration checks (fresh first start) require deleting the test-created
-`%APPDATA%\eDEX-Nova` while leaving `%APPDATA%\eDEX-UI` untouched; then launch the installed
-exe and verify settings, themes, keyboards, fonts, plugins, DPAPI secrets, `cwd` rewrite and
-`.migrated.json`. Never delete the legacy directory in tests.
+Close other eDEX-Nova windows first (the native app enforces a single instance).
+Install the WebView2 Runtime, then use the installed executable, or one in a
+build directory with all bundled resources:
+
+```powershell
+node tests/run-tests.js "C:\path\to\eDEX-Nova.exe" --suite=all
+node tests/run-tests.js "C:\path\to\eDEX-Nova.exe" --suite=all --preview-profile
+```
+
+`--preview-profile` explicitly requests preview mode; a binary compiled for
+preview already defaults to it. `--suite=eva` or `--suite=functional` runs one
+suite. The runner gives the child process disposable APPDATA and WebView2 data
+folders. The suites verify the actual data path reported by the running app
+before changing anything, and the runner removes the disposable folders when
+done. `--keep` retains the test app and profile for inspection. Network fetch
+and stream tests use an explicitly allowlisted loopback fixture; installed
+adapter names and NVIDIA/temperature/battery availability are not prerequisites.
+Do not connect these suites directly to a personal profile. Test migration only
+with a disposable copy of a legacy profile.
+
+### Staged renderer on Chromium
+
+```powershell
+npm run web:stage
+$env:CHROME_BIN = "C:\path\to\chrome-headless-shell.exe" # Chromium or Chrome for Testing
+node tests/eva-chromium.js
+node tests/hardware-chromium.js prebuild-web
+$env:EDEX_CHROMIUM_AI = "1"
+$env:EDEX_TEST_AI_LANGUAGE = "ru"
+node tests/eva-chromium.js
+$env:EDEX_TEST_AI_LANGUAGE = "en"
+node tests/eva-chromium.js
+Remove-Item Env:EDEX_CHROMIUM_AI
+$env:EDEX_CHROMIUM_NATIVE_EVA = "1"
+node tests/eva-chromium.js
+Remove-Item Env:EDEX_CHROMIUM_NATIVE_EVA
+```
+
+The last variant runs the same EVA checks as the native suite, but with simulated
+IPC and telemetry. A Chromium pass does not replace a Windows WebView2 run.
 
 ## Smoke checklist (manual)
 

@@ -529,20 +529,29 @@ mod tests {
     #[test]
     fn hardware_topic_timestamps_survive_other_topics_and_inventory() {
         let mut current = Value::Null;
-        merge_hardware(&mut current, json!({
-            "gpu": { "at": 1000, "value": [{ "temperature": 97 }] },
-            "cpu": { "at": 1000, "value": { "load": 3 } }
-        }));
-        merge_hardware(&mut current, json!({
-            "cpu": { "at": 2000, "value": { "load": 20 } },
-            "inventory": {"fans": []}
-        }));
+        merge_hardware(
+            &mut current,
+            json!({
+                "gpu": { "at": 1000, "value": [{ "temperature": 97 }] },
+                "cpu": { "at": 1000, "value": { "load": 3 } }
+            }),
+        );
+        merge_hardware(
+            &mut current,
+            json!({
+                "cpu": { "at": 2000, "value": { "load": 20 } },
+                "inventory": {"fans": []}
+            }),
+        );
         assert_eq!(current["gpu"]["at"], 1000);
         assert_eq!(current["cpu"]["at"], 2000);
         assert_eq!(current["inventory"], json!({ "fans": [] }));
-        merge_hardware(&mut current, json!({
-            "gpu": { "at": 3000, "value": [] }
-        }));
+        merge_hardware(
+            &mut current,
+            json!({
+                "gpu": { "at": 3000, "value": [] }
+            }),
+        );
         assert_eq!(current["gpu"], json!({ "at": 3000, "value": [] }));
     }
 

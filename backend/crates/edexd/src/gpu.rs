@@ -56,7 +56,8 @@ fn hidden_command(program: &str) -> Command {
     cmd
 }
 
-const BASE_QUERY: &str = "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu";
+const BASE_QUERY: &str =
+    "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu";
 const EXTENDED_QUERY: &str = "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,clocks.gr,clocks.mem,fan.speed,power.draw";
 
 fn parse_nvidia_line(line: &str) -> Option<GpuInfo> {
@@ -121,11 +122,7 @@ impl GpuService {
             let mut query = EXTENDED_QUERY;
             loop {
                 let mut cmd = hidden_command("nvidia-smi");
-                cmd.args([
-                    query,
-                    "--format=csv,noheader,nounits",
-                    "--loop=2",
-                ]);
+                cmd.args([query, "--format=csv,noheader,nounits", "--loop=2"]);
                 let had_data = match cmd.spawn() {
                     Ok(mut child) => {
                         let mut had = false;
@@ -195,12 +192,15 @@ impl GpuService {
     async fn query_nvidia_smi() -> Option<Vec<GpuInfo>> {
         for query in [EXTENDED_QUERY, BASE_QUERY] {
             let mut cmd = hidden_command("nvidia-smi");
-            cmd.kill_on_drop(true).args([query, "--format=csv,noheader,nounits"]);
+            cmd.kill_on_drop(true)
+                .args([query, "--format=csv,noheader,nounits"]);
             match tokio::time::timeout(std::time::Duration::from_millis(1600), cmd.output()).await {
                 Ok(Ok(output)) if output.status.success() => {
                     let text = String::from_utf8_lossy(&output.stdout);
                     let gpus = parse_nvidia_output(&text, "nvidia-smi");
-                    if !gpus.is_empty() { return Some(gpus); }
+                    if !gpus.is_empty() {
+                        return Some(gpus);
+                    }
                 }
                 Ok(Err(_)) => break,
                 _ => {}
@@ -269,11 +269,23 @@ impl GpuService {
 
     fn merge_inventory(&self, mut live: Vec<GpuInfo>) -> Vec<GpuInfo> {
         if let Some(inventory) = self.inner.fallback.get() {
-            let names: Vec<_> = live.iter().filter_map(|gpu| gpu.name.as_ref())
-                .map(|name| name.to_ascii_lowercase()).collect();
-            live.extend(inventory.iter().filter(|gpu| gpu.name.as_ref().is_some_and(|name|
-                !names.iter().any(|known| known == &name.to_ascii_lowercase())))
-                .cloned());
+            let names: Vec<_> = live
+                .iter()
+                .filter_map(|gpu| gpu.name.as_ref())
+                .map(|name| name.to_ascii_lowercase())
+                .collect();
+            live.extend(
+                inventory
+                    .iter()
+                    .filter(|gpu| {
+                        gpu.name.as_ref().is_some_and(|name| {
+                            !names
+                                .iter()
+                                .any(|known| known == &name.to_ascii_lowercase())
+                        })
+                    })
+                    .cloned(),
+            );
         }
         live
     }
@@ -283,7 +295,9 @@ impl GpuService {
         self.ensure_stream();
         if self.inner.fallback.get().is_none() {
             let service = self.clone();
-            tokio::spawn(async move { let _ = service.wmi_fallback().await; });
+            tokio::spawn(async move {
+                let _ = service.wmi_fallback().await;
+            });
         }
         let (data, age, from_stream) = {
             let lock = self.inner.cache.lock().unwrap();
@@ -334,13 +348,15 @@ impl GpuService {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn extended_and_legacy_nvidia_rows_keep_unknowns_null() {
-        let rows = parse_nvidia_output("GPU A, 14, 30, 4096, 48, 1200, 4000, N/A, 35.5\nGPU B, 0, N/A, 2048, N/A", "test");
+        let rows = parse_nvidia_output(
+            "GPU A, 14, 30, 4096, 48, 1200, 4000, N/A, 35.5\nGPU B, 0, N/A, 2048, N/A",
+            "test",
+        );
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].graphics_clock, Some(1200.0));
         assert_eq!(rows[0].power_watts, Some(35.5));
