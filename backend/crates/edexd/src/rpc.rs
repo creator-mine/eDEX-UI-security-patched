@@ -601,6 +601,54 @@ fn start_fs_watch(
     }
 }
 
+#[derive(Default)]
+struct Utf8StreamDecoder {
+    // At most the first three bytes of an unfinished UTF-8 code point.
+    tail: Vec<u8>,
+}
+
+impl Utf8StreamDecoder {
+    fn push(&mut self, chunk: &[u8]) -> String {
+        let mut joined;
+        let mut remaining = if self.tail.is_empty() {
+            chunk
+        } else {
+            joined = std::mem::take(&mut self.tail);
+            joined.extend_from_slice(chunk);
+            joined.as_slice()
+        };
+        let mut text = String::with_capacity(remaining.len());
+        loop {
+            match std::str::from_utf8(remaining) {
+                Ok(valid) => {
+                    text.push_str(valid);
+                    break;
+                }
+                Err(error) => {
+                    let (valid, rest) = remaining.split_at(error.valid_up_to());
+                    text.push_str(std::str::from_utf8(valid).expect("validated UTF-8 prefix"));
+                    if let Some(invalid_len) = error.error_len() {
+                        text.push('\u{fffd}');
+                        remaining = &rest[invalid_len..];
+                    } else {
+                        self.tail.extend_from_slice(rest);
+                        break;
+                    }
+                }
+            }
+        }
+        text
+    }
+
+    fn finish(self) -> &'static str {
+        if self.tail.is_empty() {
+            ""
+        } else {
+            "\u{fffd}"
+        }
+    }
+}
+
 fn spawn_net_stream(
     _state: Arc<AppState>,
     ctx: SharedCtx,
@@ -622,6 +670,7 @@ fn spawn_net_stream(
             }
             let mut stream = response.bytes_stream();
             let mut total = 0usize;
+            let mut decoder = Utf8StreamDecoder::default();
             while let Some(chunk) = stream.next().await {
                 match chunk {
                     Ok(bytes) => {
@@ -629,7 +678,7 @@ fn spawn_net_stream(
                         if total > MAX_NET_STREAM_BYTES {
                             return Err("Stream too large".into());
                         }
-                        let text = String::from_utf8_lossy(&bytes).to_string();
+                        let text = decoder.push(&bytes);
                         if !text.is_empty() {
                             send_notification_async(
                                 &tx,
@@ -643,6 +692,15 @@ fn spawn_net_stream(
                         return Err(format!("Network request to {origin} failed: {e}"));
                     }
                 }
+            }
+            let tail = decoder.finish();
+            if !tail.is_empty() {
+                send_notification_async(
+                    &tx,
+                    NOTIFY_NET_CHUNK,
+                    json!({ "id": task_id, "chunk": tail }),
+                )
+                .await;
             }
             Ok(())
         }
@@ -1089,6 +1147,55 @@ pub fn _unused(_: Duration) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn decode_chunks<'a>(chunks: impl IntoIterator<Item = &'a [u8]>) -> String {
+        let mut decoder = Utf8StreamDecoder::default();
+        let mut actual = String::new();
+        for chunk in chunks {
+            actual.push_str(&decoder.push(chunk));
+            assert!(decoder.tail.len() <= 3);
+        }
+        actual.push_str(decoder.finish());
+        actual
+    }
+
+    fn assert_matches_whole_body(bytes: &[u8]) {
+        let expected = String::from_utf8_lossy(bytes);
+        for first_split in 0..=bytes.len() {
+            for second_split in first_split..=bytes.len() {
+                assert_eq!(
+                    decode_chunks([
+                        &bytes[..first_split],
+                        &bytes[first_split..second_split],
+                        &bytes[second_split..],
+                    ]),
+                    expected,
+                );
+            }
+        }
+        assert_eq!(decode_chunks(bytes.chunks(1)), expected);
+    }
+
+    #[test]
+    fn utf8_stream_preserves_cyrillic_and_emoji_at_every_split() {
+        assert_matches_whole_body("data: {\"text\": \"Привет! 🚀 漢\"}\n\n".as_bytes());
+    }
+
+    #[test]
+    fn utf8_stream_replaces_malformed_sequences_like_whole_body_decode() {
+        assert_matches_whole_body(b"\xff\xf0\x9fA\xd0\xb0\xe2\x82B\x80\xed\xa0\x80C");
+        assert_matches_whole_body(b"\xf1\x80\x80\x80\xe0\x9f\xbf\xf4\x90\x80\x80");
+    }
+
+    #[test]
+    fn utf8_stream_defers_incomplete_codepoint_until_eof() {
+        let mut decoder = Utf8StreamDecoder::default();
+        assert_eq!(decoder.push(b"prefix:\xf0"), "prefix:");
+        assert_eq!(decoder.push(b"\x9f"), "");
+        assert_eq!(decoder.push(b""), "");
+        assert_eq!(decoder.push(b"\x9a"), "");
+        assert_eq!(decoder.finish(), "\u{fffd}");
+    }
 
     #[test]
     fn plugin_methods_are_limited_by_capability() {
