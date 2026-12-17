@@ -4,12 +4,20 @@ A customizable science-fiction terminal emulator and system monitor for Windows 
 **Tauri 2 / WebView2** window shell on top of a **Rust `edexd` backend**, with **no Electron
 and no Node.js runtime**.
 
-**eDEX-Nova 4.1.1** is the Electron-free continuation of
+**eDEX-Nova 4.2.0** is the Electron-free continuation of
 [creator-mine/eDEX-UI-security-patched](https://github.com/creator-mine/eDEX-UI-security-patched),
 a community fork of [eDEX-UI](https://github.com/GitSquared/edex-ui) originally created by
 Gabriel “Squared” Saillard (archived upstream in October 2021). The original look and feel,
 the GPLv3 license and attribution are preserved; the UI is the familiar eDEX terminal
 dashboard, now in a much smaller native shell.
+
+## What is new in 4.2.0
+
+- **Theme editor with live preview:** recolor open terminals without reconnecting PTYs, plus presets, gallery, HSV controls, recent/favorite colors, EyeDropper support, palette JSON import/export, independent UI colors and EVA palette fields. See [docs/RELEASE_NOTES_4.2.0.md](docs/RELEASE_NOTES_4.2.0.md).
+- **HARDWARE and SECURITY centers:** isolated WebView2 windows with their own capabilities and CSP. HARDWARE adds live per-topic freshness, hardware inventory, extended NVIDIA metrics, disk rates, gap-aware history and alerts; SECURITY adds read-only Windows protection checks, bundled `edexd` hash verification, privacy/plugin overview and a bounded exportable event journal. See [docs/INTEGRATION_PREVIEW_RU.md](docs/INTEGRATION_PREVIEW_RU.md).
+- **Evangelion HUD:** three MAGI cards, measured history with gaps, time-based alerts and an opt-in simulated Demo (overheat/missing/recovery) isolated from live data.
+- **AI Assistant 1.2.2:** per-Base-URL encrypted key and history (legacy unscoped data stays local), consent-gated read-only diagnostics with exact preview and one-time approval, reviewed terminal-selection explanation, interface-language replies, bounded history and temperature validation. See [docs/AI_PLUGIN.md](docs/AI_PLUGIN.md).
+- **Backend fixes:** chunk-safe UTF-8 streaming in `edexd`, per-source hardware freshness and accurate unknown/no-battery/0% power states; formatted Rust workspaces and isolated native/Chromium test harnesses.
 
 ## What is new in 4.1.1
 
@@ -104,7 +112,10 @@ Useful scripts:
 | `npm run package:windows` | `shell:build` + copy the NSIS installer to `dist/eDEX-Nova-Windows-x64.exe` |
 | `npm run test:shell` | Rust unit tests (migration, placement, protocol, open validation) |
 | `npm run test:path` | `path-win32.js` differential test against Node `path.win32` (4 922 cases) |
-| `npm run test:functional` / `test:eva` / `test:e2e` | launch the built exe with WebView2 remote debugging and run the CDP suites (32 + 28 checks) |
+| `npm run test:theme` / `test:dashboards` | theme palette and hardware/dashboard/harness unit checks |
+| `npm run test:native-harness` | native runner/profile/CDP harness unit checks |
+| `npm run test:functional` / `test:eva` / `test:e2e` | launch the built exe through the isolated native runner and run the WebView2 suites (functional 34 + EVA 19 checks) |
+| `npm run test:release-ui -- --staged` | keyboard layouts, update checker and staged sandbox CSS checks |
 
 The app is **Windows-first**: `edexd` implements Windows backends (ConPTY, DPAPI,
 `nvidia-smi`, `netstat.exe`, `GetSystemPowerStatus`). The protocol and renderer are portable,

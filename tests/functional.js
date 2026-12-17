@@ -1,4 +1,4 @@
-// eDEX-Nova 4.1.1 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
+// eDEX-Nova 4.2.0 functional suite: Tauri/WebView2 shell + Rust edexd backend + domain client.
 // Run via tests/run-tests.js; the runner supplies an isolated profile and local fixture.
 const fs = require("node:fs");
 const path = require("node:path");

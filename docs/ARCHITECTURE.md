@@ -54,7 +54,7 @@ Electron in the installed application.
    The legacy directory is never modified or deleted. On any migration error the shell logs
    a warning and runs this session on `%APPDATA%\eDEX-UI`; migration is retried next start.
 2. The shell generates a random 256-bit token and spawns
-   `edexd --port 0 --data-dir <dir> --assets-dir <assets> --version 4.1.1 --parent-pid <pid> [--examples-dir <dir>]`; the 256-bit token is written to the child's stdin pipe and never passed in argv.
+   `edexd --port 0 --data-dir <dir> --assets-dir <assets> --version 4.2.0 --parent-pid <pid> [--examples-dir <dir>]`; the 256-bit token is written to the child's stdin pipe and never passed in argv.
    The packaged layout is `<install dir>\edexd\edexd.exe`; a dev/standalone build uses
    `backend/target/release/edexd.exe` and the repository `src/assets`.
 3. `edexd` binds `127.0.0.1:0`, prints `{"event":"ready","port":<n>}` on stdout and watches
@@ -264,7 +264,7 @@ src/
 scripts/
   prebuild-web.js, prebuild-minify.js, collect-artifact.js, test-path-win32.js
 tests/
-  run-tests.js (launcher), functional.js (32 checks), eva.js (28 checks)
+  run-tests.js + native-harness.js (isolated Windows runner), functional.js (34 checks), eva.js (19 checks)
 backend/
   crates/edex-protocol, crates/edexd/{main,rpc,telemetry,term,config,fsops,plugins,secrets,net,gpu,win}.rs
 ```
@@ -286,9 +286,11 @@ backend/
   `npm ci --prefix src --omit=optional`, `npm run package:windows`, uploads
   `dist/eDEX-Nova-Windows-x64.exe`.
 * Vendor bundle (only when changing `src/vendor.entry.js`): `cd src && npm run build:vendor`.
-* Tests: `npm run test:shell` (13 Rust unit tests), `npm run test:path` (4 922 path
-  comparisons), `npm run test:functional` / `test:eva` / `test:e2e` (launch the built exe
-  with WebView2 remote debugging and drive it over CDP).
+* Tests: `cargo test` backend (15) and src-tauri (19), `npm run test:path` (4 922 path
+  comparisons), `npm run test:theme` / `test:dashboards` / `test:native-harness` and the
+  Chromium suites (`node tests/eva-chromium.js`, `node tests/hardware-chromium.js prebuild-web`);
+  `npm run test:functional` / `test:eva` / `test:e2e` drive the built exe over CDP in a
+  disposable Windows profile.
 
 ## Phase 8 hardening (4.1.0)
 

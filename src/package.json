@@ -1,7 +1,7 @@
 {
     "name": "edex-nova-renderer",
     "productName": "eDEX-Nova",
-    "version": "4.1.1",
+    "version": "4.2.0",
     "private": true,
     "description": "eDEX-Nova renderer: browser-only UI assets for the Tauri/WebView2 shell (no Node runtime)",
     "keywords": [

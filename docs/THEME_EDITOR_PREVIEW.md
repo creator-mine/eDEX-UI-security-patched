@@ -1,6 +1,6 @@
-# Visual theme editor preview
+# Visual theme editor
 
-Open **THEMES** in the terminal tab strip, **Theme editor** in Settings, or
+Included in eDEX-Nova 4.2.0. Open **THEMES** in the terminal tab strip, **Theme editor** in Settings, or
 press **Ctrl+Shift+T**. Pick a bundled theme or a color preset. For a particular
 field, use its color control, type a precise color, or pick a screen color when
 WebView2 exposes EyeDropper. The HSV panel includes keyboard-accessible sliders

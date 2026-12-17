@@ -1,6 +1,6 @@
 [package]
 name = "edex-nova"
-version = "4.1.1"
+version = "4.2.0"
 description = "eDEX-Nova — Tauri 2 / WebView2 shell for the Rust edexd backend"
 edition = "2021"
 license = "GPL-3.0"

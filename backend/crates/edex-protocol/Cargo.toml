@@ -1,6 +1,6 @@
 ﻿[package]
 name = "edex-protocol"
-version = "4.1.1"
+version = "4.2.0"
 edition = "2021"
 license = "GPL-3.0"
 description = "Wire protocol types for the eDEX-Nova backend daemon (edexd)"

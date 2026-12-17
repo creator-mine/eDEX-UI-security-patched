@@ -52,7 +52,7 @@ jobs:
           npm run test:dashboards
           npm run test:native-harness
 
-      - name: Build Windows installer (eDEX-Nova 4.1.1)
+      - name: Build Windows installer (eDEX-Nova 4.2.0)
         run: npm run package:windows
 
       - name: Test daemon and shell on Windows

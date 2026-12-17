@@ -2,6 +2,31 @@
 
 All notable changes to this fork will be documented in this file.
 
+## [4.2.0] - 2026-12-17
+
+### Added
+- **Theme editor** with live terminal recoloring across all open tabs without reconnecting PTYs (HSV wheel/sliders, presets, gallery, recent/favorite colors, EyeDropper when available, `.palette.json` export/import, duplicate/reset), independent `uiColors.*` tokens via `visual_theme.css`, EVA `evaTokens.*` editing, alpha fields and corrected per-theme ANSI/colorFilter handling.
+- **Isolated HARDWARE and SECURITY centers** (own WebViews, Tauri capabilities, CSP, navigation allowlist and window-label checks). HARDWARE: per-topic freshness envelopes, `hardware.inventory` RPC (memory, physical disks, fans), extended NVIDIA clocks/fan/power with base fallback, disk read/write rates, thermal components, 60 s/10 min/1 h/24 h/7 d gap-aware history, thresholds and opt-in audible alarm. SECURITY: read-only non-elevated PowerShell checks (Defender, firewall, pending Windows Update restart, BitLocker, Secure Boot, TPM, UAC, Authenticode status), bundled `edexd` SHA-256 build match, privacy overview, plugin permissions, bounded 500-entry event journal with JSON/CSV export. Shared window controls (display choice, layouts, fullscreen, always-on-top, zoom, restore on launch, peer switch).
+- **Evangelion HUD upgrade:** three MAGI cards (CASPER/BALTHASAR/MELCHIOR), measured gap-aware history and time-based alert transitions/history, detail views, and an opt-in **Demo** with overheat/missing-sensor/recovery scenes, separate palette/model, keyboard scrubbing and Escape. Live HUD/theme/terminal stay untouched.
+- **AI Assistant 1.2.2:** API key and encrypted chat history scoped to the exact normalized Base URL; unsaved URL edits isolate state; legacy unscoped chats remain local archive only and legacy keys are not reused; byte-bounded whole-turn history (48 KiB history / 64 KiB request budget); consent-gated read-only diagnostics (`get_recent_alerts`, `get_app_health`, aggregate `get_system_info`) with exact preview and one-time approval, excluded from durable history/replay; reviewed terminal-selection explanation via command palette (8,000 chars, ANSI/control stripping, no tools/history/storage); interface-language reply instruction; temperature `0` preserved and out-of-range/non-finite values rejected.
+- **Tests and tooling:** `test:theme`, `test:dashboards`, `test:native-harness`, Chromium EVA/AI/hardware suites (`tests/eva-chromium.js`, `tests/hardware-chromium.js`, `tests/eva-model.test.js`, `tests/ai-diagnostics.test.js`), isolated Windows native runner (`tests/run-tests.js` with disposable APPDATA/WebView2 profile, verified data path, `--preview-profile`, `--keep`), local HTTP fixture, rustfmt checks in CI.
+
+### Fixed
+- `edexd` streamed HTTP preserves UTF-8 across arbitrary chunk boundaries (holds incomplete code points; lossy-replaces malformed sequences like whole-body decoding).
+- Windows power status distinguishes unknown, no battery and real 0% charge; UI no longer invents 0%/plugged-in readings.
+- Hardware topic freshness is tracked per source; stale temperatures/GPU data are not presented as live or used for history/alarms; history records each source packet once.
+- Preview harness reliability: fixed Chromium static-server 404 crash, full-Chrome sandboxed-iframe (OOPIF) handling, native runner env verification, stderr pipe leak and disposable-profile cleanup, and EVA editor reopen race.
+
+### Changed
+- Manifests, Cargo packages and installer version bumped to 4.2.0; Rust workspaces formatted with rustfmt.
+- `--preview-profile` (or compile-time `EDEX_ISOLATED_PREVIEW=1`) remains an explicit opt-in for the `%APPDATA%\eDEX-Nova-Preview` test profile; normal launches keep `%APPDATA%\eDEX-Nova`.
+
+### Known limitations
+- SEC-02 residual: `style-src 'unsafe-inline'` for legacy inline styles and xterm.
+- SEC-04: installer and executables are unsigned (Authenticode requires a certificate/HSM and CI secret).
+- GitHub Actions workflows were not executed as part of the local release run.
+- TCP ping remains active/configurable; bounded `try_send` notification queues may drop under overload.
+
 ## [4.1.1] - 2026-12-16
 
 ### Fixed

@@ -60,6 +60,10 @@ adapter names and NVIDIA/temperature/battery availability are not prerequisites.
 Do not connect these suites directly to a personal profile. Test migration only
 with a disposable copy of a legacy profile.
 
+After building the installer, also run the native suite against the installed
+`%LOCALAPPDATA%\eDEX-Nova\eDEX-Nova.exe` with `--suite=all` (isolated temporary profile) and
+verify the installed `FileVersion`/`ProductVersion` match the release version.
+
 ### Staged renderer on Chromium
 
 ```powershell
@@ -100,14 +104,14 @@ IPC and telemetry. A Chromium pass does not replace a Windows WebView2 run.
 ## GitHub release
 
 ```powershell
-gh release create v4.1.1 dist/eDEX-Nova-Windows-x64.exe dist/eDEX-Nova-Windows-x64.exe.sha256 `
+gh release create v4.2.0 dist/eDEX-Nova-Windows-x64.exe dist/eDEX-Nova-Windows-x64.exe.sha256 `
   --target master `
-  --title "eDEX-Nova 4.1.1 — Tauri/WebView2 shell, Rust edexd backend" `
-  --notes-file docs/RELEASE_NOTES_4.1.1.md
+  --title "eDEX-Nova 4.2.0 — Theme editor, HARDWARE/SECURITY centers, EVA MAGI HUD and AI Assistant 1.2.2" `
+  --notes-file docs/RELEASE_NOTES_4.2.0.md
 Get-FileHash dist/eDEX-Nova-Windows-x64.exe -Algorithm SHA256
 ```
 
-Update `docs/RELEASE_NOTES_4.1.1.md` with the final SHA256/size before publishing. CI
+Update `docs/RELEASE_NOTES_4.2.0.md` with the final SHA256/size before publishing. CI
 (`.github/workflows/build-binaries.yaml`) runs `npm ci`, `npm ci --prefix src` and
 `npm run package:windows` on `windows-latest` with Node 20 and Rust stable, then uploads
 `dist/eDEX-Nova-Windows-x64.exe` as the `eDEX-Nova-Windows-x64` artifact.
